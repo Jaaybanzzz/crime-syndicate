@@ -1,0 +1,650 @@
+import * as R from './rules.js?v=1798816959';
+import { icon } from './icons.js?v=1798816959';
+import { GUIDE, GUIDE_END, moveGuide } from './guide.js?v=1798816959';
+import { createWorld } from './world.js?v=1798816959';
+import { sound, soundOn, setSound } from './sound.js?v=1798816959';
+import { createOnline } from './online.js?v=1798816959';
+import { land } from '../map/layout.js?v=1798816959';
+
+const KEY = 'crime-syndicate';
+const $ = (id) => document.getElementById(id);
+const num = (n) => Math.floor(n + 1e-6).toLocaleString('en-US');   // 999.9999999 is 1000 after many small ticks
+const cash = (n) => '$' + num(n);
+const hud = (n) => (n < 100000 ? num(n) : Intl.NumberFormat('en-US', { notation: 'compact', maximumFractionDigits: 1 }).format(n));
+const gangName = (id) => `${R.GANGS[id].name} (simulated)`;
+const haulText = (o) => [o.dirty && `${cash(o.dirty)} dirty cash`, o.product && `${num(o.product)} product`].filter(Boolean).join(' and ') || 'nothing';
+const raidText = (r) => (r.won ? `${gangName(r.gang)} robbed you: ${haulText(r)}.` : `You fought off ${gangName(r.gang)}.`);
+const put = (el, text) => { if (el.textContent !== text) el.textContent = text; };
+const news = [];   // what the short messages said, newest first
+let hideNote = 0;
+function log(text) {
+  news.unshift({ text, at: new Date().toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' }) });
+  news.length = Math.min(news.length, 30);
+}
+function say(text) {
+  put($('note'), text);
+  clearTimeout(hideNote);
+  if (!text) return;
+  log(text);
+  hideNote = setTimeout(() => put($('note'), ''), 3000 + text.length * 60);
+}
+const duration = (ms) => {
+  const s = Math.max(0, Math.ceil(ms / 1000)), h = Math.floor(s / 3600), m = Math.floor(s / 60) % 60;
+  return h ? `${h}h ${m}m` : m ? `${m}m ${s % 60}s` : `${s}s`;
+};
+
+const eventText = (e) => (e.type === 'raid' ? raidText(e) : e.type === 'built' ? `${R.BUILDINGS[e.id].name} is finished.` : 'The Car Wash is done. Everything inside is clean.');
+
+let game;
+let away = null;   // while the page is hidden: the game as it was, and what happened since
+function load() {
+  const text = localStorage.getItem(KEY);
+  const saved = text && R.parseSave(text);
+  if (text && !saved) localStorage.setItem(KEY + '-broken', text);   // never lose a save we cannot read
+  game = saved || R.newGame(Date.now());
+  if (saved) report(structuredClone(game), R.advance(game, Date.now()));
+  else say(text ? 'Your save could not be read, so this is a new game. The old one is kept on this device.' : '');
+}
+function save() {
+  try { localStorage.setItem(KEY, JSON.stringify(game)); } catch { say('This browser is not letting the game save.'); }
+}
+// Things that happened by themselves while the player was looking. The big ones get a popup, the others a short message.
+function happened(events) {
+  const big = (e) => (e.type === 'raid' && e.won) || e.id === 'trap', small = events.filter((e) => !big(e));
+  if (small.length) { say(small.map(eventText).join(' ')); sound('done'); }
+  for (const e of events.filter(big)) {
+    log(eventText(e));
+    if (e.type === 'raid') popup(raidPopup(`${gangName(e.gang)} took this from you. Clean cash is always safe.`, [e.dirty && ['dirty', `−${cash(e.dirty)} dirty cash`], e.product && ['product', `−${num(e.product)} product`]]));
+    else popup(trapPopup());
+  }
+}
+const AWAY = 5 * 60000;   // gone longer than this: one popup with everything
+function report(before, events) {
+  if (game.t - before.t < AWAY) { happened(events); return; }
+  const raids = events.filter((e) => e.type === 'raid').map(raidText), got = [];
+  const product = game.res.product - before.res.product + events.reduce((n, e) => n + (e.product ?? 0), 0), clean = game.res.clean - before.res.clean;
+  if (product >= 1) got.push(`${num(product)} product made`);
+  if (clean >= 1) got.push(`${cash(clean)} washed`);
+  for (const e of events) if (e.type === 'built') got.push(`${R.BUILDINGS[e.id].name} finished`);
+  const raidsText = raids.length > 2 ? `${raids.length} raids on you. Latest: ${raids.at(-1)}` : raids.join(' ');
+  log(`You were gone ${duration(game.t - before.t)}. ${got.length ? got.join(', ') + '. ' : raids.length ? '' : 'Nothing new.'}${raidsText}`);
+  Object.assign(shown, before.res);   // the bars count up from what the player last saw
+  const robbed = events.some((e) => e.type === 'raid' && e.won), text = `You were gone ${duration(game.t - before.t)}. ${raidsText || (got.length ? 'This is what your crew did.' : 'Nothing new.')}`;
+  const lines = [product >= 1 && ['product', `${num(product)} product made`], clean >= 1 && ['clean', `${cash(clean)} washed`], ...events.filter((e) => e.type === 'built').map((e) => [e.id, `${R.BUILDINGS[e.id].name} finished`])];
+  popup(robbed ? raidPopup(text, lines) : { title: 'Welcome back', text, lines, sound: 'done' });
+  if (game.lvl.trap > before.lvl.trap) popup(trapPopup());
+}
+
+// Popups for the big moments. They wait in line, and one shows at a time: never over a question or while a building is being placed.
+// { title, text, lines: [[icon, text]], yes, run()?, no?, bad?, art?, sound? }; a function in the line just runs when its turn comes.
+const line = [];
+let current = null, offered = '';
+const popup = (q) => line.push(q);
+const raidPopup = (text, lines) => ({ title: 'You got robbed', text, lines, bad: true, sound: 'robbed', yes: 'Hit back', no: 'Later', run: () => { closeMenus(); openMenu('revenge'); } });
+function trapPopup() {
+  const l = game.lvl.trap, was = land(l - 1), now = land(l);
+  return { title: `Trap House Lv. ${l}`, art: `../map/art/trap-${l}.webp`, sound: 'done',
+    text: l === 2 ? 'Careful: from now on, other gangs can rob you. A better Safehouse helps to keep them out.' : 'Your headquarters moved up.',
+    lines: [['buildings', `Buildings can reach Lv. ${l}`], ['crew', `Your crew grows to ${R.crewMax(l)}`], now.w * now.h > was.w * was.h && ['trap', 'You have more land']] };
+}
+function nextPopup() {
+  const busy = () => current || placing || menus.at(-1) === 'ask';
+  while (line.length && !busy()) { const q = line.shift(); if (typeof q === 'function') q(); else openPopup(q); }
+  // once a day, as soon as nothing else is going on
+  if (busy() || menus.length || offered === today() || !R.bonusReady(game, today()) || !bonusRoom()) return;
+  offered = today();
+  openPopup({ title: 'Daily bonus', text: 'Free clean cash, once a day. A bigger Safehouse gives a bigger bonus.', lines: [['clean', `${cash(R.bonus(game))} clean cash`]], yes: 'Take it', no: 'Later', run: () => play(takeBonus), sound: 'done' });
+}
+function openPopup(q) {
+  current = q;
+  put($('popTitle'), q.title); put($('popText'), q.text);
+  $('popLines').innerHTML = (q.lines ?? []).filter(Boolean).map(([id, text]) => `<li class="${id}">${icon(id)}${text}</li>`).join('');
+  $('popArt').hidden = !q.art;
+  if (q.art) $('popArt').src = q.art;
+  put($('popYes'), q.yes ?? 'OK'); put($('popNo'), q.no ?? '');
+  $('popNo').hidden = !q.no;
+  $('popup').classList.toggle('bad', !!q.bad);
+  $('popYes').disabled = $('popNo').disabled = true;   // it may open under a finger that was going somewhere else
+  setTimeout(() => { $('popYes').disabled = $('popNo').disabled = false; }, 500);
+  $('popup').showModal();
+  if (q.sound) sound(q.sound);
+  if (q.bad) flash();
+}
+function closePopup(run) { $('popup').close(); current = null; run?.(); draw(); }
+$('popYes').onclick = () => closePopup(current.run);
+$('popNo').onclick = () => closePopup();
+$('popup').oncancel = (e) => { e.preventDefault(); if (!$('popYes').disabled) closePopup(); };
+$('popup').onclose = () => { if (current && !$('popup').open) { current = null; draw(); } };   // a second Escape or the back gesture can close it without asking
+
+// Effects. They only show what already happened in the game, so nothing depends on them.
+const still = matchMedia('(prefers-reduced-motion: reduce)');
+let from = [innerWidth / 2, innerHeight / 2];   // the last button pressed: what you earn flies from there to its bar
+document.addEventListener('click', (e) => {
+  const r = e.target.closest('button')?.getBoundingClientRect();
+  if (!r) return;
+  from = [r.left + r.width / 2, r.top + r.height / 2];
+  sound('tap');
+}, true);
+function effect(className, html, ms) {
+  const el = document.createElement('div');
+  el.className = className; el.innerHTML = html; el.ariaHidden = 'true';
+  document.body.append(el);
+  setTimeout(() => el.remove(), ms);
+  return el;
+}
+function flash() { $('flash').hidden = false; setTimeout(() => { $('flash').hidden = true; }, 900); }
+function showChange(k, n, robbed) {
+  const bar = $(k).closest('.bar'), r = bar.getBoundingClientRect(), money = k === 'product' ? '' : '$';
+  const el = effect(`gain ${k}${robbed ? ' robbed' : n < 0 ? ' less' : ''}`, `${n < 0 ? '−' : '+'}${money}${hud(Math.abs(n))}`, 1600);
+  if (innerHeight > 480) Object.assign(el.style, { top: r.top + 'px', right: innerWidth - r.left + 6 + 'px' }); else Object.assign(el.style, { top: r.bottom + 6 + 'px', right: innerWidth - r.right + 'px' });
+  if (still.matches) return;
+  el.animate([{ opacity: 0, translate: '12px 0' }, { opacity: 1, translate: '0 0', offset: 0.15 }, { opacity: 1, offset: 0.75 }, { opacity: 0 }], { duration: 1600, fill: 'forwards' });
+  if (n < 0) return;
+  const to = bar.querySelector('.icon').getBoundingClientRect(), [x, y] = from;
+  for (let i = 0; i < 7; i++) {
+    const coin = effect(`fly ${k}`, icon(k), 1100), dx = (Math.random() - 0.5) * 110, dy = (Math.random() - 0.5) * 70;
+    Object.assign(coin.style, { left: x - 10 + 'px', top: y - 10 + 'px' });
+    coin.animate([{ translate: '0 0', scale: 0.4 }, { translate: `${dx}px ${dy}px`, scale: 1.3, offset: 0.35, easing: 'ease-in' }, { translate: `${to.left - x + 8}px ${to.top - y + 8}px`, scale: 0.8 }], { duration: 620 + i * 50, easing: 'ease-out', fill: 'forwards' });
+    setTimeout(() => coin.remove(), 620 + i * 50);
+  }
+  setTimeout(() => bar.animate([{ scale: 1.1 }, { scale: 1 }], 220), 640);
+}
+// what changed in the bars since was, shown once no popup is in the way
+function change(was, robbed = false) {
+  const diff = ['clean', 'dirty', 'product'].map((k) => [k, Math.floor(game.res[k] + 1e-6) - Math.floor(was[k] + 1e-6)]).filter(([, n]) => n);
+  if (!diff.length) return;
+  popup(() => setTimeout(() => {
+    for (const [k, n] of diff) showChange(k, n, robbed);
+    if (robbed) { flash(); sound('robbed'); } else if (diff.some(([, n]) => n > 0)) sound('cash');
+  }, robbed ? 1200 : 0));
+}
+
+// The bars count towards the real number, and wait while a popup is open.
+const shown = {};
+let counting = false;
+function drawBars() {
+  const c = R.caps(game.lvl.stash);
+  let more = false;
+  for (const k of ['clean', 'dirty', 'product']) {
+    const money = k === 'product' ? '' : '$', bar = $(k).closest('.bar'), left = game.res[k] - (shown[k] ?? NaN);
+    if (!current || !(k in shown)) shown[k] = Math.abs(left) >= 1 && !still.matches ? shown[k] + left * 0.12 : game.res[k];
+    more ||= !current && shown[k] !== game.res[k];
+    put($(k), money + hud(shown[k]));
+    put($(k + 'Cap'), `/${hud(c[k])}`);
+    bar.style.setProperty('--full', Math.min(1, shown[k] / c[k]).toFixed(3));
+    bar.classList.toggle('isfull', shown[k] >= c[k]);
+  }
+  if (more && !counting) { counting = true; requestAnimationFrame(() => { counting = false; drawBars(); }); }
+}
+
+// Device notifications, for when the game is open but not on screen.
+const canNotify = 'Notification' in window && 'serviceWorker' in navigator;
+if (canNotify) navigator.serviceWorker.register('sw.js').catch(() => {});
+async function notify(text) {
+  if (!canNotify || Notification.permission !== 'granted') return;
+  const worker = await navigator.serviceWorker.ready;
+  await worker.showNotification('Crime Syndicate', { body: text, icon: 'icon-192.png' });
+}
+function drawAlerts() {
+  const state = canNotify ? Notification.permission : 'missing';
+  put($('alerts').querySelector('p'), {
+    granted: 'On. You hear about finished buildings, washed cash and raids while the game is open in the background.',
+    denied: 'Blocked. You can allow them for this page in your browser settings.',
+    default: 'Hear about finished buildings, washed cash and raids while the game is open in the background.',
+    missing: 'This browser does not support them here. On an iPhone, add the game to your home screen first.',
+  }[state]);
+  $('notify').hidden = state !== 'default';
+}
+$('notify').onclick = async () => { await Notification.requestPermission(); draw(); };
+
+const helpText = (id, other) => (R.helped(game, id) ? ` That is 10% faster, thanks to the ${other} next door.` : ` Move it next to the ${other} for 10% more.`);
+const INFO = {
+  trap: (l) => `Your headquarters. Other buildings can go up to level ${l}.`,
+  grow: (l) => {
+    if (!l) return 'Not built. Makes product over time.';
+    const full = game.res.product >= R.caps(game.lvl.stash).product;
+    return `Makes ${num(R.growNow(game))} product a minute.${helpText('grow', 'Safehouse')}${full ? ' Stopped: no room for more product.' : ''}`;
+  },
+  front: (l) => {
+    if (!l) return 'Not built. Turns dirty cash into clean cash.';
+    const full = game.washing > 0 && game.res.clean >= R.caps(game.lvl.stash).clean;
+    return `Washes ${cash(R.washNow(game))} a minute.${helpText('front', 'Trap House')} ${cash(game.washing)} inside${full ? ', stopped: no room for more clean cash' : game.washing > 0 ? `, done in ${duration(game.washing / R.washNow(game) * 60000)}` : ''}.`;
+  },
+  stash: (l) => `${l ? '' : 'Not built. '}Raises how much cash and product you can hold.`,
+};
+const ACTIONS = {
+  grow: { title: 'Sell all your product?', yes: 'Sell it', info: () => `You sell ${num(R.sellable(game))} product for ${cash(R.sellable(game) * R.PRICE)} dirty cash.`, text: () => { const n = R.sellable(game); return n > 0 ? `Sell ${num(n)} product for ${cash(n * R.PRICE)} dirty` : game.res.product < 1 ? 'No product to sell' : 'No room for more dirty cash'; }, ready: () => R.sellable(game) > 0, run: () => R.sell(game) },
+  front: { title: 'Wash your dirty cash?', yes: 'Wash it', info: () => `${cash(R.loadable(game))} dirty cash goes into the Car Wash. You cannot take it back out dirty.`, text: () => { const n = R.loadable(game); return n > 0 ? `Put ${cash(n)} dirty cash in` : game.res.dirty < 1 ? 'No dirty cash to wash' : 'The Car Wash is full'; }, ready: () => R.loadable(game) > 0, run: () => R.loadWash(game) },
+};
+
+function tick() {
+  const events = R.advance(game, Date.now());
+  guideOn();
+  if (!events.length) return;
+  if (!away) { happened(events); return; }
+  away.events.push(...events);
+  save();   // what was announced must still be true after a reload
+  notify(events.map(eventText).join(' '));
+}
+function play(move) {
+  tick();
+  let was = { ...game.res };
+  move();
+  change(was);
+  was = { ...game.res };
+  guideOn();
+  change(was, true);   // the guide only ever takes: its own raid
+  save();
+  draw();
+}
+
+function upgradeText(id) {
+  const l = game.lvl[id], why = R.blocked(game, id);
+  if (game.build?.id === id) return `${l ? 'Upgrading' : 'Building'}: ${duration(game.build.end - game.t)} left`;
+  if (why === 'max') return 'Highest level';
+  if (why === 'locked') return `Locked until Trap House Lv. ${l + 1}`;
+  const price = `${l ? `Upgrade to Lv. ${l + 1}` : 'Build'}: ${cash(R.cost(id, l))}, ${duration(R.buildMs(id, l))}`;
+  return price + ({ busy: ' (crew is busy)', storage: ' (needs a bigger Safehouse)', cash: ' (not enough clean cash)' }[why] ?? '');
+}
+
+// one-tap revenge sends everyone, under the capo with the best odds
+const strongest = (gang) => Object.keys(R.CAPOS).filter((id) => game.capos[id]).sort((a, b) => R.robOdds(game, gang, b, 1) - R.robOdds(game, gang, a, 1))[0];
+
+// Menus. One sheet, one page at a time; menus holds the way back. 'gang-bus' is the page gang, about bus.
+const TITLES = {
+  menu: 'Menu', buildings: 'Buildings', rob: 'Rob', revenge: 'Revenge', ranks: 'Rankings', crew: 'Crew', faction: 'Faction', chat: 'Chat', war: 'Turf war',
+  shop: 'Shop', bonus: 'Bonus', news: 'News', settings: 'Settings', alerts: 'Notifications', sound: 'Sound', size: 'Screen size', credits: 'Credits', reset: 'New game',
+};
+const LINKS = { factionLinks: ['chat', 'war'], settings: ['alerts', 'sound', 'size', 'credits', 'reset'] };
+const menus = [];
+let opener = null;
+const split = (menu) => (menu?.startsWith('gang-') ? ['gang', menu.slice(5)] : [menu]);
+function showMenu() {
+  const [page, arg] = split(menus.at(-1)), was = $('sheet').hidden;
+  $('sheet').hidden = $('scrim').hidden = !page;
+  for (const el of [$('world'), $('dock'), $('rank'), $('placing')]) el.inert = !!page;
+  if (!page) { if (!was) opener?.focus({ preventScroll: true }); draw(); return; }
+  for (const el of $('pages').children) el.hidden = el.id !== page;
+  // a building, and a question about something on the map, leave the map in sight
+  const under = page === 'ask' ? menus.at(-2) ?? '' : page, on = page === 'ask' && question.on !== undefined ? question.on : under.startsWith('b-') ? under.slice(2) : null;
+  $('scrim').className = on === null ? '' : 'clear';
+  $('back').hidden = menus.length < 2;
+  put($('title'), page === 'ask' ? question.title : TITLES[page] ?? R.GANGS[arg]?.name ?? R.BUILDINGS[page.slice(2)].name);
+  put($('sub'), '');
+  if (page === 'rob') buildRob();
+  $('pages').scrollTop = 0;
+  draw();
+  if (on !== null) world.reveal(on, $('sheet').offsetHeight);
+  if (page === 'ranks') $('ranking').querySelector('.you').scrollIntoView({ block: 'center' });
+  $('title').focus({ preventScroll: true });
+}
+function openMenu(menu) {
+  if (!menus.length) opener = document.activeElement;
+  put($('note'), '');   // it is in the news, and must not sit on the menu's title
+  if (placing && menu !== 'ask') stopPlacing();
+  if (menu.startsWith('b-') && view !== 'block') setView('block');
+  menus.push(menu);
+  showMenu();
+}
+function closeMenus() { menus.length = 0; showMenu(); }
+function goBack() { menus.pop(); showMenu(); }
+
+// Nothing that costs, spends or ends something happens on one tap: it goes through this question first.
+// { title, text(), yes, run(), ready()?, danger?, on? }; on is the thing on the map it is about.
+let question = null, asked = 0;
+function ask(q) {
+  question = q; asked = Date.now();
+  openMenu('ask');
+  setTimeout(draw, 510);
+}
+function drawAsk() {
+  put($('askText'), question.text());
+  put($('yes'), question.yes);
+  $('yes').classList.toggle('danger', !!question.danger);
+  $('yes').classList.toggle('act', !question.danger);
+  $('yes').disabled = Date.now() - asked < 500 || question.ready?.() === false;   // a double tap must not answer it
+}
+$('no').onclick = goBack;
+$('yes').onclick = () => { const q = question; goBack(); play(q.run); };
+
+// Putting a building down on the map. The same shape as a question, plus cancel() and menu, the menu to open after.
+let placing = null;
+function place(q) { placing = q; closeMenus(); }
+function drawPlacing() {
+  $('placing').hidden = !placing;
+  $('dock').hidden = !!placing;
+  if (!placing) return;
+  put($('placeTitle'), placing.title);
+  put($('placeText'), placing.text());
+  put($('placeYes'), placing.yes);
+  $('placeYes').disabled = placing.ready?.() === false;
+}
+function stopPlacing() { const q = placing; placing = null; q.cancel(); draw(); }
+function startPlacing(id) { if (view !== 'block') setView('block'); world.place(id); }
+$('placeNo').onclick = stopPlacing;
+$('placeYes').onclick = () => { const q = placing; placing = null; play(q.run); sound('build'); openMenu(q.menu); };
+
+// your block, the city, or the block of one gang
+let view = 'block', guest = null;
+function setView(next, gang = null) { view = next; guest = gang; world.show(next, gang); }
+function drawView() {
+  const name = view === 'city' ? 'Block' : 'City';
+  if ($('cityBtn').textContent !== name) $('cityBtn').innerHTML = `${icon(view === 'city' ? 'trap' : 'buildings')}<b>${name}</b>`;
+  $('where').hidden = view === 'block';
+  put($('where'), guest ? `${R.GANGS[guest].name}, a simulated gang` : 'Rival gangs are simulated.');
+  $('robBtn').dataset.open = guest ? 'gang-' + guest : 'rob';
+}
+$('cityBtn').onclick = () => { setView(view === 'city' ? 'block' : 'city'); draw(); };
+$('visit').onclick = () => { setView('guest', split(menus.at(-1))[1]); closeMenus(); };
+
+$('back').onclick = goBack;
+$('close').onclick = $('scrim').onclick = closeMenus;
+addEventListener('keydown', (e) => { if (e.key !== 'Escape' || current) return; if (menus.length) goBack(); else if (placing) stopPlacing(); });
+document.addEventListener('click', (e) => {
+  const button = e.target.closest('[data-open], [data-sku]');
+  if (button?.dataset.open === 'reset') ask(ERASE);
+  else if (button?.dataset.open) openMenu(button.dataset.open);
+  if (button?.dataset.sku) say(`${button.dataset.sku} is not for sale yet. No money was taken.`);
+});
+
+const row = (open, left, name, small = '') => `<button class="row" type="button" data-open="${open}"><span class="n">${left}</span><span><b>${name}</b><small>${small}</small></span><em></em>${icon('next')}</button>`;
+const free = () => game.guide === null;
+const world = createWorld($('world'), {
+  pick: (id) => { if (!id) closeMenus(); else if (free() || GUIDE[game.guide].menu === 'b-' + id) openMenu('b-' + id); },
+  gang: (id) => { if (free()) openMenu(id === 'you' ? 'ranks' : 'gang-' + id); },
+  ask: (q) => { if (free()) ask(q); },
+  place, say, time: duration, draw: () => draw(),
+});
+for (const el of document.querySelectorAll('[data-icon]')) el.innerHTML = icon(el.dataset.icon);
+$('menu').innerHTML = ['buildings', 'crew', 'ranks', 'faction', 'shop', 'bonus', 'news', 'settings'].map((id) => `<button type="button" data-open="${id}">${icon({ ranks: 'respect' }[id] ?? id)}${TITLES[id]}</button>`).join('');
+$('buildings').innerHTML = Object.entries(R.BUILDINGS).map(([id, b]) => row('b-' + id, icon(id), b.name)).join('');
+for (const [place, links] of Object.entries(LINKS)) $(place).innerHTML = links.map((id) => row(id, '', TITLES[id])).join('');
+
+const cards = {};
+for (const id of Object.keys(R.BUILDINGS)) {
+  const el = document.createElement('div');
+  el.id = 'b-' + id;
+  el.hidden = true;
+  el.innerHTML = `<div class="about">${icon(id)}<p></p></div><progress max="1" aria-label="Building progress" hidden></progress>${ACTIONS[id] ? '<button class="act" type="button"></button>' : ''}<button class="up" type="button"></button><button class="rush" type="button" data-sku="Rush build" hidden>Rush build: finish it now</button><button class="move" type="button">Move</button>`;
+  const card = cards[id] = { info: el.querySelector('p'), bar: el.querySelector('progress'), act: el.querySelector('.act'), up: el.querySelector('.up'), rush: el.querySelector('.rush'), move: el.querySelector('.move') };
+  card.up.onclick = () => {
+    const l = game.lvl[id], name = R.BUILDINGS[id].name;
+    if (!l) { startPlacing(id); return; }   // picking the spot is its question
+    ask({ title: `Upgrade the ${name}?`, yes: 'Upgrade', ready: () => R.blocked(game, id) === null, run: () => { if (R.upgrade(game, id)) sound('build'); },
+      text: () => `It goes to Lv. ${l + 1}. It costs ${cash(R.cost(id, l))} clean cash and takes ${duration(R.buildMs(id, l))}. You have ${cash(game.res.clean)}.` });
+  };
+  card.move.onclick = () => startPlacing(id);
+  if (card.act) card.act.onclick = () => { const { title, yes, info, ready, run } = ACTIONS[id]; ask({ title, yes, text: info, ready, run }); };
+  $('pages').append(el);
+}
+function drawBuilding(id) {
+  const card = cards[id], l = game.lvl[id], going = game.build?.id === id;
+  put($('sub'), l ? `Lv. ${l}` : '');
+  put(card.info, INFO[id](l));
+  put(card.up, upgradeText(id));
+  card.up.disabled = R.blocked(game, id) !== null;
+  card.up.classList.toggle('lead', !l && !card.up.disabled);
+  card.rush.hidden = card.bar.hidden = !going;
+  card.move.hidden = !(l || going);
+  if (going) card.bar.value = 1 - (game.build.end - game.t) / R.buildMs(id, l);
+  if (!card.act) return;
+  card.act.hidden = !l;
+  put(card.act, ACTIONS[id].text());
+  card.act.disabled = !ACTIONS[id].ready();
+}
+
+const capoCards = {};
+for (const [id, c] of Object.entries(R.CAPOS)) {
+  const el = document.createElement('div');
+  el.className = 'capo';
+  el.innerHTML = `<h3>${c.name}<span></span></h3><p>${c.perk}</p><button type="button"></button>`;
+  capoCards[id] = { level: el.querySelector('span'), up: el.querySelector('button') };
+  capoCards[id].up.onclick = () => {
+    const l = game.capos[id];
+    ask({ title: l ? `Train ${c.name} to Lv. ${l + 1}?` : `Recruit ${c.name}?`, yes: l ? 'Train' : 'Recruit', text: () => `It costs ${cash(R.capoCost(l))} dirty cash. You have ${cash(game.res.dirty)}.`, ready: () => R.capoBlocked(game, id) === null, run: () => { if (R.payCapo(game, id) && !l) popup({ title: `${c.name} is in`, text: `A new capo joined you. ${c.perk}`, lines: [['respect', 'Ready to lead your crew']], sound: 'win' }); } });
+  };
+  $('capos').append(el);
+  $('capo').append(new Option(c.name, id));
+}
+function drawCapos() {
+  for (const [id, card] of Object.entries(capoCards)) {
+    const l = game.capos[id], why = R.capoBlocked(game, id);
+    put(card.level, l ? `Lv. ${l}` : 'Not recruited');
+    put(card.up, why === 'max' ? 'Highest level' : why === 'respect' ? `Joins at ${R.CAPOS[id].respect} respect` : why === 'locked' ? `Locked until Trap House Lv. ${l + 1}`
+      : `${l ? `Train to Lv. ${l + 1}` : 'Recruit'}: ${cash(R.capoCost(l))} dirty` + ({ storage: ' (needs a bigger Safehouse)', cash: ' (not enough dirty cash)' }[why] ?? ''));
+    card.up.disabled = why !== null;
+  }
+}
+
+let wanted = Infinity;   // how many to send; everyone until the player picks a number
+const crewToSend = () => Math.min(wanted, Math.floor(game.crew));
+const percent = (gang, capo, crew) => { const p = R.robOdds(game, gang, capo, crew) * 100; return p < 1 ? '<1%' : Math.round(p) + '%'; };
+const lootText = (gang, capo) => { const loot = R.robLoot(game, gang, capo); return `$${hud(loot.dirty)} dirty, ${hud(loot.product)} product`; };
+const crewText = () => (game.crew < 1 ? 'Your crew is resting. A full crew takes 30 minutes.' : `${num(game.crew)} of ${R.crewMax(game.lvl.trap)} crew ready.`);
+function askCrew(gang, capo, crew) {
+  const revenge = gang in game.grudges;
+  ask({ title: revenge ? `Hit back at ${R.GANGS[gang].name}?` : `Rob ${R.GANGS[gang].name}?`, yes: revenge ? 'Hit back' : 'Rob them', ready: () => crew() >= 1,
+    text: () => `${R.CAPOS[capo].name} takes ${crew()} of your crew to ${gangName(gang)}. ${percent(gang, capo, crew())} chance. Win or lose, they have to rest after.`, run: () => sendCrew(gang, capo, crew()) });
+}
+function sendCrew(gang, capo, crew) {
+    const r = R.rob(game, gang, capo, crew, game.guide === null ? Math.random : () => 0);   // the guided robberies always work
+    if (!r) return;
+    const who = gangName(gang);
+    log(r.won ? `${r.revenge ? `Revenge on ${who}` : `You robbed ${who}`}: got ${haulText(r)}, +${r.respect} respect.` : `${who} held you off. You got nothing, and the crew needs rest.`);
+    popup(r.won
+      ? { title: r.revenge ? 'Paid back' : 'You robbed them', text: `${R.CAPOS[capo].name} is back from ${who}.${r.dirty || r.product ? '' : ' You had no room for the loot.'}`, sound: 'win', yes: 'Nice',
+        lines: [r.dirty && ['dirty', `+${cash(r.dirty)} dirty cash`], r.product && ['product', `+${num(r.product)} product`], ['respect', `+${r.respect} respect`]] }
+      : { title: 'They held you off', text: `${who} was too strong this time. You got nothing.`, lines: [['crew', 'Your crew needs rest']], sound: 'lose' });
+}
+// best odds first; the order only changes when the menu opens, so rows never move under a finger
+function buildRob() {
+  $('robList').innerHTML = Object.keys(R.GANGS).map((id) => [id, R.robOdds(game, id, strongest(id), R.crewMax(game.lvl.trap))]).sort((a, b) => b[1] - a[1]).map(([id]) => row('gang-' + id, '', R.GANGS[id].name)).join('');
+}
+function drawRob() {
+  put($('crewText'), crewText());
+  const crew = Math.floor(game.crew);
+  for (const el of $('robList').children) {
+    const gang = split(el.dataset.open)[1];
+    put(el.querySelector('small'), `Simulated. ${lootText(gang, 'brass')}`);
+    put(el.querySelector('em'), crew < 1 ? '' : percent(gang, strongest(gang), crew));
+    el.classList.toggle('grudge', gang in game.grudges);
+  }
+}
+function drawGang(gang) {
+  const g = game.gangs[gang], crew = Math.floor(game.crew), capo = $('capo').value, power = R.ranking(game).find((r) => r.id === gang).power;
+  put($('sub'), 'Simulated');
+  put($('gangInfo'), `Run by ${R.GANGS[gang].boss}. Trap House Lv. ${g.lvl.trap}, ${num(power)} power. Winning gets you ${lootText(gang, capo)}.`);
+  for (const [id, c] of Object.entries(R.CAPOS)) {
+    const option = $('capo').querySelector(`[value=${id}]`), l = game.capos[id];
+    option.disabled = !l;
+    put(option, `${c.name}${l ? `, Lv. ${l}. ${c.perk}` : ' (not recruited)'}`);
+  }
+  $('capo').disabled = false;
+  $('visit').hidden = guest === gang;
+  $('send').max = Math.max(1, crew);
+  $('send').value = Math.max(1, crewToSend());
+  $('send').disabled = crew < 1;
+  put($('sendText'), crew < 1 ? crewText() : `Send ${crewToSend()} of ${crew} crew`);
+  const button = $('gang').querySelector('.act');
+  put(button, crew < 1 ? 'Crew is resting' : `${gang in game.grudges ? 'Take revenge' : 'Rob them'}: ${percent(gang, capo, crewToSend())} chance`);
+  button.disabled = crew < 1;
+}
+$('send').oninput = () => { wanted = $('send').valueAsNumber >= Number($('send').max) ? Infinity : $('send').valueAsNumber; draw(); };
+$('capo').onchange = () => draw();
+$('gang').querySelector('.act').onclick = () => askCrew(split(menus.at(-1))[1], $('capo').value, crewToSend);
+
+let shownGrudges = '';
+function drawRevenge() {
+  const ids = Object.keys(game.grudges).reverse(), crew = Math.floor(game.crew);
+  if (shownGrudges !== (shownGrudges = ids.join())) {
+    $('revenge').innerHTML = ids.map((id) => `<div class="hit"><p></p><button class="act" type="button" data-hit="${id}"></button></div>`).join('') || '<p>Nobody owes you anything right now.</p>';
+  }
+  for (const button of $('revenge').querySelectorAll('button')) {
+    const gang = button.dataset.hit;
+    put(button.previousElementSibling, `${gangName(gang)} took ${haulText(game.grudges[gang])}.`);
+    put(button, crew < 1 ? 'Crew is resting' : `Hit back with all ${crew}: ${percent(gang, strongest(gang), crew)} chance`);
+    button.disabled = crew < 1;
+  }
+}
+$('revenge').onclick = (e) => { const gang = e.target.closest('button')?.dataset.hit; if (gang) askCrew(gang, strongest(gang), () => Math.floor(game.crew)); };
+
+let shownRanking = '';
+function drawRanks() {
+  const rows = R.ranking(game);
+  if (shownRanking === (shownRanking = JSON.stringify(rows))) return;
+  const focused = document.activeElement?.closest('#ranking') && document.activeElement.dataset.open;
+  $('ranking').innerHTML = rows.map((r, i) => {
+    const text = `Trap House Lv. ${r.trap}, ${num(r.power)} power`;
+    return `<li>${r.id === 'you' ? `<div class="row you"><span class="n">${i + 1}</span><span><b>Your crew</b><small>${text}</small></span></div>` : row('gang-' + r.id, i + 1, R.GANGS[r.id].name, `Simulated. ${text}`)}</li>`;
+  }).join('');
+  if (focused) $('ranking').querySelector(`[data-open=${focused}]`)?.focus();
+}
+
+const today = () => new Date().toLocaleDateString('sv');   // local day as 2027-01-31
+const bonusRoom = () => R.caps(game.lvl.stash).clean - game.res.clean >= R.bonus(game);
+const takeBonus = () => { if (R.takeBonus(game, today())) say('Daily bonus taken. Come back tomorrow for more.'); };
+function drawBonus() {
+  const ready = R.bonusReady(game, today()), room = bonusRoom(), button = $('bonus').querySelector('button');
+  put($('bonus').querySelector('p'), ready ? 'Free clean cash, once a day. A bigger Safehouse gives a bigger bonus.' : 'You already took it today. Come back tomorrow.');
+  button.hidden = !ready;
+  put(button, room ? `Take ${cash(R.bonus(game))} clean cash` : `Make room for ${cash(R.bonus(game))} clean cash`);
+  button.disabled = !room;
+}
+$('bonus').querySelector('button').onclick = () => ask({ title: 'Take your bonus?', yes: 'Take it', text: () => `You get ${cash(R.bonus(game))} clean cash. The next one is tomorrow.`,
+  ready: () => R.bonusReady(game, today()) && bonusRoom(), run: takeBonus });
+
+let shownNews = -1;
+function drawNews() {
+  if (shownNews === (shownNews = news[0])) return;
+  $('news').replaceChildren(...(news.length ? news : [{ text: 'Nothing has happened yet.', at: '' }]).map((n) => {
+    const p = document.createElement('p'), small = document.createElement('small');
+    small.textContent = n.at;
+    p.append(n.text, small);
+    return p;
+  }));
+}
+
+const SIZES = { Small: 0.85, Normal: 1, Large: 1.15 }, SIZE_KEY = KEY + '-size';
+const sizeName = () => (localStorage.getItem(SIZE_KEY) in SIZES ? localStorage.getItem(SIZE_KEY) : 'Normal');
+for (const name in SIZES) {
+  const button = document.createElement('button');
+  button.type = 'button';
+  button.textContent = name;
+  button.onclick = () => { try { localStorage.setItem(SIZE_KEY, name); } catch { say('This browser is not letting the game save.'); } drawSize(); };
+  $('sizes').append(button);
+}
+function drawSize() {
+  document.documentElement.style.setProperty('--ui', SIZES[sizeName()]);
+  for (const b of $('sizes').children) b.ariaPressed = b.textContent === sizeName();
+}
+drawSize();
+for (const on of [true, false]) {
+  const button = document.createElement('button');
+  button.type = 'button';
+  button.textContent = on ? 'On' : 'Off';
+  button.onclick = () => { try { setSound(on); } catch { say('This browser is not letting the game save.'); } drawSound(); sound('cash'); };
+  $('sounds').append(button);
+}
+function drawSound() { for (const b of $('sounds').children) b.ariaPressed = (b.textContent === 'On') === soundOn(); }
+// menus start below the bars, whatever those hold
+new ResizeObserver(() => document.documentElement.style.setProperty('--top', Math.ceil($('top').getBoundingClientRect().bottom) + 'px')).observe($('top'));
+
+const online = createOnline({ power: () => R.power(game), page: () => menus.at(-1), ask, say, popup, time: duration, draw: () => draw() });
+const DRAW = {
+  ...online,
+  ask: drawAsk,
+  rob: drawRob, gang: drawGang, revenge: drawRevenge, ranks: drawRanks, crew: drawCapos, bonus: drawBonus, news: drawNews, alerts: drawAlerts, sound: drawSound,
+  buildings: () => { for (const el of $('buildings').children) { const id = el.dataset.open.slice(2); put(el.querySelector('small'), game.build?.id === id ? upgradeText(id) : game.lvl[id] ? `Lv. ${game.lvl[id]}` : 'Not built'); } },
+  ...Object.fromEntries(Object.keys(R.BUILDINGS).map((id) => ['b-' + id, () => drawBuilding(id)])),
+};
+function draw() {
+  nextPopup();
+  if (!counting) drawBars();
+  put($('rankNo'), `#${R.ranking(game).findIndex((r) => r.id === 'you') + 1}`);
+  put($('respect'), `${num(game.res.respect)} respect`);
+  put($('crewCount'), `${num(game.crew)}/${R.crewMax(game.lvl.trap)} crew`);
+  $('revengeBtn').hidden = !Object.keys(game.grudges).length;
+  const gift = R.bonusReady(game, today());
+  for (const el of [$('menuBtn'), $('menu').querySelector('[data-open=bonus]')]) el.classList.toggle('dot', gift);
+  world.draw(game);
+  drawView();
+  drawPlacing();
+  const [page, arg] = split(menus.at(-1));
+  DRAW[page]?.(arg);
+  drawGuide();
+}
+
+function endGuide() {
+  log(GUIDE_END);
+  popup({ title: 'The block is yours', text: GUIDE_END, sound: 'win', yes: 'Let’s go' });
+}
+function guideOn() {
+  const was = game.guide;
+  moveGuide(game);
+  if (was !== null && game.guide === null) endGuide();
+}
+// What to press next on the way to the step's target, and how to say it. A building on the map has no button here.
+function guideWay(step) {
+  const now = menus.at(-1);
+  if (placing && !now) return [$('placeYes'), ' Drag it where you want it.'];
+  if (now === 'ask' && menus.at(-2) === step.menu) return [$('yes'), ''];
+  if (now === step.menu) return [document.querySelector(step.target), ''];
+  if (step.menu.startsWith('gang-')) return now === 'rob' ? [$('robList').querySelector(`[data-open=${step.menu}]`), ' Pick them from the list.'] : [$('robBtn'), ' Tap Rob.'];
+  if (step.menu === 'revenge') return [$('revengeBtn'), ' Tap the red button.'];
+  return [null, ` Tap the ${R.BUILDINGS[step.menu.slice(2)].name}.`];
+}
+let shownGuide = null, lastTarget = null;
+function drawGuide() {
+  const step = game.guide === null ? null : GUIDE[game.guide];
+  $('coach').hidden = !step || !!current;
+  $('note').hidden = !!step;
+  if (shownGuide !== game.guide) {
+    shownGuide = game.guide;
+    for (const b of document.querySelectorAll('#rank, #dock button, #pages button:not(#yes)')) b.disabled = false;
+    if (menus.length && menus.at(-1) !== step?.menu) { closeMenus(); return; }   // closing draws again
+  }
+  const [target, hint] = step ? guideWay(step) : [null, ''];
+  world.highlight(step && !target ? step.menu.slice(2) : null);
+  if (target !== lastTarget) {
+    lastTarget?.classList.remove('target');
+    target?.classList.add('target');
+    lastTarget = target;
+    if (target && menus.length) target.scrollIntoView({ block: 'nearest' });
+  }
+  if (!step) return;
+  put($('coach').querySelector('p'), (game.build && menus.at(-1) !== step.menu ? step.text({ ...game, build: null }, haulText) : step.text(game, haulText)) + hint);
+  for (const b of document.querySelectorAll('#rank, #dock button, #pages button:not(#yes, #no), #pages select, #pages input')) if (b !== target) b.disabled = true;
+  if (target?.dataset.open) target.disabled = false;
+}
+$('skip').onclick = () => {
+  menus.length = 0;
+  ask({ title: 'Skip the guide?', yes: 'Skip it', text: () => 'It will not come back. Your game goes on from here.', run: () => { game.guide = null; endGuide(); } });
+};
+
+const ERASE = { title: 'Erase this game?', yes: 'Erase it', danger: true, text: () => `Everything you have on this device is gone, and you start over. It cannot be undone.${online.known() ? ' Your name and your faction stay.' : ''}`, run: () => {
+  localStorage.removeItem(KEY);
+  wanted = Infinity;
+  $('capo').value = 'brass';
+  news.length = line.length = 0;
+  for (const k in shown) delete shown[k];
+  shownGuide = null;
+  if (view !== 'block') setView('block');
+  load(); closeMenus();
+} };
+const leave = () => { away = { before: structuredClone(game), events: [] }; };
+document.addEventListener('visibilitychange', () => {
+  if (document.hidden) { leave(); save(); return; }
+  const { before, events } = away ?? { before: structuredClone(game), events: [] };
+  away = null;
+  events.push(...R.advance(game, Date.now()));
+  report(before, events);
+  draw();
+});
+addEventListener('pagehide', save);
+// a second open tab follows the first instead of overwriting it
+addEventListener('storage', (e) => { if (e.key === KEY && e.newValue) { game = R.parseSave(e.newValue) ?? game; draw(); } });
+
+load(); save(); draw();
+if (document.hidden) leave();
+setInterval(() => { tick(); if (!document.hidden) draw(); }, 250);
+setInterval(() => { if (!document.hidden) save(); }, 5000);
