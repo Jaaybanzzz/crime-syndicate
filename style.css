@@ -1,0 +1,4 @@
+* { box-sizing: border-box; }
+body { margin: 0; background: #14161a; color: #ece8df; font-family: system-ui, sans-serif; }
+#app { min-height: 100dvh; display: grid; place-content: center; text-align: center; padding: max(16px, env(safe-area-inset-top)) 16px max(16px, env(safe-area-inset-bottom)); }
+h1 { margin: 0; }
