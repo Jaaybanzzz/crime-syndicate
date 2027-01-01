@@ -27,6 +27,9 @@ a { color: var(--yellow); }
 .sticker b { font-weight: 900; font-stretch: 125%; }
 .sticker small { font-size: 12px; font-weight: 600; }
 .sticker .icon { width: 28px; height: 28px; }
+.sticker img:is(.icon, .pic) { width: 44px; height: 40px; margin: -4px 0 0; object-fit: contain; }
+.pic { display: block; flex: none; object-fit: contain; scale: 1.2; }   /* the map pictures have room around the building */
+.pic.none { filter: grayscale(1) brightness(.9); }   /* not built yet */
 #rank { min-width: 84px; min-height: 58px; rotate: -2deg; }
 #rank b { font-size: 24px; }
 #bars { display: grid; gap: 4px; width: 184px; margin: 0; }
@@ -34,7 +37,7 @@ a { color: var(--yellow); }
 .bar::before { content: ''; position: absolute; z-index: -1; inset: 0; background: color-mix(in srgb, var(--c) 38%, var(--asphalt)); transform: scaleX(var(--full, 0)); transform-origin: left; transition: transform .25s ease-out; }
 .bar.isfull { box-shadow: 0 0 0 2px var(--c); }
 .bar dt { display: flex; align-items: center; gap: 4px; font-size: 12px; font-weight: 600; }
-.bar dt .icon { color: var(--c); width: 16px; height: 16px; }
+.bar dt .icon { width: 24px; height: 24px; margin: 0 -1px 0 -5px; }
 .bar dd { margin: 0; font-size: 14px; }
 .bar b { font-weight: 800; }
 .bar dd span { font-size: 12px; color: var(--paper); }
@@ -90,7 +93,7 @@ button:disabled, input:disabled { cursor: default; }
 @keyframes look { to { outline-offset: 7px; } }
 .tiles { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; }
 .tiles button { position: relative; display: grid; justify-items: center; align-content: center; gap: 8px; min-height: 92px; padding: 8px 2px; font-size: 14px; line-height: 1.15; }
-.tiles .icon { width: 30px; height: 30px; }
+.tiles .icon { width: 50px; height: 50px; }
 .tiles .dot::after { top: 4px; right: 4px; }
 #robList, #ranking, #buildings:not([hidden]), .list, #settings:not([hidden]) { display: grid; gap: 0 !important; margin: 0; padding: 0; list-style: none; }
 .row { display: flex; align-items: center; gap: 12px; width: 100%; min-height: 58px; padding: 8px 4px; border: 0; border-bottom: 2px solid var(--raised); border-radius: 0; background: none; text-align: left; line-height: 1.25; }
@@ -106,13 +109,21 @@ button:disabled, input:disabled { cursor: default; }
 .you { padding-inline: 10px; background: var(--paper); color: var(--ink); }
 #pages .you small { color: var(--on-paper); }
 .about { display: flex; align-items: center; gap: 14px; min-height: 52px; }
-.about .icon { width: 48px; height: 48px; }
+.about .pic { width: 96px; height: 84px; }
+.row .pic { width: 60px; height: 52px; }
 progress { width: 100%; height: 10px; border: 0; border-radius: var(--r); background: var(--raised); appearance: none; overflow: hidden; }
 progress::-webkit-progress-bar { background: var(--raised); }
 progress::-webkit-progress-value { background: var(--yellow); }
 progress::-moz-progress-bar { background: var(--yellow); }
 #send { width: 100%; height: 32px; margin: 0; accent-color: var(--yellow); }
 #capos { display: grid; gap: 20px; }
+.capo { display: grid; grid-template-columns: 96px 1fr; column-gap: 14px; }
+.capo img { grid-row: 1 / 4; width: 96px; height: 120px; }
+.capo img, .lead-by img { object-fit: cover; border: 3px solid var(--paper); border-radius: var(--r); background: var(--raised); }
+.capo:not(.in) img { filter: grayscale(1) brightness(.7); }   /* not one of yours yet */
+.lead-by { display: grid; grid-template-columns: 72px minmax(0, 1fr); align-items: end; gap: 12px; }
+.lead-by img { width: 72px; height: 72px; }
+.lead-by label { min-width: 0; }
 .capo h3 { display: flex; justify-content: space-between; margin: 0; font-size: 16px; font-weight: 800; }
 .capo h3 span { color: var(--dim); font-size: 14px; font-weight: 600; }
 .capo p { margin-bottom: 8px; }
@@ -138,7 +149,7 @@ progress::-moz-progress-bar { background: var(--yellow); }
 #popLines { display: grid; gap: 8px; margin: 0; padding: 0; list-style: none; }
 #popLines:empty { display: none; }
 #popLines li { display: flex; align-items: center; gap: 10px; font-size: 18px; font-weight: 800; line-height: 1.25; }
-#popLines .icon { width: 28px; height: 28px; color: var(--c, var(--paper)); }
+#popLines .icon { width: 36px; height: 36px; }
 #popNo[hidden] + button { grid-column: 1 / -1; }
 #popup button:disabled { border-color: var(--line); background: none; color: var(--dim); }
 #flash { position: fixed; z-index: 5; inset: 0; pointer-events: none; background: radial-gradient(farthest-corner, transparent 50%, var(--red)); animation: fade .9s ease-out forwards; }

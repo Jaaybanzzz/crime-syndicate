@@ -2,20 +2,21 @@
 // The front corner of the block is 0,0. x runs along the right street, y along the left street. All footprints
 // are square: that is what lets the drawing order be a simple sort on the distance of each middle point.
 export const SIZE = { trap: 3, grow: 2, front: 2, stash: 2 };
-const LAND = [{ trap: 1, w: 7, h: 7 }, { trap: 3, w: 10, h: 7 }, { trap: 5, w: 10, h: 10 }, { trap: 7, w: 13, h: 10 }, { trap: 9, w: 13, h: 13 }];
+const LAND = [{ trap: 1, w: 10, h: 10 }, { trap: 3, w: 13, h: 10 }, { trap: 5, w: 13, h: 13 }, { trap: 7, w: 16, h: 13 }, { trap: 9, w: 16, h: 16 }];
+export const MOST = 16;   // the widest it ever gets
 export const land = (trap) => LAND.findLast((l) => l.trap <= trap);
 export const nextLand = (trap) => LAND.find((l) => l.trap > trap) ?? null;
 
 export const JUNK = [
-  [5, 0, 'trash'], [0, 5, 'weeds'], [6, 3, 'car'], [3, 6, 'tires'], [6, 6, 'weeds'],
-  [8, 1, 'tires'], [9, 4, 'trash'], [7, 6, 'car'],
-  [1, 8, 'trash'], [4, 9, 'weeds'], [8, 8, 'tires'],
-  [11, 2, 'car'], [12, 6, 'weeds'], [10, 9, 'trash'],
-  [2, 12, 'car'], [7, 11, 'trash'], [12, 12, 'weeds'],
+  [5, 0, 'trash'], [0, 5, 'weeds'], [9, 6, 'car'], [6, 9, 'tires'], [8, 8, 'weeds'],
+  [11, 1, 'tires'], [12, 5, 'trash'], [11, 8, 'car'],
+  [1, 11, 'trash'], [5, 12, 'weeds'], [10, 11, 'tires'],
+  [14, 2, 'car'], [15, 7, 'weeds'], [13, 11, 'trash'],
+  [2, 14, 'car'], [8, 15, 'trash'], [14, 14, 'weeds'],
 ].map(([x, y, kind]) => ({ x, y, kind }));
 export const junkPay = (i) => 20 + 5 * i;
 
-export const newLayout = () => ({ at: { trap: [2, 2] }, cleared: [] });
+export const newLayout = () => ({ at: { trap: [3, 3] }, cleared: [] });
 
 const overlap = (a, as, b, bs) => Math.min(a + as, b + bs) - Math.max(a, b);
 const clash = (x, y, s, ox, oy, os) => overlap(x, s, ox, os) > 0 && overlap(y, s, oy, os) > 0;
@@ -23,6 +24,8 @@ export const junkLeft = (layout, trap) => {
   const l = land(trap);
   return JUNK.map((j, i) => ({ ...j, i })).filter((j) => j.x < l.w && j.y < l.h && !layout.cleared.includes(j.i));
 };
+// junk under a building: the land grew, and junk moved, under saves that already had something there
+export const buried = (layout, trap) => junkLeft(layout, trap).filter((j) => Object.entries(layout.at).some(([id, [x, y]]) => clash(x, y, SIZE[id], j.x, j.y, 1))).map((j) => j.i);
 export function fits(layout, id, x, y, trap) {
   const s = SIZE[id], l = land(trap);
   if (x < 0 || y < 0 || x + s > l.w || y + s > l.h) return false;
@@ -36,12 +39,13 @@ export function spots(layout, id, trap) {
 }
 
 // Where the buildings that do not exist yet are offered: beside the Trap House rather than in front of it,
-// so it stays in sight, then nearest the corner. Never on top of each other.
+// so it stays in sight, with a way between them, then nearest the corner. Never on top of each other.
 export function offers(layout, trap) {
   const plan = { ...layout, at: { ...layout.at } }, found = {}, [hx, hy] = layout.at.trap;
   const over = (id, [x, y]) => Math.max(0, overlap(x - y - SIZE[id], 2 * SIZE[id], hx - hy - SIZE.trap, 2 * SIZE.trap));   // how much of the Trap House's width on screen it shares
   for (const id in SIZE) {
-    const spot = plan.at[id] ? null : spots(plan, id, trap).sort((a, b) => over(id, a) - over(id, b))[0];
+    const tight = ([x, y]) => Object.entries(plan.at).some(([o, [ox, oy]]) => clash(x - 1, y - 1, SIZE[id] + 2, ox, oy, SIZE[o])) * 9;
+    const spot = plan.at[id] ? null : spots(plan, id, trap).sort((a, b) => over(id, a) + tight(a) - over(id, b) - tight(b))[0];
     if (spot) plan.at[id] = found[id] = spot;
   }
   return found;
@@ -98,6 +102,6 @@ export function turf(ranking) {
 }
 
 export function parseLayout(l) {
-  const pair = (p) => Array.isArray(p) && p.length === 2 && p.every((n) => Number.isInteger(n) && n >= 0 && n < 13);
+  const pair = (p) => Array.isArray(p) && p.length === 2 && p.every((n) => Number.isInteger(n) && n >= 0 && n < MOST);
   return l && l.at && Array.isArray(l.cleared) && l.cleared.every((i) => i in JUNK) && l.at.trap && Object.entries(l.at).every(([id, p]) => id in SIZE && pair(p)) ? l : null;
 }

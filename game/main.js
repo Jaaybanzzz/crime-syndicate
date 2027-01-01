@@ -1,10 +1,10 @@
-import * as R from './rules.js?v=1798819098';
-import { icon } from './icons.js?v=1798819098';
-import { GUIDE, GUIDE_END, moveGuide } from './guide.js?v=1798819098';
-import { createWorld } from './world.js?v=1798819098';
-import { sound, soundOn, setSound } from './sound.js?v=1798819098';
-import { createOnline } from './online.js?v=1798819098';
-import { land } from '../map/layout.js?v=1798819098';
+import * as R from './rules.js?v=1798822439';
+import { icon } from './icons.js?v=1798822439';
+import { GUIDE, GUIDE_END, moveGuide } from './guide.js?v=1798822439';
+import { createWorld } from './world.js?v=1798822439';
+import { sound, soundOn, setSound } from './sound.js?v=1798822439';
+import { createOnline } from './online.js?v=1798822439';
+import { land } from '../map/layout.js?v=1798822439';
 
 const KEY = 'crime-syndicate';
 const $ = (id) => document.getElementById(id);
@@ -263,18 +263,20 @@ function showMenu() {
   const [page, arg] = split(menus.at(-1)), was = $('sheet').hidden;
   $('sheet').hidden = $('scrim').hidden = !page;
   for (const el of [$('world'), $('dock'), $('rank'), $('placing')]) el.inert = !!page;
+  const under = menus.at(page === 'ask' ? -2 : -1) ?? '', on = page === 'ask' && question.on !== undefined ? question.on : under.startsWith('b-') ? under.slice(2) : null;
+  const turf = view !== 'city' ? null : under.startsWith('gang-') ? under.slice(5) : under === 'ranks' ? 'you' : null, seen = on ?? turf;   // a gang's blocks are outlined on the city map
+  world.select(on, turf);
   if (!page) { if (!was) opener?.focus({ preventScroll: true }); draw(); return; }
   for (const el of $('pages').children) el.hidden = el.id !== page;
   // a building, and a question about something on the map, leave the map in sight
-  const under = page === 'ask' ? menus.at(-2) ?? '' : page, on = page === 'ask' && question.on !== undefined ? question.on : under.startsWith('b-') ? under.slice(2) : null;
-  $('scrim').className = on === null ? '' : 'clear';
+  $('scrim').className = seen === null ? '' : 'clear';
   $('back').hidden = menus.length < 2;
   put($('title'), page === 'ask' ? question.title : TITLES[page] ?? R.GANGS[arg]?.name ?? R.BUILDINGS[page.slice(2)].name);
   put($('sub'), '');
   if (page === 'rob') buildRob();
   $('pages').scrollTop = 0;
   draw();
-  if (on !== null) world.reveal(on, $('sheet').offsetHeight);
+  if (seen !== null) world.reveal(seen, $('sheet').offsetHeight);
   if (page === 'ranks') $('ranking').querySelector('.you').scrollIntoView({ block: 'center' });
   $('title').focus({ preventScroll: true });
 }
@@ -329,7 +331,7 @@ let view = 'block', guest = null;
 function setView(next, gang = null) { view = next; guest = gang; world.show(next, gang); }
 function drawView() {
   const name = view === 'city' ? 'Block' : 'City';
-  if ($('cityBtn').textContent !== name) $('cityBtn').innerHTML = `${icon(view === 'city' ? 'trap' : 'buildings')}<b>${name}</b>`;
+  if ($('cityBtn').textContent !== name) $('cityBtn').innerHTML = `${view === 'city' ? `<img class="pic" src="${pic('trap')}" alt="">` : icon('buildings')}<b>${name}</b>`;
   $('where').hidden = view === 'block';
   put($('where'), guest ? `${R.GANGS[guest].name}, a simulated gang` : 'Rival gangs are simulated.');
   $('robBtn').dataset.open = guest ? 'gang-' + guest : 'rob';
@@ -347,6 +349,11 @@ document.addEventListener('click', (e) => {
   if (button?.dataset.sku) say(`${button.dataset.sku} is not for sale yet. No money was taken.`);
 });
 
+const pic = (id) => `../map/art/${id}-${game.lvl[id] || 1}.webp`;   // the building as it looks now, or its first level
+function drawPic(img, id) {
+  if (img.getAttribute('src') !== pic(id)) img.src = pic(id);
+  img.classList.toggle('none', !game.lvl[id]);
+}
 const row = (open, left, name, small = '') => `<button class="row" type="button" data-open="${open}"><span class="n">${left}</span><span><b>${name}</b><small>${small}</small></span><em></em>${icon('next')}</button>`;
 const free = () => game.guide === null;
 const world = createWorld($('world'), {
@@ -357,7 +364,7 @@ const world = createWorld($('world'), {
 });
 for (const el of document.querySelectorAll('[data-icon]')) el.innerHTML = icon(el.dataset.icon);
 $('menu').innerHTML = ['buildings', 'crew', 'ranks', 'faction', 'shop', 'bonus', 'news', 'settings'].map((id) => `<button type="button" data-open="${id}">${icon({ ranks: 'respect' }[id] ?? id)}${TITLES[id]}</button>`).join('');
-$('buildings').innerHTML = Object.entries(R.BUILDINGS).map(([id, b]) => row('b-' + id, icon(id), b.name)).join('');
+$('buildings').innerHTML = Object.entries(R.BUILDINGS).map(([id, b]) => row('b-' + id, '<img class="pic" alt="">', b.name)).join('');
 for (const [place, links] of Object.entries(LINKS)) $(place).innerHTML = links.map((id) => row(id, '', TITLES[id])).join('');
 
 const cards = {};
@@ -365,8 +372,8 @@ for (const id of Object.keys(R.BUILDINGS)) {
   const el = document.createElement('div');
   el.id = 'b-' + id;
   el.hidden = true;
-  el.innerHTML = `<div class="about">${icon(id)}<p></p></div><progress max="1" aria-label="Building progress" hidden></progress>${ACTIONS[id] ? '<button class="act" type="button"></button>' : ''}<button class="up" type="button"></button><button class="rush" type="button" data-sku="Rush build" hidden>Rush build: finish it now</button><button class="move" type="button">Move</button>`;
-  const card = cards[id] = { info: el.querySelector('p'), bar: el.querySelector('progress'), act: el.querySelector('.act'), up: el.querySelector('.up'), rush: el.querySelector('.rush'), move: el.querySelector('.move') };
+  el.innerHTML = `<div class="about"><img class="pic" alt=""><p></p></div><progress max="1" aria-label="Building progress" hidden></progress>${ACTIONS[id] ? '<button class="act" type="button"></button>' : ''}<button class="up" type="button"></button><button class="rush" type="button" data-sku="Rush build" hidden>Rush build: finish it now</button><button class="move" type="button">Move</button>`;
+  const card = cards[id] = { pic: el.querySelector('.pic'), info: el.querySelector('p'), bar: el.querySelector('progress'), act: el.querySelector('.act'), up: el.querySelector('.up'), rush: el.querySelector('.rush'), move: el.querySelector('.move') };
   card.up.onclick = () => {
     const l = game.lvl[id], name = R.BUILDINGS[id].name;
     if (!l) { startPlacing(id); return; }   // picking the spot is its question
@@ -380,6 +387,7 @@ for (const id of Object.keys(R.BUILDINGS)) {
 function drawBuilding(id) {
   const card = cards[id], l = game.lvl[id], going = game.build?.id === id;
   put($('sub'), l ? `Lv. ${l}` : '');
+  drawPic(card.pic, id);
   put(card.info, INFO[id](l));
   put(card.up, upgradeText(id));
   card.up.disabled = R.blocked(game, id) !== null;
@@ -393,15 +401,15 @@ function drawBuilding(id) {
   card.act.disabled = !ACTIONS[id].ready();
 }
 
-const capoCards = {};
+const capoCards = {}, face = (id) => `../map/art/capo-${id}.webp`;
 for (const [id, c] of Object.entries(R.CAPOS)) {
   const el = document.createElement('div');
   el.className = 'capo';
-  el.innerHTML = `<h3>${c.name}<span></span></h3><p>${c.perk}</p><button type="button"></button>`;
-  capoCards[id] = { level: el.querySelector('span'), up: el.querySelector('button') };
+  el.innerHTML = `<img src="${face(id)}" alt=""><h3>${c.name}<span></span></h3><p>${c.perk}</p><button type="button"></button>`;
+  capoCards[id] = { el, level: el.querySelector('span'), up: el.querySelector('button') };
   capoCards[id].up.onclick = () => {
     const l = game.capos[id];
-    ask({ title: l ? `Train ${c.name} to Lv. ${l + 1}?` : `Recruit ${c.name}?`, yes: l ? 'Train' : 'Recruit', text: () => `It costs ${cash(R.capoCost(l))} dirty cash. You have ${cash(game.res.dirty)}.`, ready: () => R.capoBlocked(game, id) === null, run: () => { if (R.payCapo(game, id) && !l) popup({ title: `${c.name} is in`, text: `A new capo joined you. ${c.perk}`, lines: [['respect', 'Ready to lead your crew']], sound: 'win' }); } });
+    ask({ title: l ? `Train ${c.name} to Lv. ${l + 1}?` : `Recruit ${c.name}?`, yes: l ? 'Train' : 'Recruit', text: () => `It costs ${cash(R.capoCost(l))} dirty cash. You have ${cash(game.res.dirty)}.`, ready: () => R.capoBlocked(game, id) === null, run: () => { if (R.payCapo(game, id) && !l) popup({ title: `${c.name} is in`, text: `A new capo joined you. ${c.perk}`, lines: [['respect', 'Ready to lead your crew']], art: face(id), sound: 'win' }); } });
   };
   $('capos').append(el);
   $('capo').append(new Option(c.name, id));
@@ -409,6 +417,7 @@ for (const [id, c] of Object.entries(R.CAPOS)) {
 function drawCapos() {
   for (const [id, card] of Object.entries(capoCards)) {
     const l = game.capos[id], why = R.capoBlocked(game, id);
+    card.el.classList.toggle('in', !!l);
     put(card.level, l ? `Lv. ${l}` : 'Not recruited');
     put(card.up, why === 'max' ? 'Highest level' : why === 'respect' ? `Joins at ${R.CAPOS[id].respect} respect` : why === 'locked' ? `Locked until Trap House Lv. ${l + 1}`
       : `${l ? `Train to Lv. ${l + 1}` : 'Recruit'}: ${cash(R.capoCost(l))} dirty` + ({ storage: ' (needs a bigger Safehouse)', cash: ' (not enough dirty cash)' }[why] ?? ''));
@@ -432,9 +441,9 @@ function sendCrew(gang, capo, crew) {
     const who = gangName(gang);
     log(r.won ? `${r.revenge ? `Revenge on ${who}` : `You robbed ${who}`}: got ${haulText(r)}, +${r.respect} respect.` : `${who} held you off. You got nothing, and the crew needs rest.`);
     popup(r.won
-      ? { title: r.revenge ? 'Paid back' : 'You robbed them', text: `${R.CAPOS[capo].name} is back from ${who}.${r.dirty || r.product ? '' : ' You had no room for the loot.'}`, sound: 'win', yes: 'Nice',
+      ? { title: r.revenge ? 'Paid back' : 'You robbed them', text: `${R.CAPOS[capo].name} is back from ${who}.${r.dirty || r.product ? '' : ' You had no room for the loot.'}`, sound: 'win', yes: 'Nice', art: face(capo),
         lines: [r.dirty && ['dirty', `+${cash(r.dirty)} dirty cash`], r.product && ['product', `+${num(r.product)} product`], ['respect', `+${r.respect} respect`]] }
-      : { title: 'They held you off', text: `${who} was too strong this time. You got nothing.`, lines: [['crew', 'Your crew needs rest']], sound: 'lose' });
+      : { title: 'They held you off', text: `${who} was too strong this time. You got nothing.`, lines: [['crew', 'Your crew needs rest']], art: face(capo), sound: 'lose' });
 }
 // best odds first; the order only changes when the menu opens, so rows never move under a finger
 function buildRob() {
@@ -460,6 +469,7 @@ function drawGang(gang) {
     put(option, `${c.name}${l ? `, Lv. ${l}. ${c.perk}` : ' (not recruited)'}`);
   }
   $('capo').disabled = false;
+  if (!$('capoFace').src.endsWith(face(capo).slice(2))) $('capoFace').src = face(capo);
   $('visit').hidden = guest === gang;
   $('send').max = Math.max(1, crew);
   $('send').value = Math.max(1, crewToSend());
@@ -554,7 +564,7 @@ const DRAW = {
   ...online,
   ask: drawAsk,
   rob: drawRob, gang: drawGang, revenge: drawRevenge, ranks: drawRanks, crew: drawCapos, bonus: drawBonus, news: drawNews, alerts: drawAlerts, sound: drawSound,
-  buildings: () => { for (const el of $('buildings').children) { const id = el.dataset.open.slice(2); put(el.querySelector('small'), game.build?.id === id ? upgradeText(id) : game.lvl[id] ? `Lv. ${game.lvl[id]}` : 'Not built'); } },
+  buildings: () => { for (const el of $('buildings').children) { const id = el.dataset.open.slice(2); drawPic(el.querySelector('.pic'), id); put(el.querySelector('small'), game.build?.id === id ? upgradeText(id) : game.lvl[id] ? `Lv. ${game.lvl[id]}` : 'Not built'); } },
   ...Object.fromEntries(Object.keys(R.BUILDINGS).map((id) => ['b-' + id, () => drawBuilding(id)])),
 };
 function draw() {

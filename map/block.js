@@ -1,8 +1,8 @@
 // One block: yours, or a rival's when you visit. Stand-in shapes until the real pictures exist.
-import { iso, tile, quad, fill, path, box, outline, inside, plate } from './stage.js?v=1798819098';
-import { SIZE, JUNK, land, nextLand, junkLeft, fits, offers, PAIRS, touching, seeded } from './layout.js?v=1798819098';
-import { BUILDINGS } from '../game/rules.js?v=1798819098';
-import { icon } from '../game/icons.js?v=1798819098';
+import { iso, tile, quad, fill, path, box, outline, inside, plate } from './stage.js?v=1798822439';
+import { SIZE, JUNK, MOST, land, nextLand, junkLeft, fits, offers, PAIRS, touching, seeded } from './layout.js?v=1798822439';
+import { BUILDINGS } from '../game/rules.js?v=1798822439';
+import { icon } from '../game/icons.js?v=1798822439';
 
 const SIDES = {   // left side, right side, roof, sign
   trap: ['#5b3a35', '#7a4d42', '#3d2d2e', '#ff5b4d'],
@@ -23,7 +23,7 @@ function picture({ id, l }) {
   if (!PICTURES[id]?.[l - 1]) return null;
   return load(`${id}-${l}`);
 }
-function load(name) {
+export function load(name) {
   const p = loaded[name] ??= Object.assign(new Image(), { src: new URL(`art/${name}.webp`, import.meta.url) });
   return p.naturalWidth ? p : null;
 }
@@ -36,13 +36,47 @@ function photo(c, name, [x, y]) {
   if (p) c.drawImage(p, x - p.naturalWidth / 8, y + 16 - p.naturalHeight / 4, p.naturalWidth / 4, p.naturalHeight / 4);
   return !!p;
 }
+// A picture's own shape, a little fatter, in one colour: drawn behind the picture it is an outline. Made once per picture and colour.
+const halos = {};
+export function halo(p, colour, scale = 4, r = 2.5) {
+  const key = p.src + colour;
+  if (halos[key]) return halos[key];
+  const w = p.naturalWidth / scale * 2, h = p.naturalHeight / scale * 2, pad = 8, cv = Object.assign(document.createElement('canvas'), { width: w + pad * 2, height: h + pad * 2 }), g = cv.getContext('2d');
+  for (let i = 0; i < 20; i++) { const a = i / 20 * Math.PI * 2; g.drawImage(p, pad + Math.cos(a) * r * 2, pad + Math.sin(a) * r * 2, w, h); }
+  g.globalCompositeOperation = 'source-in'; g.fillStyle = colour; g.fillRect(0, 0, cv.width, cv.height);
+  return halos[key] = cv;
+}
+// x and y: the point in the middle of the picture, 16 above its bottom edge
+export function outlined(c, p, colour, [x, y], t, scale = 4) {
+  const cv = halo(p, colour, scale), w = cv.width / 2, h = cv.height / 2;
+  c.save(); c.globalAlpha = 0.85 + 0.15 * Math.sin(t * 4); c.drawImage(cv, x - w / 2, y + 16 - h + 4, w, h); c.restore();
+}
+// A city block (art/city.py, 3 times map size) has a second picture with only its signs and lights. They are painted in the colour
+// of whoever holds the block, and a thin veil goes over the rest. Made once for each picture and colour.
+const bright = (hex) => '#' + [1, 3, 5].map((i) => Math.round(255 - (255 - parseInt(hex.slice(i, i + 2), 16)) * 0.8).toString(16).padStart(2, '0')).join('');
+const painted = {};
+export function paint(name, colour, veil) {
+  const key = name + colour + veil;
+  if (painted[key]) return painted[key];
+  const p = PHOTOS && load(name), signs = PHOTOS && load(`${name}-glow`);
+  if (!p || !signs) return null;
+  const [a, b] = [0, 1].map(() => Object.assign(document.createElement('canvas'), { width: p.naturalWidth, height: p.naturalHeight })), g = a.getContext('2d'), s = b.getContext('2d');
+  s.drawImage(signs, 0, 0); s.globalCompositeOperation = 'source-in'; s.fillStyle = bright(colour); s.fillRect(0, 0, b.width, b.height);
+  g.drawImage(p, 0, 0); g.globalCompositeOperation = 'source-atop'; g.fillStyle = veil; g.fillRect(0, 0, a.width, a.height);
+  g.globalAlpha = veil === NIGHT ? 0.5 : 1; g.drawImage(b, 0, 0);
+  return painted[key] = a;
+}
+const NIGHT = '#0e1014a0';   // the blocks around the lot
+const AROUND = ['N1', 'O3', 'N2', 'E2', 'O1', 'N3', 'C2', 'E1', 'D3'], NEON = ['#b5487d', '#3f7fb5', '#c78a4a', '#3d8f8a'];
+export const CHOSEN = '#fffdf2', GOOD = '#6fe08a', BAD = '#ff5b4d';
 const ready = (...names) => PHOTOS && names.map(load).every(Boolean);
 const DARK = ['#1b1e26', '#20242d', '#171a21'];
 const tall = (id, l) => PICTURES[id]?.[l - 1] ?? 22 + l * 2;
+const LAMPS = [1, 6, 11, 16, 21], FAR = MOST + 6;   // FAR: where a street ends in the dark
 const middle = (x, y, s) => x + y + s;   // twice the distance of the middle point; larger is further back
 
 export function createBlock({ lvl, layout, state = () => ({}), onPick, readOnly = false }) {
-  let ghost = null, hold = null, party = 0, marked = null;
+  let ghost = null, hold = null, party = 0, marked = null, chosen = null;
   const walkers = [], puffs = [], confetti = [];
   let car = null, nextCar = 2, soil = null;
   const sites = () => Object.entries(layout().at).map(([id, [x, y]]) => ({ id, x, y, s: SIZE[id], l: lvl()[id] })).filter((b) => b.id !== ghost?.id);
@@ -130,12 +164,18 @@ export function createBlock({ lvl, layout, state = () => ({}), onPick, readOnly 
     g.addColorStop(0, colour); g.addColorStop(1, colour.slice(0, 7) + '00');
     c.save(); c.globalCompositeOperation = 'lighter'; c.translate(0, y / 2); c.scale(1, 0.5); c.fillStyle = g; c.fillRect(x - r, y - r, r * 2, r * 2); c.restore();
   }
+  // the outline of what is selected: round its picture, or round a plain shape as long as there is none
+  function rim(c, b, art, colour, t, h) {
+    if (art) return outlined(c, art, colour, iso(b.x, b.y), t);
+    path(c, h ? outline(b.x, b.y, b.s, b.s, h) : quad(b.x, b.y, b.s, b.s)); c.strokeStyle = colour; c.lineWidth = 5; c.lineJoin = 'round'; c.stroke();
+  }
   function ring(c, b, t) {
     const grow = 0.25 + 0.12 * Math.sin(t * 5);
     path(c, quad(b.x - grow, b.y - grow, b.s + grow * 2, b.s + grow * 2)); c.fillStyle = '#ffe08a55'; c.fill(); c.strokeStyle = '#ffe08a'; c.lineWidth = 4; c.stroke();
   }
   function plot(c, b, t) {
     if (b.id === marked) ring(c, b, t);
+    if (b.id === chosen) rim(c, b, null, CHOSEN, t);
     path(c, quad(b.x + 0.1, b.y + 0.1, b.s - 0.2, b.s - 0.2));
     c.fillStyle = '#ffffff12'; c.fill(); c.strokeStyle = SIDES[b.id][3]; c.lineWidth = 2; c.setLineDash([7, 6]); c.stroke(); c.setLineDash([]);
     sign(c, b.id, iso(b.x + b.s / 2, b.y + b.s / 2));
@@ -161,11 +201,11 @@ export function createBlock({ lvl, layout, state = () => ({}), onPick, readOnly 
     for (const [dx, dy, r] of [[-7, 0, 6], [5, 1, 7], [-1, -5, 6]]) { c.fillStyle = dx > 0 ? '#2c3038' : '#23262d'; c.beginPath(); c.arc(px + dx, py + dy - 4, r, 0, 7); c.fill(); c.strokeStyle = '#555b68'; c.lineWidth = 1; c.stroke(); }
   }
   function drive(c, dt, t) {
-    if (!car) { nextCar -= dt; if (nextCar < 0) car = { road: Math.random() < 0.5, d: 20, v: 3 + Math.random() * 2, hue: Math.random() < 0.15 ? 'cop' : ['grey', 'red', 'blue', 'sand'][Math.floor(Math.random() * 4)] }; return; }
+    if (!car) { nextCar -= dt; if (nextCar < 0) car = { road: Math.random() < 0.5, d: FAR, v: 3 + Math.random() * 2, hue: Math.random() < 0.15 ? 'cop' : ['grey', 'red', 'blue', 'sand'][Math.floor(Math.random() * 4)] }; return; }
     car.d -= car.v * dt;
     if (car.d < -3.5) { car = null; nextCar = 2 + Math.random() * 6; return; }
     const [x, y, w, h] = car.road ? [car.d, -2.9, 1.3, 0.6] : [-2.9, car.d, 0.6, 1.3], col = CARS[car.hue], cop = car.hue === 'cop';
-    c.save(); c.globalAlpha = Math.max(0, Math.min(1, (car.d + 3.5) / 2, (20 - car.d) / 2));   // comes out of the dark and goes back into it
+    c.save(); c.globalAlpha = Math.max(0, Math.min(1, (car.d + 3.5) / 2, (FAR - car.d) / 2));   // comes out of the dark and goes back into it
     glow(c, ...(car.road ? iso(car.d - 0.5, -2.6) : iso(-2.6, car.d - 0.5)), 42, '#ffe2a8aa');
     if (photo(c, `street-car-${car.hue}-${car.road ? 'x' : 'y'}`, iso(x + w / 2, y + h / 2))) { if (cop) glow(c, ...iso(x + w / 2, y + h / 2, 12), 16, Math.sin(t * 14) > 0 ? '#ff4d4dcc' : '#4d7dffcc'); return c.restore(); }
     box(c, x, y, w, h, 3, 10, [col, col, '#14161a']);
@@ -193,10 +233,10 @@ export function createBlock({ lvl, layout, state = () => ({}), onPick, readOnly 
   }
 
   function ground(c) {
-    const l = size(), far = 19;
+    const l = size(), far = FAR;
     const street = ready('road-x', 'road-y', 'road-corner');
     if (street) {   // pieces of five tiles, the far ones first; each lies over the start of the next
-      for (let i = 3; i >= 0; i--) { photo(c, 'road-x', iso(i * 5 + 0.6875, -4.3125)); photo(c, 'road-y', iso(-4.3125, i * 5 + 0.6875)); }
+      for (let i = 4; i >= 0; i--) { photo(c, 'road-x', iso(i * 5 + 0.6875, -4.3125)); photo(c, 'road-y', iso(-4.3125, i * 5 + 0.6875)); }
       photo(c, 'road-corner', iso(-4.0625, -4.0625));
     } else {
       fill(c, quad(-4, -4, far + 4, far + 4), '#15181e');
@@ -213,7 +253,21 @@ export function createBlock({ lvl, layout, state = () => ({}), onPick, readOnly 
       for (let i = 0; i <= l.w; i++) { c.beginPath(); c.moveTo(...iso(i, 0)); c.lineTo(...iso(i, l.h)); c.stroke(); }
       for (let i = 0; i <= l.h; i++) { c.beginPath(); c.moveTo(...iso(0, i)); c.lineTo(...iso(l.w, i)); c.stroke(); }
     }
-    for (const d of [1, 6, 11, 16]) { const warm = street ? '#ffb55a2a' : '#ffb55a66'; glow(c, ...iso(d, -0.5), 70, warm); glow(c, ...iso(-0.5, d), 70, warm); }
+    for (const d of LAMPS) { const warm = street ? '#ffb55a2a' : '#ffb55a66'; glow(c, ...iso(d, -0.5), 70, warm); glow(c, ...iso(-0.5, d), 70, warm); }
+  }
+  // blocks of about five tiles fill the sides of the lot and everything behind it
+  function neighbours(c, l) {
+    const list = [], w = l.w / Math.round(l.w / 5), h = l.h / Math.round(l.h / 5);
+    for (let y = 0; y < l.h - 1; y += h) for (const k of [0, 1, 2]) list.push([l.w + k * h, y, h]);
+    for (let x = 0; x < l.w - 1; x += w) for (const k of [0, 1, 2]) list.push([x, l.h + k * w, w]);
+    for (const k of [0, 1]) for (const m of [0, 1]) list.push([l.w + k * h, l.h + m * h, h]);
+    const arts = AROUND.map((n, i) => paint('city-' + n, NEON[i % 4], NIGHT));
+    if (!arts.every(Boolean)) return false;
+    for (const [x, y, s] of list.sort((a, b) => b[0] + b[1] - a[0] - a[1])) {
+      const art = arts[Math.floor(x * 1.7 + y * 2.3) % arts.length], k = s / 2 / 3, [px, py] = iso(x + 0.1, y + 0.1);   // a block is two tiles in the picture
+      c.drawImage(art, px - art.width * k / 2, py + 16 * k * 3 - art.height * k, art.width * k, art.height * k);
+    }
+    return true;
   }
   function fence(c) {
     const l = size(), kind = (i) => '1213112'[i % 7];   // mostly wire, some iron sheets and boards
@@ -240,19 +294,15 @@ export function createBlock({ lvl, layout, state = () => ({}), onPick, readOnly 
   const scene = {
     back: '#0e1014',
     bounds: () => { const l = size(); return [-(l.h + 4) * 32, -(l.w + l.h + 5) * 16, (l.w + 4) * 32, 70]; },
-    // the whole lot while it is small; on a big lot close to the Trap House, or it would look smaller with every level
-    start: () => {
-      const l = size(), [tx, ty] = layout().at.trap, [x, y] = l.w + l.h > 17 ? iso(tx + 1.5, ty + 1.5) : [(l.w - l.h) * 16, -(l.w + l.h) * 8 - 8];
-      return { x, y, w: Math.min(18, l.w + l.h + 1) * 32 };
-    },
+    start: () => { const [tx, ty] = layout().at.trap, [x, y] = iso(tx + 1.5, ty + 1.5); return { x, y, w: 17 * 32 }; },   // close to the Trap House; pinch out for the whole lot
     draw(c, t, dt) {
       party = Math.max(0, party - dt);
       walk(dt); ground(c);
       const l = size(), things = [];
-      for (const x of [16, 13, 10, 7, 4, 1]) for (const y of [16, 13, 10, 7, 4, 1]) if (x >= l.w || y >= l.h) box(c, x + 0.1, y + 0.1, 2.4, 2.4, 0, 14 + (x * 7 + y * 5) % 23, DARK);   // the neighbours, all of them behind the fence
-      for (const j of junkLeft(layout(), lvl().trap)) things.push({ d: middle(j.x, j.y, 1), draw: () => { if (j.i === marked) ring(c, { ...j, s: 1 }, t); junk(c, j); } });
-      for (const b of sites()) things.push({ d: middle(b.x, b.y, b.s), draw: () => { if (b.id === marked) ring(c, b, t); building(c, b, t); } });
-      for (const d of [1, 6, 11, 16]) for (const [x, y] of [[d, -0.5], [-0.5, d]]) things.push({ d: x + y + x + y, draw: () => lamp(c, x, y) });
+      if (!neighbours(c, l)) for (let x = MOST + 3; x > 0; x -= 3) for (let y = MOST + 3; y > 0; y -= 3) if (x >= l.w || y >= l.h) box(c, x + 0.1, y + 0.1, 2.4, 2.4, 0, 14 + (x * 7 + y * 5) % 23, DARK);   // the neighbours, all of them behind the fence
+      for (const j of junkLeft(layout(), lvl().trap)) things.push({ d: middle(j.x, j.y, 1), draw: () => { if (j.i === marked) ring(c, { ...j, s: 1 }, t); if (j.i === chosen) rim(c, { ...j, s: 1 }, PHOTOS && load(`street-junk-${j.kind}`), CHOSEN, t); junk(c, j); } });
+      for (const b of sites()) things.push({ d: middle(b.x, b.y, b.s), draw: () => { if (b.id === marked) ring(c, b, t); if (b.id === chosen) rim(c, b, picture(b), CHOSEN, t, b.l ? tall(b.id, b.l) : 30); building(c, b, t); } });
+      for (const d of LAMPS) for (const [x, y] of [[d, -0.5], [-0.5, d]]) things.push({ d: x + y + x + y, draw: () => lamp(c, x, y) });
       for (const p of walkers) things.push({ d: middle(p.x, p.y, 1), draw: () => person(c, p, t) });
       for (const b of plots()) plot(c, b, t);
       fence(c);
@@ -261,7 +311,9 @@ export function createBlock({ lvl, layout, state = () => ({}), onPick, readOnly 
       if (ghost) {
         const ok = fits(layout(), ghost.id, ghost.x, ghost.y, lvl().trap), s = SIZE[ghost.id];
         fill(c, quad(ghost.x, ghost.y, s, s), ok ? '#6fe08a88' : '#ff5b4d99');
-        building(c, { ...ghost, s, l: Math.max(1, lvl()[ghost.id]) }, t, 0.75);
+        const g = { ...ghost, s, l: Math.max(1, lvl()[ghost.id]) };
+        rim(c, g, picture(g), ok ? GOOD : BAD, t, tall(g.id, g.l));
+        building(c, g, t, 0.75);
         for (const [a, b] of Object.entries(PAIRS)) if (ok && touching(planned(), a, b) && [a, b].includes(ghost.id)) {
           const [o, q] = [a, b].map((id) => ({ x: planned().at[id][0], y: planned().at[id][1], s: SIZE[id] })); link(c, o, q);
         }
@@ -274,7 +326,7 @@ export function createBlock({ lvl, layout, state = () => ({}), onPick, readOnly 
         const going = state().build?.(b.id);
         if (going) plate(c, x, y, going, { colour: '#14161a', back: '#d9a441' }); else if (b.l) plate(c, x, y, `Lv. ${b.l}`);
       }
-      for (const b of plots()) plate(c, ...toScreen(iso(b.x + b.s / 2, b.y + b.s / 2, -14)), `+ ${BUILDINGS[b.id].name}`, { size: 11 });
+      for (const b of plots()) plate(c, ...toScreen(iso(b.x + b.s / 2, b.y + b.s / 2, 4)), `+ ${BUILDINGS[b.id].name}`, { size: 11 });
       const next = nextLand(lvl().trap), l = size();
       if (next && !ghost) plate(c, ...toScreen(next.w > l.w ? iso(l.w + 1.5, l.h / 2, 12) : iso(l.w / 2, l.h + 1.5, 12)), `Opens at Trap House Lv. ${next.trap}`, { colour: '#b3b0a8', bold: false, keep: true });
     },
@@ -309,6 +361,7 @@ export function createBlock({ lvl, layout, state = () => ({}), onPick, readOnly 
     place(id, x, y) { ghost = { id, x, y }; onPick({ ghost: true }); },
     drop() { ghost = null; },
     highlight(id) { marked = id; },   // a building's name or a piece of junk's number; null turns it off
+    select(id) { chosen = id; },   // the same, for what the open menu is about
     celebrate(id) {
       party = 3;
       const [x, y] = layout().at[id] ?? layout().at.trap, [px, py] = iso(x + SIZE[id] / 2, y + SIZE[id] / 2, 60);

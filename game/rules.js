@@ -1,5 +1,5 @@
 // Game rules only: no page, no clock of its own, so test.mjs can run them.
-import { SIZE, PAIRS, BONUS, newLayout, parseLayout, fits, spots, touching, junkLeft, junkPay } from '../map/layout.js?v=1798819098';
+import { SIZE, PAIRS, BONUS, newLayout, parseLayout, fits, spots, touching, junkLeft, junkPay, buried } from '../map/layout.js?v=1798822439';
 export const MAX_LEVEL = 10;
 const HOUR = 3600000;
 export const PRICE = 6;   // low enough that selling alone does not keep the Car Wash full: robbing has to be worth it
@@ -31,8 +31,8 @@ export function place(s, id, spot) {
 }
 // Gives every building a spot it may stand on: for saves from before there was a map, and for spots that are no longer free.
 export function settle(s) {
-  const { at, cleared } = parseLayout(s.layout) ?? newLayout();
-  s.layout = { at: {}, cleared };
+  const was = parseLayout(s.layout) ?? newLayout(), { at } = was;
+  s.layout = { at: {}, cleared: [...was.cleared, ...buried(was, s.lvl.trap)] };
   for (const id in SIZE) if (s.lvl[id] || s.build?.id === id) place(s, id, at[id]) || place(s, id, spots(s.layout, id, s.lvl.trap)[0]);
   return s;
 }

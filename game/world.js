@@ -1,10 +1,10 @@
 // Puts the map (../map) behind the menus. It holds no game state of its own: everything it changes goes through rules.js.
-import * as R from './rules.js?v=1798819098';
-import { shape } from './icons.js?v=1798819098';
-import { SIZE, PAIRS, fits, offers, touching, rivalLayout, turf } from '../map/layout.js?v=1798819098';
-import { createStage } from '../map/stage.js?v=1798819098';
-import { createBlock } from '../map/block.js?v=1798819098';
-import { createCity } from '../map/city.js?v=1798819098';
+import * as R from './rules.js?v=1798822439';
+import { shape } from './icons.js?v=1798822439';
+import { SIZE, PAIRS, fits, offers, touching, rivalLayout, turf, HOMES } from '../map/layout.js?v=1798822439';
+import { createStage } from '../map/stage.js?v=1798822439';
+import { createBlock } from '../map/block.js?v=1798822439';
+import { createCity } from '../map/city.js?v=1798822439';
 
 export function createWorld(el, ui) {
   const canvas = document.createElement('canvas');
@@ -26,6 +26,7 @@ export function createWorld(el, ui) {
   });
   // Signs over buildings that want something. Not during the guide, which does its own pointing.
   const SIGNS = Object.fromEntries(Object.entries({ product: '#6fb7c9', dirty: '#e59a3c', up: '#f4f0de' }).map(([k, colour]) => [k, { colour, shape: shape(k) }]));
+  for (const k of ['product', 'dirty']) { SIGNS[k].img = new Image(); SIGNS[k].img.src = `icons/${k}.webp`; }
   const still = matchMedia('(prefers-reduced-motion: reduce)');
   function wants(id) {
     if (game.guide !== null || game.build?.id === id) return null;
@@ -46,7 +47,8 @@ export function createWorld(el, ui) {
         c.fillStyle = '#14130f'; c.strokeStyle = sign.colour; c.lineWidth = 2;
         c.beginPath(); c.roundRect(0, 0, 26, 26, 5); c.fill(); c.stroke();
         c.beginPath(); c.moveTo(8, 27); c.lineTo(18, 27); c.lineTo(13, 32); c.fillStyle = sign.colour; c.fill();
-        c.translate(5, 5); c.scale(2 / 3, 2 / 3); c.fill(sign.shape, 'evenodd');
+        if (sign.img?.naturalWidth) c.drawImage(sign.img, 1.5, 1.5, 23, 23);
+        else { c.translate(5, 5); c.scale(2 / 3, 2 / 3); c.fill(sign.shape, 'evenodd'); }
         c.restore();
       }
     },
@@ -79,7 +81,8 @@ export function createWorld(el, ui) {
       levels = { ...game.lvl };
     },
     highlight: block.highlight,
-    reveal(on, height) { if (typeof on === 'number' || game.layout.at[on] || offers(game.layout, game.lvl.trap)[on]) stage.reveal(block.spot(on), height); },
+    select(on, gang) { block.select(on); city.pick(gang); },   // what the open menu is about gets an outline
+    reveal(on, height) { if (on in HOMES) stage.reveal(city.spot(on), height); else if (typeof on === 'number' || game.layout.at[on] || offers(game.layout, game.lvl.trap)[on]) stage.reveal(block.spot(on), height); },
     show(view, gang) {
       if (view === 'guest') {
         const { lvl } = game.gangs[gang], at = rivalLayout(gang, lvl);
