@@ -1,10 +1,10 @@
 // Puts the map (../map) behind the menus. It holds no game state of its own: everything it changes goes through rules.js.
-import * as R from './rules.js?v=1798828766';
-import { shape } from './icons.js?v=1798828766';
-import { SIZE, PAIRS, fits, offers, touching, rivalLayout, turf, HOMES } from '../map/layout.js?v=1798828766';
-import { createStage } from '../map/stage.js?v=1798828766';
-import { createBlock } from '../map/block.js?v=1798828766';
-import { createCity } from '../map/city.js?v=1798828766';
+import * as R from './rules.js?v=1798830050';
+import { shape } from './icons.js?v=1798830050';
+import { SIZE, PAIRS, fits, offers, touching, rivalLayout, turf, HOMES } from '../map/layout.js?v=1798830050';
+import { createStage } from '../map/stage.js?v=1798830050';
+import { createBlock } from '../map/block.js?v=1798830050';
+import { createCity } from '../map/city.js?v=1798830050';
 
 export function createWorld(el, ui) {
   const canvas = document.createElement('canvas');
@@ -54,7 +54,7 @@ export function createWorld(el, ui) {
     },
     tap(at, [x, y]) {
       const s = signs.find((s) => Math.abs(x - s.at[0]) < 22 && Math.abs(y - s.at[1] + 38) < 22);
-      if (s && !block.ghost()) ui.pick(s.id); else block.scene.tap(at);
+      if (s && !block.ghost()) ui.pick(s.id); else block.scene.tap(at, [x, y]);
     },
   };
   const rank = (id) => { const i = ranking.findIndex((r) => r.id === id); return { place: i + 1, name: id === 'you' ? 'You' : R.GANGS[id].name, ...ranking[i] }; };
@@ -83,6 +83,7 @@ export function createWorld(el, ui) {
     highlight: block.highlight,
     select(on, gang) { block.select(on); city.pick(gang); },   // what the open menu is about gets an outline
     reveal(on, height) { if (on in HOMES) stage.reveal(city.spot(on), height); else if (typeof on === 'number' || game.layout.at[on] || offers(game.layout, game.lvl.trap)[on]) stage.reveal(block.spot(on), height); },
+    settle: stage.settle,
     show(view, gang) {
       if (view === 'guest') {
         const { lvl } = game.gangs[gang], at = rivalLayout(gang, lvl);

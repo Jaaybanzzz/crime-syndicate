@@ -1,11 +1,11 @@
-import * as R from './rules.js?v=1798828766';
-import { icon } from './icons.js?v=1798828766';
-import { GUIDE, GUIDE_END, moveGuide } from './guide.js?v=1798828766';
-import { createWorld } from './world.js?v=1798828766';
-import { sound, soundOn, setSound } from './sound.js?v=1798828766';
-import { createOnline } from './online.js?v=1798828766';
-import { CHARACTERS, EFFECTS, TREES } from './characters.js?v=1798828766';
-import { land } from '../map/layout.js?v=1798828766';
+import * as R from './rules.js?v=1798830050';
+import { icon } from './icons.js?v=1798830050';
+import { GUIDE, GUIDE_END, moveGuide } from './guide.js?v=1798830050';
+import { createWorld } from './world.js?v=1798830050';
+import { sound, soundOn, setSound } from './sound.js?v=1798830050';
+import { createOnline } from './online.js?v=1798830050';
+import { CHARACTERS, EFFECTS, TREES } from './characters.js?v=1798830050';
+import { land } from '../map/layout.js?v=1798830050';
 
 const KEY = 'crime-syndicate';
 const $ = (id) => document.getElementById(id);
@@ -282,6 +282,7 @@ function showMenu() {
   const under = menus.at(page === 'ask' ? -2 : -1) ?? '', on = page === 'ask' && question.on !== undefined ? question.on : under.startsWith('b-') ? under.slice(2) : null;
   const turf = view !== 'city' ? null : under.startsWith('gang-') ? under.slice(5) : under === 'ranks' ? 'you' : null, seen = on ?? turf;   // a gang's blocks are outlined on the city map
   world.select(on, turf);
+  if (seen === null) world.settle();
   if (!page) { if (!was) opener?.focus({ preventScroll: true }); draw(); return; }
   for (const el of $('pages').children) el.hidden = el.id !== page;
   // a building, and a question about something on the map, leave the map in sight

@@ -29,7 +29,7 @@ export function inside(pts, px, py) {
 export function createStage(canvas) {
   const c = canvas.getContext('2d'), still = matchMedia('(prefers-reduced-motion: reduce)');
   const cam = { x: 0, y: 0, z: 1 }, fingers = new Map();
-  let scene = null, w = 1, h = 1, dpr = 1, glide = null, grabbed = false, moved = 0, pinch = null, last = 0;
+  let scene = null, w = 1, h = 1, dpr = 1, glide = null, grabbed = false, moved = 0, pinch = null, last = 0, before = null;   // before: how high the map was until reveal moved it
 
   const toWorld = (sx, sy) => [(sx - w / 2) / cam.z + cam.x, (sy - h / 2) / cam.z + cam.y];
   const toScreen = ([x, y]) => [(x - cam.x) * cam.z + w / 2, (y - cam.y) * cam.z + h / 2];
@@ -61,12 +61,14 @@ export function createStage(canvas) {
     f.x = e.offsetX; f.y = e.offsetY;
     moved += Math.hypot(dx, dy);
     if (fingers.size >= 2) {
+      before = null;
       const now = fingerState();
       cam.x -= (now.x - pinch.x) / cam.z; cam.y -= (now.y - pinch.y) / cam.z;
       zoomAt(now.x, now.y, now.d / Math.max(1, pinch.d));
       pinch = now;
     } else if (grabbed) scene.drag(toWorld(f.x, f.y));
     else if (moved > 6) {
+      before = null;
       cam.x -= dx / cam.z; cam.y -= dy / cam.z; limit();
       glide = { x: dx, y: dy, at: performance.now() };
     }
@@ -78,7 +80,7 @@ export function createStage(canvas) {
     if (glide && performance.now() - glide.at > 60) glide = null;
   };
   canvas.onpointerup = up; canvas.onpointercancel = up;
-  canvas.addEventListener('wheel', (e) => { e.preventDefault(); zoomAt(e.offsetX, e.offsetY, Math.exp(-e.deltaY * 0.0015)); }, { passive: false });
+  canvas.addEventListener('wheel', (e) => { e.preventDefault(); before = null; zoomAt(e.offsetX, e.offsetY, Math.exp(-e.deltaY * 0.0015)); }, { passive: false });
 
   function size() {
     dpr = Math.min(2, devicePixelRatio || 1); w = canvas.clientWidth || 1; h = canvas.clientHeight || 1;
@@ -110,7 +112,7 @@ export function createStage(canvas) {
   return {
     show(next) {
       size();
-      scene = next; glide = null; fingers.clear();
+      scene = next; glide = before = null; fingers.clear();
       const f = scene.start();
       Object.assign(cam, { x: f.x, y: f.y, z: Math.min(w / f.w, Math.max(200, h - 220) / (f.w / 2)) });   // 220: the bars at the top and bottom
       limit();
@@ -118,8 +120,10 @@ export function createStage(canvas) {
     // moves the map up just enough that a point is not behind a panel of that height
     reveal(point, panel) {
       const under = toScreen(point)[1] - (h - panel - 50);
-      if (under > 0) { cam.y += under / cam.z; limit(); }
+      if (under > 0) { before ??= cam.y; cam.y += under / cam.z; limit(); }
     },
+    // and back again when the panel is gone, unless the player has moved the map since
+    settle() { if (before !== null) { cam.y = before; before = null; limit(); } },
   };
 }
 

@@ -1,8 +1,8 @@
 // One block: yours, or a rival's when you visit. Stand-in shapes until the real pictures exist.
-import { iso, tile, quad, fill, path, box, outline, inside, plate } from './stage.js?v=1798828766';
-import { SIZE, JUNK, MOST, land, nextLand, junkLeft, fits, offers, PAIRS, touching, seeded } from './layout.js?v=1798828766';
-import { BUILDINGS } from '../game/rules.js?v=1798828766';
-import { icon } from '../game/icons.js?v=1798828766';
+import { iso, tile, quad, fill, path, box, outline, inside, plate } from './stage.js?v=1798830050';
+import { SIZE, JUNK, MOST, land, nextLand, junkLeft, fits, offers, PAIRS, touching, seeded } from './layout.js?v=1798830050';
+import { BUILDINGS } from '../game/rules.js?v=1798830050';
+import { icon } from '../game/icons.js?v=1798830050';
 
 const SIDES = {   // left side, right side, roof, sign
   trap: ['#5b3a35', '#7a4d42', '#3d2d2e', '#ff5b4d'],
@@ -76,7 +76,7 @@ const LAMPS = [1, 6, 11, 16, 21], FAR = MOST + 6;   // FAR: where a street ends 
 const middle = (x, y, s) => x + y + s;   // twice the distance of the middle point; larger is further back
 
 export function createBlock({ lvl, layout, state = () => ({}), onPick, readOnly = false }) {
-  let ghost = null, hold = null, party = 0, marked = null, chosen = null;
+  let ghost = null, hold = null, party = 0, marked = null, chosen = null, tags = [];
   const walkers = [], puffs = [], confetti = [];
   let car = null, nextCar = 2, soil = null;
   const sites = () => Object.entries(layout().at).map(([id, [x, y]]) => ({ id, x, y, s: SIZE[id], l: lvl()[id] })).filter((b) => b.id !== ghost?.id);
@@ -321,18 +321,22 @@ export function createBlock({ lvl, layout, state = () => ({}), onPick, readOnly 
       smoke(c, dt);
     },
     labels(c, toScreen, zoom) {
+      tags = [];
+      const tag = (id, ...rest) => tags.unshift({ id, at: plate(c, ...rest) });   // the one on top first
       for (const b of [...sites(), ...(ghost ? [{ ...ghost, s: SIZE[ghost.id], l: lvl()[ghost.id] }] : [])]) {
         const [x, y] = toScreen(top(b, zoom));
         const going = state().build?.(b.id);
-        if (going) plate(c, x, y, going, { colour: '#14161a', back: '#d9a441' }); else if (b.l) plate(c, x, y, `Lv. ${b.l}`);
+        if (going) tag(b.id, x, y, going, { colour: '#14161a', back: '#d9a441' }); else if (b.l) tag(b.id, x, y, `Lv. ${b.l}`);
       }
-      for (const b of plots()) plate(c, ...toScreen(iso(b.x + b.s / 2, b.y + b.s / 2, 4)), `+ ${BUILDINGS[b.id].name}`, { size: 11 });
+      for (const b of plots()) tag(b.id, ...toScreen(iso(b.x + b.s / 2, b.y + b.s / 2, 4)), `+ ${BUILDINGS[b.id].name}`, { size: 11 });
       const next = nextLand(lvl().trap), l = size();
       if (next && !ghost) plate(c, ...toScreen(next.w > l.w ? iso(l.w + 1.5, l.h / 2, 12) : iso(l.w / 2, l.h + 1.5, 12)), `Opens at Trap House Lv. ${next.trap}`, { colour: '#b3b0a8', bold: false, keep: true });
     },
-    tap([px, py]) {
+    tap([px, py], [sx, sy]) {
       if (ghost) { const [x, y] = tile(px, py), h = (SIZE[ghost.id] - 1) / 2; move(Math.floor(x - h), Math.floor(y - h)); return; }
       if (readOnly) return;
+      const named = tags.find(({ at: [x, y, w, h] }) => sx > x - 4 && sx < x + w + 4 && sy > y - 4 && sy < y + h + 4);
+      if (named) { onPick({ building: named.id }); return; }
       const hit = sites().sort((a, b) => middle(a.x, a.y, a.s) - middle(b.x, b.y, b.s)).find((b) => inside(outline(b.x, b.y, b.s, b.s, b.l ? tall(b.id, b.l) : 30), px, py));
       if (hit) { onPick({ building: hit.id }); return; }
       const empty = plots().find((b) => inside(quad(b.x, b.y, b.s, b.s), px, py));
