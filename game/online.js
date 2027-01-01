@@ -1,6 +1,6 @@
 // Factions of real players: the pages Faction, Chat and Turf war. Everything is decided on the server (../server); this only shows it.
 // Without a server the pages say that they open later, as they always did. Names and messages come from strangers, so they only ever go in as text.
-const SERVER = ['localhost', '127.0.0.1'].includes(location.hostname) ? 'http://localhost:8107' : '';   // empty: no public server yet
+const SERVER = location.port && ['localhost', '127.0.0.1'].includes(location.hostname) ? 'http://localhost:8107' : '';   // empty: no public server yet. The store app also runs on localhost, without a port
 const KEY = 'crime-syndicate-online';
 const LATER = {
   faction: 'This opens when real players can join. You will form a faction or join one.',

@@ -1,17 +1,18 @@
-import * as R from './rules.js?v=1798822439';
-import { icon } from './icons.js?v=1798822439';
-import { GUIDE, GUIDE_END, moveGuide } from './guide.js?v=1798822439';
-import { createWorld } from './world.js?v=1798822439';
-import { sound, soundOn, setSound } from './sound.js?v=1798822439';
-import { createOnline } from './online.js?v=1798822439';
-import { land } from '../map/layout.js?v=1798822439';
+import * as R from './rules.js?v=1798828766';
+import { icon } from './icons.js?v=1798828766';
+import { GUIDE, GUIDE_END, moveGuide } from './guide.js?v=1798828766';
+import { createWorld } from './world.js?v=1798828766';
+import { sound, soundOn, setSound } from './sound.js?v=1798828766';
+import { createOnline } from './online.js?v=1798828766';
+import { CHARACTERS, EFFECTS, TREES } from './characters.js?v=1798828766';
+import { land } from '../map/layout.js?v=1798828766';
 
 const KEY = 'crime-syndicate';
 const $ = (id) => document.getElementById(id);
 const num = (n) => Math.floor(n + 1e-6).toLocaleString('en-US');   // 999.9999999 is 1000 after many small ticks
 const cash = (n) => '$' + num(n);
 const hud = (n) => (n < 100000 ? num(n) : Intl.NumberFormat('en-US', { notation: 'compact', maximumFractionDigits: 1 }).format(n));
-const gangName = (id) => `${R.GANGS[id].name} (simulated)`;
+const gangName = (id) => `${R.GANGS[id].name} (simulated)`, boss = (id) => `../map/art/boss-${id}.webp`;
 const haulText = (o) => [o.dirty && `${cash(o.dirty)} dirty cash`, o.product && `${num(o.product)} product`].filter(Boolean).join(' and ') || 'nothing';
 const raidText = (r) => (r.won ? `${gangName(r.gang)} robbed you: ${haulText(r)}.` : `You fought off ${gangName(r.gang)}.`);
 const put = (el, text) => { if (el.textContent !== text) el.textContent = text; };
@@ -54,7 +55,7 @@ function happened(events) {
   if (small.length) { say(small.map(eventText).join(' ')); sound('done'); }
   for (const e of events.filter(big)) {
     log(eventText(e));
-    if (e.type === 'raid') popup(raidPopup(`${gangName(e.gang)} took this from you. Clean cash is always safe.`, [e.dirty && ['dirty', `−${cash(e.dirty)} dirty cash`], e.product && ['product', `−${num(e.product)} product`]]));
+    if (e.type === 'raid') popup(raidPopup(`${gangName(e.gang)} took this from you. Clean cash is always safe.`, [e.dirty && ['dirty', `−${cash(e.dirty)} dirty cash`], e.product && ['product', `−${num(e.product)} product`]], e.gang));
     else popup(trapPopup());
   }
 }
@@ -69,9 +70,9 @@ function report(before, events) {
   const raidsText = raids.length > 2 ? `${raids.length} raids on you. Latest: ${raids.at(-1)}` : raids.join(' ');
   log(`You were gone ${duration(game.t - before.t)}. ${got.length ? got.join(', ') + '. ' : raids.length ? '' : 'Nothing new.'}${raidsText}`);
   Object.assign(shown, before.res);   // the bars count up from what the player last saw
-  const robbed = events.some((e) => e.type === 'raid' && e.won), text = `You were gone ${duration(game.t - before.t)}. ${raidsText || (got.length ? 'This is what your crew did.' : 'Nothing new.')}`;
+  const robbed = events.findLast((e) => e.type === 'raid' && e.won), text = `You were gone ${duration(game.t - before.t)}. ${raidsText || (got.length ? 'This is what your crew did.' : 'Nothing new.')}`;
   const lines = [product >= 1 && ['product', `${num(product)} product made`], clean >= 1 && ['clean', `${cash(clean)} washed`], ...events.filter((e) => e.type === 'built').map((e) => [e.id, `${R.BUILDINGS[e.id].name} finished`])];
-  popup(robbed ? raidPopup(text, lines) : { title: 'Welcome back', text, lines, sound: 'done' });
+  popup(robbed ? raidPopup(text, lines, robbed.gang) : { title: 'Welcome back', text, lines, sound: 'done' });
   if (game.lvl.trap > before.lvl.trap) popup(trapPopup());
 }
 
@@ -80,7 +81,7 @@ function report(before, events) {
 const line = [];
 let current = null, offered = '';
 const popup = (q) => line.push(q);
-const raidPopup = (text, lines) => ({ title: 'You got robbed', text, lines, bad: true, sound: 'robbed', yes: 'Hit back', no: 'Later', run: () => { closeMenus(); openMenu('revenge'); } });
+const raidPopup = (text, lines, gang) => ({ title: 'You got robbed', text, lines, art: boss(gang), bad: true, sound: 'robbed', yes: 'Hit back', no: 'Later', run: () => { closeMenus(); openMenu('revenge'); } });
 function trapPopup() {
   const l = game.lvl.trap, was = land(l - 1), now = land(l);
   return { title: `Trap House Lv. ${l}`, art: `../map/art/trap-${l}.webp`, sound: 'done',
@@ -163,7 +164,7 @@ function change(was, robbed = false) {
 const shown = {};
 let counting = false;
 function drawBars() {
-  const c = R.caps(game.lvl.stash);
+  const c = R.room(game);
   let more = false;
   for (const k of ['clean', 'dirty', 'product']) {
     const money = k === 'product' ? '' : '$', bar = $(k).closest('.bar'), left = game.res[k] - (shown[k] ?? NaN);
@@ -177,7 +178,21 @@ function drawBars() {
   if (more && !counting) { counting = true; requestAnimationFrame(() => { counting = false; drawBars(); }); }
 }
 
-// Device notifications, for when the game is open but not on screen.
+// The store app (app/) has the phone itself give the alerts, so they also come when the game is closed. In a browser these are undefined.
+const native = window.Capacitor?.Plugins, phone = native?.LocalNotifications;
+let allowed = 'default';
+async function askPhone(what) {
+  allowed = { granted: 'granted', denied: 'denied' }[(await phone[what]()).display] ?? 'default';
+  draw();
+}
+if (phone) askPhone('checkPermissions');
+const ALERTS = [1, 2].map((id) => ({ id }));
+async function planAlerts() {   // not exact: an exact alert opens the settings of an Android phone to ask for it
+  const notifications = R.upcoming(game).map((e, i) => ({ id: i + 1, title: 'Crime Syndicate', body: eventText(e), isExactNotification: false, schedule: { at: new Date(e.at), allowWhileIdle: true } }));
+  if (allowed === 'granted' && notifications.length) await phone.schedule({ notifications });
+}
+
+// Device notifications in a browser, for when the game is open but not on screen.
 const canNotify = 'Notification' in window && 'serviceWorker' in navigator;
 if (canNotify) navigator.serviceWorker.register('sw.js').catch(() => {});
 async function notify(text) {
@@ -186,34 +201,35 @@ async function notify(text) {
   await worker.showNotification('Crime Syndicate', { body: text, icon: 'icon-192.png' });
 }
 function drawAlerts() {
-  const state = canNotify ? Notification.permission : 'missing';
+  const state = phone ? allowed : canNotify ? Notification.permission : 'missing';
+  const when = phone ? 'Hear about finished buildings and washed cash, also while the game is closed.' : 'Hear about finished buildings, washed cash and raids while the game is open in the background.';
   put($('alerts').querySelector('p'), {
-    granted: 'On. You hear about finished buildings, washed cash and raids while the game is open in the background.',
-    denied: 'Blocked. You can allow them for this page in your browser settings.',
-    default: 'Hear about finished buildings, washed cash and raids while the game is open in the background.',
+    granted: `On. ${when}`,
+    denied: `Blocked. You can allow them ${phone ? 'for this game in the settings of your phone' : 'for this page in your browser settings'}.`,
+    default: when,
     missing: 'This browser does not support them here. On an iPhone, add the game to your home screen first.',
   }[state]);
   $('notify').hidden = state !== 'default';
 }
-$('notify').onclick = async () => { await Notification.requestPermission(); draw(); };
+$('notify').onclick = async () => { if (phone) return askPhone('requestPermissions'); await Notification.requestPermission(); draw(); };
 
 const helpText = (id, other) => (R.helped(game, id) ? ` That is 10% faster, thanks to the ${other} next door.` : ` Move it next to the ${other} for 10% more.`);
 const INFO = {
   trap: (l) => `Your headquarters. Other buildings can go up to level ${l}.`,
   grow: (l) => {
     if (!l) return 'Not built. Makes product over time.';
-    const full = game.res.product >= R.caps(game.lvl.stash).product;
+    const full = game.res.product >= R.room(game).product;
     return `Makes ${num(R.growNow(game))} product a minute.${helpText('grow', 'Safehouse')}${full ? ' Stopped: no room for more product.' : ''}`;
   },
   front: (l) => {
     if (!l) return 'Not built. Turns dirty cash into clean cash.';
-    const full = game.washing > 0 && game.res.clean >= R.caps(game.lvl.stash).clean;
+    const full = game.washing > 0 && game.res.clean >= R.room(game).clean;
     return `Washes ${cash(R.washNow(game))} a minute.${helpText('front', 'Trap House')} ${cash(game.washing)} inside${full ? ', stopped: no room for more clean cash' : game.washing > 0 ? `, done in ${duration(game.washing / R.washNow(game) * 60000)}` : ''}.`;
   },
   stash: (l) => `${l ? '' : 'Not built. '}Raises how much cash and product you can hold.`,
 };
 const ACTIONS = {
-  grow: { title: 'Sell all your product?', yes: 'Sell it', info: () => `You sell ${num(R.sellable(game))} product for ${cash(R.sellable(game) * R.PRICE)} dirty cash.`, text: () => { const n = R.sellable(game); return n > 0 ? `Sell ${num(n)} product for ${cash(n * R.PRICE)} dirty` : game.res.product < 1 ? 'No product to sell' : 'No room for more dirty cash'; }, ready: () => R.sellable(game) > 0, run: () => R.sell(game) },
+  grow: { title: 'Sell all your product?', yes: 'Sell it', info: () => `You sell ${num(R.sellable(game))} product for ${cash(R.sellWorth(game))} dirty cash.`, text: () => { const n = R.sellable(game); return n > 0 ? `Sell ${num(n)} product for ${cash(R.sellWorth(game))} dirty` : game.res.product < 1 ? 'No product to sell' : 'No room for more dirty cash'; }, ready: () => R.sellable(game) > 0, run: () => R.sell(game) },
   front: { title: 'Wash your dirty cash?', yes: 'Wash it', info: () => `${cash(R.loadable(game))} dirty cash goes into the Car Wash. You cannot take it back out dirty.`, text: () => { const n = R.loadable(game); return n > 0 ? `Put ${cash(n)} dirty cash in` : game.res.dirty < 1 ? 'No dirty cash to wash' : 'The Car Wash is full'; }, ready: () => R.loadable(game) > 0, run: () => R.loadWash(game) },
 };
 
@@ -243,7 +259,7 @@ function upgradeText(id) {
   if (game.build?.id === id) return `${l ? 'Upgrading' : 'Building'}: ${duration(game.build.end - game.t)} left`;
   if (why === 'max') return 'Highest level';
   if (why === 'locked') return `Locked until Trap House Lv. ${l + 1}`;
-  const price = `${l ? `Upgrade to Lv. ${l + 1}` : 'Build'}: ${cash(R.cost(id, l))}, ${duration(R.buildMs(id, l))}`;
+  const price = `${l ? `Upgrade to Lv. ${l + 1}` : 'Build'}: ${cash(R.price(game, id))}, ${duration(R.buildMs(id, l))}`;
   return price + ({ busy: ' (crew is busy)', storage: ' (needs a bigger Safehouse)', cash: ' (not enough clean cash)' }[why] ?? '');
 }
 
@@ -253,12 +269,12 @@ const strongest = (gang) => Object.keys(R.CAPOS).filter((id) => game.capos[id]).
 // Menus. One sheet, one page at a time; menus holds the way back. 'gang-bus' is the page gang, about bus.
 const TITLES = {
   menu: 'Menu', buildings: 'Buildings', rob: 'Rob', revenge: 'Revenge', ranks: 'Rankings', crew: 'Crew', faction: 'Faction', chat: 'Chat', war: 'Turf war',
-  shop: 'Shop', bonus: 'Bonus', news: 'News', settings: 'Settings', alerts: 'Notifications', sound: 'Sound', size: 'Screen size', credits: 'Credits', reset: 'New game',
+  shop: 'Shop', bonus: 'Bonus', news: 'News', settings: 'Settings', alerts: 'Notifications', sound: 'Sound', size: 'Screen size', credits: 'Credits', privacy: 'Privacy', reset: 'New game',
 };
-const LINKS = { factionLinks: ['chat', 'war'], settings: ['alerts', 'sound', 'size', 'credits', 'reset'] };
+const LINKS = { factionLinks: ['chat', 'war'], settings: ['alerts', 'sound', 'size', 'credits', 'privacy', 'reset'] };
 const menus = [];
 let opener = null;
-const split = (menu) => (menu?.startsWith('gang-') ? ['gang', menu.slice(5)] : [menu]);
+const split = (menu) => (/^(gang|skills)-/.test(menu) ? menu.split('-') : [menu]);
 function showMenu() {
   const [page, arg] = split(menus.at(-1)), was = $('sheet').hidden;
   $('sheet').hidden = $('scrim').hidden = !page;
@@ -271,7 +287,7 @@ function showMenu() {
   // a building, and a question about something on the map, leave the map in sight
   $('scrim').className = seen === null ? '' : 'clear';
   $('back').hidden = menus.length < 2;
-  put($('title'), page === 'ask' ? question.title : TITLES[page] ?? R.GANGS[arg]?.name ?? R.BUILDINGS[page.slice(2)].name);
+  put($('title'), page === 'ask' ? question.title : TITLES[page] ?? R.GANGS[arg]?.name ?? R.CAPOS[arg]?.name ?? R.BUILDINGS[page.slice(2)].name);
   put($('sub'), '');
   if (page === 'rob') buildRob();
   $('pages').scrollTop = 0;
@@ -341,7 +357,15 @@ $('visit').onclick = () => { setView('guest', split(menus.at(-1))[1]); closeMenu
 
 $('back').onclick = goBack;
 $('close').onclick = $('scrim').onclick = closeMenus;
-addEventListener('keydown', (e) => { if (e.key !== 'Escape' || current) return; if (menus.length) goBack(); else if (placing) stopPlacing(); });
+function stepBack() {
+  if (current) $('popup').dispatchEvent(new Event('cancel'));
+  else if (menus.length) goBack();
+  else if (placing) stopPlacing();
+  else return false;
+  return true;
+}
+addEventListener('keydown', (e) => { if (e.key === 'Escape' && !current) stepBack(); });
+native?.App?.addListener('backButton', () => { if (!stepBack()) native.App.minimizeApp(); });   // the back key of an Android phone
 document.addEventListener('click', (e) => {
   const button = e.target.closest('[data-open], [data-sku]');
   if (button?.dataset.open === 'reset') ask(ERASE);
@@ -363,7 +387,8 @@ const world = createWorld($('world'), {
   place, say, time: duration, draw: () => draw(),
 });
 for (const el of document.querySelectorAll('[data-icon]')) el.innerHTML = icon(el.dataset.icon);
-$('menu').innerHTML = ['buildings', 'crew', 'ranks', 'faction', 'shop', 'bonus', 'news', 'settings'].map((id) => `<button type="button" data-open="${id}">${icon({ ranks: 'respect' }[id] ?? id)}${TITLES[id]}</button>`).join('');
+// Both stores refuse an app with parts that do not work yet, so the store app has no Shop and no Faction until they do.
+$('menu').innerHTML = ['buildings', 'crew', 'ranks', 'faction', 'shop', 'bonus', 'news', 'settings'].filter((id) => !(native && ['shop', 'faction'].includes(id))).map((id) => `<button type="button" data-open="${id}">${icon({ ranks: 'respect' }[id] ?? id)}${TITLES[id]}</button>`).join('');
 $('buildings').innerHTML = Object.entries(R.BUILDINGS).map(([id, b]) => row('b-' + id, '<img class="pic" alt="">', b.name)).join('');
 for (const [place, links] of Object.entries(LINKS)) $(place).innerHTML = links.map((id) => row(id, '', TITLES[id])).join('');
 
@@ -378,7 +403,7 @@ for (const id of Object.keys(R.BUILDINGS)) {
     const l = game.lvl[id], name = R.BUILDINGS[id].name;
     if (!l) { startPlacing(id); return; }   // picking the spot is its question
     ask({ title: `Upgrade the ${name}?`, yes: 'Upgrade', ready: () => R.blocked(game, id) === null, run: () => { if (R.upgrade(game, id)) sound('build'); },
-      text: () => `It goes to Lv. ${l + 1}. It costs ${cash(R.cost(id, l))} clean cash and takes ${duration(R.buildMs(id, l))}. You have ${cash(game.res.clean)}.` });
+      text: () => `It goes to Lv. ${l + 1}. It costs ${cash(R.price(game, id))} clean cash and takes ${duration(R.buildMs(id, l))}. You have ${cash(game.res.clean)}.` });
   };
   card.move.onclick = () => startPlacing(id);
   if (card.act) card.act.onclick = () => { const { title, yes, info, ready, run } = ACTIONS[id]; ask({ title, yes, text: info, ready, run }); };
@@ -392,7 +417,8 @@ function drawBuilding(id) {
   put(card.up, upgradeText(id));
   card.up.disabled = R.blocked(game, id) !== null;
   card.up.classList.toggle('lead', !l && !card.up.disabled);
-  card.rush.hidden = card.bar.hidden = !going;
+  card.bar.hidden = !going;
+  card.rush.hidden = !going || !!native;
   card.move.hidden = !(l || going);
   if (going) card.bar.value = 1 - (game.build.end - game.t) / R.buildMs(id, l);
   if (!card.act) return;
@@ -401,12 +427,17 @@ function drawBuilding(id) {
   card.act.disabled = !ACTIONS[id].ready();
 }
 
+// the story of a capo or a gang boss, and what they change
+const story = (id) => {
+  const c = CHARACTERS[id], list = (cls, all) => all.map(([text]) => `<li class="${cls}">${text}</li>`).join('');
+  return `<summary>${c.role}: read the story</summary><p><q>${c.line}</q></p><p>${c.story}</p><ul>${list('pro', [c.bonus, ...c.pros])}${list('con', c.cons)}</ul>${id in R.CAPOS ? `<small>What happens on a robbery counts when ${c.name} leads it. The rest helps as soon as ${c.name} has joined.</small>` : ''}`;
+};
 const capoCards = {}, face = (id) => `../map/art/capo-${id}.webp`;
 for (const [id, c] of Object.entries(R.CAPOS)) {
   const el = document.createElement('div');
   el.className = 'capo';
-  el.innerHTML = `<img src="${face(id)}" alt=""><h3>${c.name}<span></span></h3><p>${c.perk}</p><button type="button"></button>`;
-  capoCards[id] = { el, level: el.querySelector('span'), up: el.querySelector('button') };
+  el.innerHTML = `<img src="${face(id)}" alt=""><h3>${c.name}<span></span></h3><p>${c.perk}</p><button type="button"></button><button class="skillsBtn" type="button" data-open="skills-${id}"></button><details>${story(id)}</details>`;
+  capoCards[id] = { el, level: el.querySelector('span'), up: el.querySelector('button'), skills: el.querySelector('.skillsBtn') };
   capoCards[id].up.onclick = () => {
     const l = game.capos[id];
     ask({ title: l ? `Train ${c.name} to Lv. ${l + 1}?` : `Recruit ${c.name}?`, yes: l ? 'Train' : 'Recruit', text: () => `It costs ${cash(R.capoCost(l))} dirty cash. You have ${cash(game.res.dirty)}.`, ready: () => R.capoBlocked(game, id) === null, run: () => { if (R.payCapo(game, id) && !l) popup({ title: `${c.name} is in`, text: `A new capo joined you. ${c.perk}`, lines: [['respect', 'Ready to lead your crew']], art: face(id), sound: 'win' }); } });
@@ -422,32 +453,60 @@ function drawCapos() {
     put(card.up, why === 'max' ? 'Highest level' : why === 'respect' ? `Joins at ${R.CAPOS[id].respect} respect` : why === 'locked' ? `Locked until Trap House Lv. ${l + 1}`
       : `${l ? `Train to Lv. ${l + 1}` : 'Recruit'}: ${cash(R.capoCost(l))} dirty` + ({ storage: ' (needs a bigger Safehouse)', cash: ' (not enough dirty cash)' }[why] ?? ''));
     card.up.disabled = why !== null;
+    const points = R.skillPoints(game, id);
+    put(card.skills, points ? `Skills: ${pointText(points)} to spend` : 'Skills');
+    card.skills.classList.toggle('dot', points > 0);
   }
 }
+
+// The skill tree of one capo: two trees side by side, and the signature skill below both.
+const pointText = (n) => `${n} skill point${n === 1 ? '' : 's'}`;
+const effectText = ([, what, by]) => `${by < 0 ? '−' : '+'}${Math.round(Math.abs(by) * 100)}% ${EFFECTS[what]}`;
+let shownSkills = '';
+function drawSkills(id) {
+  const c = CHARACTERS[id], l = game.capos[id], points = R.skillPoints(game, id), now = JSON.stringify([id, l, game.skills[id], game.t >= game.rain]);
+  put($('sub'), l ? `Lv. ${l}` : 'Not recruited');
+  put($('skillText'), !l ? `${c.name} has to join first. Every level after the first gives a skill point.` : points ? `${pointText(points)} to spend. Skills stay for good.` : l < R.MAX_LEVEL ? `No skill points left. Train ${c.name} to Lv. ${l + 1} for the next one.` : 'Every skill point is spent.');
+  if (shownSkills === (shownSkills = now)) return;
+  const node = (tree, i, name, text) => {
+    const has = game.skills[id][tree], why = R.skillBlocked(game, id, tree), got = i < has, next = i === has && !why;
+    return `<button class="skill${got ? ' got' : next ? ' next' : ''}" type="button" data-tree="${tree}"${next ? '' : ' disabled'}><b>${name}</b><small>${text}</small><em>${got ? 'Learned' : next ? 'Learn: 1 point' : i === has && why === 'points' ? 'Needs a point' : tree === 'signature' ? 'Finish one tree first' : 'Locked'}</em></button>`;
+  };
+  $('skillTree').innerHTML = c.trees.map((t) => `<section><h3>${TREES[t].name}</h3>${TREES[t].skills.map((skill, i) => node(t, i, skill[0], effectText(skill))).join('')}</section>`).join('')
+    + `<section class="signature"><h3>Signature skill</h3>${node('signature', 0, c.signature[0], c.signature[1] + (id === 'brass' && game.skills.brass.signature ? (R.rainReady(game, id) ? ' Ready now.' : ' Used; it comes back.') : ''))}</section>`;
+}
+$('skillTree').onclick = (e) => {
+  const tree = e.target.closest('.skill')?.dataset.tree, id = split(menus.at(-1))[1];
+  if (!tree || R.skillBlocked(game, id, tree)) return;
+  const c = CHARACTERS[id], skill = TREES[tree]?.skills[game.skills[id][tree]], [name, text] = skill ? [skill[0], `${effectText(skill)}.${R.LEADS.includes(skill[1]) ? ` It counts when ${c.name} leads.` : ''}`] : c.signature;
+  ask({ title: `Learn ${name}?`, yes: 'Learn it', ready: () => R.skillBlocked(game, id, tree) === null, text: () => `${text} It costs 1 of your ${pointText(R.skillPoints(game, id))} for ${c.name}, and it cannot be undone.`,
+    run: () => { if (R.learn(game, id, tree)) { say(`${c.name} learned ${name}.`); sound('done'); } } });
+};
 
 let wanted = Infinity;   // how many to send; everyone until the player picks a number
 const crewToSend = () => Math.min(wanted, Math.floor(game.crew));
 const percent = (gang, capo, crew) => { const p = R.robOdds(game, gang, capo, crew) * 100; return p < 1 ? '<1%' : Math.round(p) + '%'; };
 const lootText = (gang, capo) => { const loot = R.robLoot(game, gang, capo); return `$${hud(loot.dirty)} dirty, ${hud(loot.product)} product`; };
-const crewText = () => (game.crew < 1 ? 'Your crew is resting. A full crew takes 30 minutes.' : `${num(game.crew)} of ${R.crewMax(game.lvl.trap)} crew ready.`);
+const crewText = () => (game.crew < 1 ? 'Your crew is resting. A full crew takes ' + Math.round(R.crewMinutes(game)) + ' minutes.' : `${num(game.crew)} of ${R.crewMax(game.lvl.trap)} crew ready.`);
 function askCrew(gang, capo, crew) {
   const revenge = gang in game.grudges;
   ask({ title: revenge ? `Hit back at ${R.GANGS[gang].name}?` : `Rob ${R.GANGS[gang].name}?`, yes: revenge ? 'Hit back' : 'Rob them', ready: () => crew() >= 1,
-    text: () => `${R.CAPOS[capo].name} takes ${crew()} of your crew to ${gangName(gang)}. ${percent(gang, capo, crew())} chance. Win or lose, they have to rest after.`, run: () => sendCrew(gang, capo, crew()) });
+    text: () => `${R.CAPOS[capo].name} takes ${crew()} of your crew to ${gangName(gang)}. ${percent(gang, capo, crew())} chance. Win or lose, they have to rest after.${R.rainReady(game, capo) ? ' Brass Rain makes them hit twice as hard this time.' : ''}`, run: () => sendCrew(gang, capo, crew()) });
 }
 function sendCrew(gang, capo, crew) {
     const r = R.rob(game, gang, capo, crew, game.guide === null ? Math.random : () => 0);   // the guided robberies always work
     if (!r) return;
     const who = gangName(gang);
-    log(r.won ? `${r.revenge ? `Revenge on ${who}` : `You robbed ${who}`}: got ${haulText(r)}, +${r.respect} respect.` : `${who} held you off. You got nothing, and the crew needs rest.`);
+    log(r.won ? `${r.revenge ? `Revenge on ${who}` : `You robbed ${who}`}: got ${haulText(r)}, +${r.respect} respect.` : `${who} held you off. You got ${haulText(r)}${r.safe ? ', but the whole crew got away' : ', and the crew needs rest'}.`);
     popup(r.won
       ? { title: r.revenge ? 'Paid back' : 'You robbed them', text: `${R.CAPOS[capo].name} is back from ${who}.${r.dirty || r.product ? '' : ' You had no room for the loot.'}`, sound: 'win', yes: 'Nice', art: face(capo),
         lines: [r.dirty && ['dirty', `+${cash(r.dirty)} dirty cash`], r.product && ['product', `+${num(r.product)} product`], ['respect', `+${r.respect} respect`]] }
-      : { title: 'They held you off', text: `${who} was too strong this time. You got nothing.`, lines: [['crew', 'Your crew needs rest']], art: face(capo), sound: 'lose' });
+      : { title: 'They held you off', text: `${who} was too strong this time. ${r.dirty || r.product ? `${R.CAPOS[capo].name} still grabbed something on the way out.` : 'You got nothing.'}`,
+        lines: [r.dirty && ['dirty', `+${cash(r.dirty)} dirty cash`], r.product && ['product', `+${num(r.product)} product`], ['crew', r.safe ? 'Nobody was caught: the crew is ready' : 'Your crew needs rest']], art: face(capo), sound: 'lose' });
 }
 // best odds first; the order only changes when the menu opens, so rows never move under a finger
 function buildRob() {
-  $('robList').innerHTML = Object.keys(R.GANGS).map((id) => [id, R.robOdds(game, id, strongest(id), R.crewMax(game.lvl.trap))]).sort((a, b) => b[1] - a[1]).map(([id]) => row('gang-' + id, '', R.GANGS[id].name)).join('');
+  $('robList').innerHTML = Object.keys(R.GANGS).map((id) => [id, R.robOdds(game, id, strongest(id), R.crewMax(game.lvl.trap))]).sort((a, b) => b[1] - a[1]).map(([id]) => row('gang-' + id, `<img src="${boss(id)}" alt="">`, R.GANGS[id].name)).join('');
 }
 function drawRob() {
   put($('crewText'), crewText());
@@ -462,6 +521,8 @@ function drawRob() {
 function drawGang(gang) {
   const g = game.gangs[gang], crew = Math.floor(game.crew), capo = $('capo').value, power = R.ranking(game).find((r) => r.id === gang).power;
   put($('sub'), 'Simulated');
+  if (!$('bossFace').src.endsWith(boss(gang).slice(2))) { $('bossFace').src = boss(gang); $('bossStory').open = false; }
+  if ($('bossStory').dataset.id !== gang) { $('bossStory').dataset.id = gang; $('bossStory').innerHTML = story(gang); }
   put($('gangInfo'), `Run by ${R.GANGS[gang].boss}. Trap House Lv. ${g.lvl.trap}, ${num(power)} power. Winning gets you ${lootText(gang, capo)}.`);
   for (const [id, c] of Object.entries(R.CAPOS)) {
     const option = $('capo').querySelector(`[value=${id}]`), l = game.capos[id];
@@ -487,11 +548,11 @@ let shownGrudges = '';
 function drawRevenge() {
   const ids = Object.keys(game.grudges).reverse(), crew = Math.floor(game.crew);
   if (shownGrudges !== (shownGrudges = ids.join())) {
-    $('revenge').innerHTML = ids.map((id) => `<div class="hit"><p></p><button class="act" type="button" data-hit="${id}"></button></div>`).join('') || '<p>Nobody owes you anything right now.</p>';
+    $('revenge').innerHTML = ids.map((id) => `<div class="hit"><div class="led"><img src="${boss(id)}" alt=""><p></p></div><button class="act" type="button" data-hit="${id}"></button></div>`).join('') || '<p>Nobody owes you anything right now.</p>';
   }
   for (const button of $('revenge').querySelectorAll('button')) {
     const gang = button.dataset.hit;
-    put(button.previousElementSibling, `${gangName(gang)} took ${haulText(game.grudges[gang])}.`);
+    put(button.previousElementSibling.querySelector('p'), `${gangName(gang)} took ${haulText(game.grudges[gang])}.`);
     put(button, crew < 1 ? 'Crew is resting' : `Hit back with all ${crew}: ${percent(gang, strongest(gang), crew)} chance`);
     button.disabled = crew < 1;
   }
@@ -511,7 +572,7 @@ function drawRanks() {
 }
 
 const today = () => new Date().toLocaleDateString('sv');   // local day as 2027-01-31
-const bonusRoom = () => R.caps(game.lvl.stash).clean - game.res.clean >= R.bonus(game);
+const bonusRoom = () => R.room(game).clean - game.res.clean >= R.bonus(game);
 const takeBonus = () => { if (R.takeBonus(game, today())) say('Daily bonus taken. Come back tomorrow for more.'); };
 function drawBonus() {
   const ready = R.bonusReady(game, today()), room = bonusRoom(), button = $('bonus').querySelector('button');
@@ -563,7 +624,7 @@ const online = createOnline({ power: () => R.power(game), page: () => menus.at(-
 const DRAW = {
   ...online,
   ask: drawAsk,
-  rob: drawRob, gang: drawGang, revenge: drawRevenge, ranks: drawRanks, crew: drawCapos, bonus: drawBonus, news: drawNews, alerts: drawAlerts, sound: drawSound,
+  rob: drawRob, gang: drawGang, revenge: drawRevenge, ranks: drawRanks, crew: drawCapos, skills: drawSkills, bonus: drawBonus, news: drawNews, alerts: drawAlerts, sound: drawSound,
   buildings: () => { for (const el of $('buildings').children) { const id = el.dataset.open.slice(2); drawPic(el.querySelector('.pic'), id); put(el.querySelector('small'), game.build?.id === id ? upgradeText(id) : game.lvl[id] ? `Lv. ${game.lvl[id]}` : 'Not built'); } },
   ...Object.fromEntries(Object.keys(R.BUILDINGS).map((id) => ['b-' + id, () => drawBuilding(id)])),
 };
@@ -575,7 +636,10 @@ function draw() {
   put($('crewCount'), `${num(game.crew)}/${R.crewMax(game.lvl.trap)} crew`);
   $('revengeBtn').hidden = !Object.keys(game.grudges).length;
   const gift = R.bonusReady(game, today());
-  for (const el of [$('menuBtn'), $('menu').querySelector('[data-open=bonus]')]) el.classList.toggle('dot', gift);
+  $('menu').querySelector('[data-open=bonus]').classList.toggle('dot', gift);
+  const points = Object.keys(R.CAPOS).some((id) => R.skillPoints(game, id) > 0);
+  $('menu').querySelector('[data-open=crew]').classList.toggle('dot', points);
+  $('menuBtn').classList.toggle('dot', gift || points);
   world.draw(game);
   drawView();
   drawPlacing();
@@ -644,7 +708,8 @@ const ERASE = { title: 'Erase this game?', yes: 'Erase it', danger: true, text: 
 } };
 const leave = () => { away = { before: structuredClone(game), events: [] }; };
 document.addEventListener('visibilitychange', () => {
-  if (document.hidden) { leave(); save(); return; }
+  if (document.hidden) { leave(); save(); if (phone) planAlerts(); return; }
+  phone?.cancel({ notifications: ALERTS });
   const { before, events } = away ?? { before: structuredClone(game), events: [] };
   away = null;
   events.push(...R.advance(game, Date.now()));

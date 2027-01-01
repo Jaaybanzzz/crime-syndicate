@@ -1,8 +1,8 @@
 // One block: yours, or a rival's when you visit. Stand-in shapes until the real pictures exist.
-import { iso, tile, quad, fill, path, box, outline, inside, plate } from './stage.js?v=1798822439';
-import { SIZE, JUNK, MOST, land, nextLand, junkLeft, fits, offers, PAIRS, touching, seeded } from './layout.js?v=1798822439';
-import { BUILDINGS } from '../game/rules.js?v=1798822439';
-import { icon } from '../game/icons.js?v=1798822439';
+import { iso, tile, quad, fill, path, box, outline, inside, plate } from './stage.js?v=1798828766';
+import { SIZE, JUNK, MOST, land, nextLand, junkLeft, fits, offers, PAIRS, touching, seeded } from './layout.js?v=1798828766';
+import { BUILDINGS } from '../game/rules.js?v=1798828766';
+import { icon } from '../game/icons.js?v=1798828766';
 
 const SIDES = {   // left side, right side, roof, sign
   trap: ['#5b3a35', '#7a4d42', '#3d2d2e', '#ff5b4d'],

@@ -1,5 +1,6 @@
 // Game rules only: no page, no clock of its own, so test.mjs can run them.
-import { SIZE, PAIRS, BONUS, newLayout, parseLayout, fits, spots, touching, junkLeft, junkPay, buried } from '../map/layout.js?v=1798822439';
+import { SIZE, PAIRS, BONUS, newLayout, parseLayout, fits, spots, touching, junkLeft, junkPay, buried } from '../map/layout.js?v=1798828766';
+import { CHARACTERS, TREES } from './characters.js?v=1798828766';
 export const MAX_LEVEL = 10;
 const HOUR = 3600000;
 export const PRICE = 6;   // low enough that selling alone does not keep the Car Wash full: robbing has to be worth it
@@ -19,11 +20,56 @@ export const caps = (l) => {
   return { product: Math.floor(100 * grow), weapons: Math.floor(50 * grow), dirty: Math.floor(1000 * grow), clean: Math.floor(1000 * grow) };
 };
 
+// Capos and bosses change numbers: 1.1 is 10% more. What is in LEADS only counts on a robbery that capo leads; the rest helps as soon as the capo has joined.
+export const LEADS = ['attack', 'loot', 'back', 'respect'];
+const sum = (list, what) => list.reduce((n, [, w, by]) => (w === what ? n + by : n), 0);
+const traits = Object.fromEntries(Object.entries(CHARACTERS).map(([id, c]) => [id, [c.bonus, ...c.pros, ...c.cons]]));
+const bossEdge = (gang, what) => 1 + sum(traits[gang], what);
+export function edge(s, what, leader) {
+  let n = 1;
+  for (const id of leader ? [leader] : Object.keys(CAPOS)) if (s.capos[id]) {
+    n += sum(traits[id], what);
+    for (const tree of CHARACTERS[id].trees) n += sum(TREES[tree].skills.slice(0, s.skills[id][tree]), what);
+  }
+  return n;
+}
+
+// Every level after the first gives a skill point: at the top level that is enough for both trees and the signature skill.
+const noSkills = () => Object.fromEntries(Object.keys(CAPOS).map((id) => [id, { ...Object.fromEntries(CHARACTERS[id].trees.map((t) => [t, 0])), signature: 0 }]));
+const spent = (skills) => Object.values(skills).reduce((a, b) => a + b);
+export const skillPoints = (s, id) => Math.max(0, s.capos[id] - 1) - spent(s.skills[id]);
+export function skillBlocked(s, id, tree) {
+  const has = s.skills[id];
+  if (has[tree] >= (tree === 'signature' ? 1 : TREES[tree].skills.length)) return 'done';
+  if (tree === 'signature' && !CHARACTERS[id].trees.some((t) => has[t] === TREES[t].skills.length)) return 'tree';   // one whole tree first
+  return skillPoints(s, id) < 1 ? 'points' : null;
+}
+export function learn(s, id, tree) {
+  if (skillBlocked(s, id, tree)) return false;
+  s.skills[id][tree]++;
+  return true;
+}
+// A save whose skills do not add up, or from before they changed, gets its points back instead of being lost.
+function parseSkills(s) {
+  const blank = noSkills();
+  for (const id in blank) {
+    const got = s.skills?.[id], keys = Object.keys(blank[id]);
+    if (!got || keys.some((k) => !Number.isInteger(got[k]) || got[k] < 0 || got[k] > (TREES[k]?.skills.length ?? 1))) continue;
+    const kept = Object.fromEntries(keys.map((k) => [k, got[k]]));
+    if (spent(kept) <= Math.max(0, s.capos[id] - 1)) blank[id] = kept;
+  }
+  return blank;
+}
+
+const scaled = (c, by) => Object.fromEntries(Object.entries(c).map(([k, n]) => [k, Math.floor(n * by + 1e-6)]));
+export const room = (s) => scaled(caps(s.lvl.stash), edge(s, 'store'));
+export const gangRoom = (s, gang) => scaled(caps(s.gangs[gang].lvl.stash), bossEdge(gang, 'store'));
+
 // Where things stand. Two pairs of buildings help each other when their sides touch.
 export const helped = (s, id) => !!(PAIRS[id] && s.lvl[id] && s.lvl[PAIRS[id]] && touching(s.layout, id, PAIRS[id]));
 const help = (s, id) => (helped(s, id) ? 1 + BONUS : 1);
-export const growNow = (s) => growRate(s.lvl.grow) * help(s, 'grow');
-export const washNow = (s) => washRate(s.lvl.front) * help(s, 'front');
+export const growNow = (s) => growRate(s.lvl.grow) * help(s, 'grow') * edge(s, 'make');
+export const washNow = (s) => washRate(s.lvl.front) * help(s, 'front') * edge(s, 'wash');
 export function place(s, id, spot) {
   if (!spot || !fits(s.layout, id, ...spot, s.lvl.trap)) return false;
   s.layout.at[id] = [...spot];
@@ -36,7 +82,7 @@ export function settle(s) {
   for (const id in SIZE) if (s.lvl[id] || s.build?.id === id) place(s, id, at[id]) || place(s, id, spots(s.layout, id, s.lvl.trap)[0]);
   return s;
 }
-export const junkWorth = (s, i) => Math.max(0, Math.min(junkPay(i), Math.floor(caps(s.lvl.stash).dirty - s.res.dirty)));
+export const junkWorth = (s, i) => Math.max(0, Math.min(junkPay(i), Math.floor(room(s).dirty - s.res.dirty)));
 // Returns the dirty cash found in it, or null when that junk is not there.
 export function clearJunk(s, i) {
   if (!junkLeft(s.layout, s.lvl.trap).some((j) => j.i === i)) return null;
@@ -47,6 +93,7 @@ export function clearJunk(s, i) {
 }
 
 export const cost = (id, l) => Math.round(BUILDINGS[id].cost(l));
+export const price = (s, id) => Math.round(cost(id, s.lvl[id]) * edge(s, 'cost'));   // what this player pays for the next level
 export const buildMs = (id, l) => Math.round(BUILDINGS[id].secs(l)) * 1000;
 
 // Simulated rivals. Starting levels: Trap House, Grow House, Car Wash, Safehouse.
@@ -88,7 +135,7 @@ export function capoBlocked(s, id) {
   if (l >= MAX_LEVEL) return 'max';
   if (s.res.respect < CAPOS[id].respect) return 'respect';
   if (l >= s.lvl.trap) return 'locked';
-  if (capoCost(l) > caps(s.lvl.stash).dirty) return 'storage';
+  if (capoCost(l) > room(s).dirty) return 'storage';
   if (capoCost(l) > s.res.dirty) return 'cash';
   return null;
 }
@@ -102,57 +149,72 @@ export function payCapo(s, id) {
 // Fights: one number against another. Cubed, so a split-up crew never beats sending everyone at once.
 const guard = (who) => 9 * 1.342 ** ((who.lvl.trap + who.lvl.stash) / 2 - 1);
 const odds = (attack, defence) => Math.min(0.95, attack ** 3 / (attack ** 3 + defence ** 3));
-export const robOdds = (s, gang, capo, crew) => odds(crew * (1 + 0.1 * (s.capos[capo] - 1)) * (capo === 'brass' ? 1.25 : 1), guard(s.gangs[gang]));
+const DAY = 24 * HOUR;
+export const rainReady = (s, capo) => capo === 'brass' && s.skills.brass.signature > 0 && s.t >= s.rain;   // Brass Rain
+export const robOdds = (s, gang, capo, crew) => odds(crew * (1 + 0.1 * (s.capos[capo] - 1)) * edge(s, 'attack', capo) * (rainReady(s, capo) ? 2 : 1), guard(s.gangs[gang]) * bossEdge(gang, 'guard'));
 
-// Moves a share of product and dirty cash, as far as the taker has room. Clean cash is always safe.
-function haul(from, to, share) {
-  const c = caps(to.lvl.stash), got = {};
-  for (const k of ['product', 'dirty']) got[k] = Math.max(0, Math.min(Math.floor(from.res[k] * share), Math.floor(c[k] - to.res[k])));
+// A share of product and dirty cash, as far as the player has room. Clean cash is always safe.
+function haul(from, s, share) {
+  const c = room(s), got = {};
+  for (const k of ['product', 'dirty']) got[k] = Math.max(0, Math.min(Math.floor(from.res[k] * share), Math.floor(c[k] - s.res[k])));
   return got;
 }
 function move(from, to, got) {
   for (const k in got) { from.res[k] -= got[k]; to.res[k] += got[k]; }
 }
-export const robLoot = (s, gang, capo) => haul(s.gangs[gang], s, capo === 'fingers' ? 0.6 : 0.4);
+export const robLoot = (s, gang, capo) => haul(s.gangs[gang], s, 0.4 * edge(s, 'loot', capo));
 
 // Returns what happened, or null when this job cannot be sent.
 export function rob(s, gang, capo, crew, rng = Math.random) {
   const g = s.gangs[gang];
   if (!g || !s.capos[capo] || !Number.isInteger(crew) || crew < 1 || crew > s.crew) return null;
   const won = rng() < robOdds(s, gang, capo, crew), revenge = gang in s.grudges;
-  s.crew -= crew - (capo === 'echo' ? Math.floor(crew / 2) : 0);
-  if (!won) return { won, gang, revenge };
+  if (rainReady(s, capo)) s.rain = s.t + DAY;
+  const signature = s.skills[capo].signature > 0, safe = !won && capo === 'echo' && signature;   // Gone Already
+  s.crew -= crew - (safe ? crew : Math.floor(crew * (edge(s, 'back', capo) - 1) + 1e-6));
+  if (!won) {
+    const some = capo === 'fingers' && signature ? haul(g, s, 0.1) : {};   // Sticky Fingers
+    move(g, s, some);
+    return { won, gang, revenge, safe, ...some };
+  }
   const loot = robLoot(s, gang, capo);
   move(g, s, loot);
-  const respect = Math.max(1, 5 + 3 * (g.lvl.trap - s.lvl.trap)) * (revenge ? 2 : 1);
+  const respect = Math.max(1, Math.round((5 + 3 * (g.lvl.trap - s.lvl.trap)) * edge(s, 'respect', capo))) * (revenge ? 2 : 1);
   s.res.respect += respect;
   delete s.grudges[gang];
   return { won, gang, revenge, respect, ...loot };
 }
 
+const EARNS = { product: 'make', dirty: 'sell', clean: 'wash' };
+// Whose crew rests less comes around more often.
+function pick(gangs, rng) {
+  const often = (id) => bossEdge(id, 'heal') * bossEdge(id, 'back');
+  let n = rng() * gangs.reduce((sum, id) => sum + often(id), 0);
+  return gangs.find((id) => (n -= often(id)) < 0) ?? gangs.at(-1);
+}
 // Once an hour every gang rolls: earn, grow, gain respect. Then one of them may come for the player.
 function rollHour(s, rng) {
-  for (const g of Object.values(s.gangs)) {
-    if (rng() < 0.7) for (const [k, cap] of Object.entries(caps(g.lvl.stash))) g.res[k] = Math.min(cap, Math.floor(g.res[k] + cap * (0.1 + 0.15 * rng())));
-    if (rng() < 0.1 / g.lvl.trap) {
+  for (const [id, g] of Object.entries(s.gangs)) {
+    if (rng() < 0.7) for (const [k, cap] of Object.entries(gangRoom(s, id))) g.res[k] = Math.min(cap, Math.floor(g.res[k] + cap * (0.1 + 0.15 * rng()) * bossEdge(id, EARNS[k])));
+    if (rng() < 0.1 / g.lvl.trap / bossEdge(id, 'cost')) {
       const behind = ['grow', 'front', 'stash'].filter((id) => g.lvl[id] < g.lvl.trap);
       if (behind.length) g.lvl[behind[Math.floor(rng() * behind.length)]]++;
       else if (g.lvl.trap < MAX_LEVEL) g.lvl.trap++;
     }
-    if (rng() < 0.15) g.res.respect += 1 + Math.floor(rng() * g.lvl.trap);
+    if (rng() < 0.15) g.res.respect += Math.round((1 + Math.floor(rng() * g.lvl.trap)) * bossEdge(id, 'respect'));
   }
   if (s.lvl.trap < 2 || rng() >= 0.15) return null;   // new players are left alone
   const near = Object.keys(s.gangs).filter((id) => Math.abs(s.gangs[id].lvl.trap - s.lvl.trap) <= 2);
   if (!near.length) return null;
-  const gang = near[Math.floor(rng() * near.length)];
+  const gang = pick(near, rng);
   if (s.res.product * 0.2 < 1 && s.res.dirty * 0.2 < 1) return null;   // nothing worth taking
-  return rng() < odds(guard(s.gangs[gang]), guard(s)) ? takeFromPlayer(s, gang) : { gang, won: false };
+  return rng() < odds(guard(s.gangs[gang]) * bossEdge(gang, 'attack'), guard(s) * edge(s, 'guard')) ? takeFromPlayer(s, gang) : { gang, won: false };
 }
 function takeFromPlayer(s, gang) {
-  const g = s.gangs[gang];
-  const got = { product: Math.floor(s.res.product * 0.2), dirty: Math.floor(s.res.dirty * 0.2) };   // what the gang has no room for is gone
+  const g = s.gangs[gang], share = 0.2 * bossEdge(gang, 'loot');
+  const got = { product: Math.floor(s.res.product * share), dirty: Math.floor(s.res.dirty * share) };   // what the gang has no room for is gone
   move(s, g, got);
-  for (const [k, cap] of Object.entries(caps(g.lvl.stash))) g.res[k] = Math.min(cap, g.res[k]);
+  for (const [k, cap] of Object.entries(gangRoom(s, gang))) g.res[k] = Math.min(cap, g.res[k]);
   const was = s.grudges[gang] ?? { product: 0, dirty: 0 };
   delete s.grudges[gang];   // so it goes back in as the newest
   s.grudges[gang] = { product: was.product + got.product, dirty: was.dirty + got.dirty };
@@ -165,11 +227,11 @@ export function raid(s, gang) {
   s.crew = crewMax(s.lvl.trap);
 }
 
-export const bonus = (s) => Math.round(caps(s.lvl.stash).clean * 0.15);
+export const bonus = (s) => Math.round(room(s).clean * 0.15);
 // Later days only, so setting the clock back does not pay twice.
 export const bonusReady = (s, day) => s.guide === null && day > s.bonusDay;
 export function takeBonus(s, day) {
-  if (!bonusReady(s, day) || s.res.clean + bonus(s) > caps(s.lvl.stash).clean) return false;
+  if (!bonusReady(s, day) || s.res.clean + bonus(s) > room(s).clean) return false;
   s.res.clean += bonus(s);
   s.bonusDay = day;
   return true;
@@ -190,20 +252,23 @@ export const newGame = (now) => ({
   nextRoll: now + HOUR,   // when the gangs roll next
   crew: crewMax(1),
   capos: { brass: 1, fingers: 0, echo: 0 },   // levels, 0 = not recruited
+  skills: noSkills(),   // capo -> how many skills of each tree, and the signature skill
+  rain: 0,         // when Brass Rain is ready again
   guide: 0,        // step of the guided start, null when it is over
   bonusDay: '',    // last day the daily bonus was taken, as 2027-01-31
   grudges: {},     // gang id -> what it took from you; newest last
 });
 
+export const crewMinutes = (s) => 30 / edge(s, 'heal');   // how long an empty crew rests
 function run(s, minutes) {
-  const c = caps(s.lvl.stash);
+  const c = room(s);
   s.res.product = Math.min(c.product, s.res.product + growNow(s) * minutes);
   const washed = Math.min(s.washing, washNow(s) * minutes, c.clean - s.res.clean);
   s.washing -= washed;
   const emptied = washed > 0 && s.washing === 0;
   s.res.clean += washed;
   const most = crewMax(s.lvl.trap);
-  s.crew = Math.min(most, s.crew + most / 30 * minutes);   // an empty crew is back in 30 minutes
+  s.crew = Math.min(most, s.crew + most / crewMinutes(s) * minutes);
   return emptied;
 }
 
@@ -212,6 +277,7 @@ export function advance(s, now, rng = Math.random) {
   if (now < s.t) {   // the device clock was set back: keep the build's remaining time, lose nothing
     if (s.build) s.build.end -= s.t - now;
     s.nextRoll -= s.t - now;
+    s.rain = Math.max(0, s.rain - (s.t - now));
     s.t = now;
     return [];
   }
@@ -231,14 +297,23 @@ export function advance(s, now, rng = Math.random) {
   return events;
 }
 
+// What will finish while the player is away. Raids are dice, so those cannot be known.
+// shortcut: counts washing at today's speed, so it comes late when the Car Wash itself is being upgraded
+export function upcoming(s) {
+  const soon = [];
+  if (s.build) soon.push({ type: 'built', id: s.build.id, at: s.build.end });
+  if (s.washing > 0 && s.washing <= room(s).clean - s.res.clean) soon.push({ type: 'washed', at: s.t + s.washing / washNow(s) * 60000 });
+  return soon;
+}
+
 // Why an upgrade is not possible right now, or null when it is.
 export function blocked(s, id) {
   const l = s.lvl[id];
   if (l >= MAX_LEVEL) return 'max';
   if (id !== 'trap' && l >= s.lvl.trap) return 'locked';
   if (s.build) return 'busy';
-  if (cost(id, l) > caps(s.lvl.stash).clean) return 'storage';
-  if (cost(id, l) > s.res.clean) return 'cash';
+  if (price(s, id) > room(s).clean) return 'storage';
+  if (price(s, id) > s.res.clean) return 'cash';
   return null;
 }
 
@@ -246,16 +321,18 @@ export function blocked(s, id) {
 export function upgrade(s, id, spot) {
   if (blocked(s, id)) return false;
   if (!s.layout.at[id] && !place(s, id, spot ?? spots(s.layout, id, s.lvl.trap)[0])) return false;
-  s.res.clean -= cost(id, s.lvl[id]);
+  s.res.clean -= price(s, id);
   s.build = { id, end: s.t + buildMs(id, s.lvl[id]) };
   return true;
 }
 
-export const sellable = (s) => Math.min(Math.floor(s.res.product), Math.floor((caps(s.lvl.stash).dirty - s.res.dirty) / PRICE));
+const sellPrice = (s) => PRICE * edge(s, 'sell');
+export const sellable = (s) => Math.min(Math.floor(s.res.product), Math.floor((room(s).dirty - s.res.dirty) / sellPrice(s)));
+export const sellWorth = (s) => Math.floor(sellable(s) * sellPrice(s) + 1e-6);
 export function sell(s) {
   const n = sellable(s);
+  s.res.dirty += sellWorth(s);
   s.res.product -= n;
-  s.res.dirty += n * PRICE;
   return n;
 }
 
@@ -271,12 +348,13 @@ export function loadWash(s) {
 export function parseSave(text) {
   try {
     const s = JSON.parse(text), blank = newGame(0);
-    s.nextRoll ??= s.t + HOUR; s.crew ??= crewMax(s.lvl.trap); s.capos ??= blank.capos; s.grudges ??= {}; s.bonusDay ??= ''; if (s.guide === undefined) s.guide = null;   // saves from before these existed
+    s.nextRoll ??= s.t + HOUR; s.crew ??= crewMax(s.lvl.trap); s.capos ??= blank.capos; s.rain ??= 0; s.grudges ??= {}; s.bonusDay ??= ''; if (s.guide === undefined) s.guide = null;   // saves from before these existed
     const whole = (got, want) => Object.keys(want).every((k) => Number.isFinite(got[k]) && got[k] >= 0);
-    const ok = s.v === 1 && Number.isFinite(s.t) && Number.isFinite(s.washing) && Number.isFinite(s.nextRoll) && Number.isFinite(s.crew) && typeof s.bonusDay === 'string' && (s.guide === null || (Number.isInteger(s.guide) && s.guide >= 0 && s.guide < 8)) && whole(s.capos, blank.capos)
+    const ok = s.v === 1 && Number.isFinite(s.t) && Number.isFinite(s.washing) && Number.isFinite(s.nextRoll) && Number.isFinite(s.crew) && Number.isFinite(s.rain) && typeof s.bonusDay === 'string' && (s.guide === null || (Number.isInteger(s.guide) && s.guide >= 0 && s.guide < 8)) && whole(s.capos, blank.capos)
       && Object.entries(s.grudges).every(([id, took]) => id in GANGS && whole(took, { product: 0, dirty: 0 })) && whole(s.res, blank.res) && whole(s.lvl, blank.lvl)
       && (s.build === null || (s.build.id in BUILDINGS && Number.isFinite(s.build.end)));
     if (!ok) return null;
+    s.skills = parseSkills(s);
     s.gangs = Object.fromEntries(Object.entries(blank.gangs).map(([id, g]) => [id, s.gangs?.[id] ?? g]));   // gangs added since this save join now
     return Object.values(s.gangs).every((g) => whole(g.res, blank.res) && whole(g.lvl, blank.lvl)) ? settle(s) : null;
   } catch { return null; }

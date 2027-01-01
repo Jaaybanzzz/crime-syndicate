@@ -1,10 +1,10 @@
 // Puts the map (../map) behind the menus. It holds no game state of its own: everything it changes goes through rules.js.
-import * as R from './rules.js?v=1798822439';
-import { shape } from './icons.js?v=1798822439';
-import { SIZE, PAIRS, fits, offers, touching, rivalLayout, turf, HOMES } from '../map/layout.js?v=1798822439';
-import { createStage } from '../map/stage.js?v=1798822439';
-import { createBlock } from '../map/block.js?v=1798822439';
-import { createCity } from '../map/city.js?v=1798822439';
+import * as R from './rules.js?v=1798828766';
+import { shape } from './icons.js?v=1798828766';
+import { SIZE, PAIRS, fits, offers, touching, rivalLayout, turf, HOMES } from '../map/layout.js?v=1798828766';
+import { createStage } from '../map/stage.js?v=1798828766';
+import { createBlock } from '../map/block.js?v=1798828766';
+import { createCity } from '../map/city.js?v=1798828766';
 
 export function createWorld(el, ui) {
   const canvas = document.createElement('canvas');
@@ -13,7 +13,7 @@ export function createWorld(el, ui) {
   el.append(canvas);
 
   let game = R.newGame(Date.now()), ranking = [], owner = {}, levels = null;
-  const full = (k) => game.res[k] >= R.caps(game.lvl.stash)[k];
+  const full = (k) => game.res[k] >= R.room(game)[k];
   const stage = createStage(canvas);
   const block = createBlock({
     lvl: () => game.lvl, layout: () => game.layout,
@@ -30,7 +30,7 @@ export function createWorld(el, ui) {
   const still = matchMedia('(prefers-reduced-motion: reduce)');
   function wants(id) {
     if (game.guide !== null || game.build?.id === id) return null;
-    if (id === 'grow' && R.sellable(game) > 0 && game.res.product >= R.caps(game.lvl.stash).product / 2) return 'product';
+    if (id === 'grow' && R.sellable(game) > 0 && game.res.product >= R.room(game).product / 2) return 'product';
     if (id === 'front' && game.washing < 1 && R.loadable(game) >= 1) return 'dirty';
     return R.blocked(game, id) === null ? 'up' : null;
   }
@@ -94,7 +94,7 @@ export function createWorld(el, ui) {
       const free = () => fits(game.layout, id, ...spot(), game.lvl.trap);
       block.place(id, ...(game.layout.at[id] ?? offers(game.layout, game.lvl.trap)[id] ?? [0, 0]));
       ui.place({
-        title: `${fresh ? 'Place' : 'Move'} the ${R.BUILDINGS[id].name}`, yes: fresh ? `Build: $${R.cost(id, 0)}` : 'Put it here', menu: 'b-' + id,
+        title: `${fresh ? 'Place' : 'Move'} the ${R.BUILDINGS[id].name}`, yes: fresh ? `Build: $${R.price(game, id)}` : 'Put it here', menu: 'b-' + id,
         text: () => (free() ? 'It fits here.' + perk(id) : 'It does not fit there.'),
         ready: () => free() && (!fresh || R.blocked(game, id) === null),
         run() { if (fresh) R.upgrade(game, id, spot()); else R.place(game, id, spot()); block.drop(); },
