@@ -1,10 +1,10 @@
 // Puts the map (../map) behind the menus. It holds no game state of its own: everything it changes goes through rules.js.
-import * as R from './rules.js?v=1798816959';
-import { shape } from './icons.js?v=1798816959';
-import { SIZE, PAIRS, fits, offers, touching, rivalLayout, turf } from '../map/layout.js?v=1798816959';
-import { createStage } from '../map/stage.js?v=1798816959';
-import { createBlock } from '../map/block.js?v=1798816959';
-import { createCity } from '../map/city.js?v=1798816959';
+import * as R from './rules.js?v=1798819098';
+import { shape } from './icons.js?v=1798819098';
+import { SIZE, PAIRS, fits, offers, touching, rivalLayout, turf } from '../map/layout.js?v=1798819098';
+import { createStage } from '../map/stage.js?v=1798819098';
+import { createBlock } from '../map/block.js?v=1798819098';
+import { createCity } from '../map/city.js?v=1798819098';
 
 export function createWorld(el, ui) {
   const canvas = document.createElement('canvas');

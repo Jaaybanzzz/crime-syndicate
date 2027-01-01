@@ -1,10 +1,10 @@
-import * as R from './rules.js?v=1798816959';
-import { icon } from './icons.js?v=1798816959';
-import { GUIDE, GUIDE_END, moveGuide } from './guide.js?v=1798816959';
-import { createWorld } from './world.js?v=1798816959';
-import { sound, soundOn, setSound } from './sound.js?v=1798816959';
-import { createOnline } from './online.js?v=1798816959';
-import { land } from '../map/layout.js?v=1798816959';
+import * as R from './rules.js?v=1798819098';
+import { icon } from './icons.js?v=1798819098';
+import { GUIDE, GUIDE_END, moveGuide } from './guide.js?v=1798819098';
+import { createWorld } from './world.js?v=1798819098';
+import { sound, soundOn, setSound } from './sound.js?v=1798819098';
+import { createOnline } from './online.js?v=1798819098';
+import { land } from '../map/layout.js?v=1798819098';
 
 const KEY = 'crime-syndicate';
 const $ = (id) => document.getElementById(id);
@@ -612,7 +612,8 @@ function drawGuide() {
     if (target && menus.length) target.scrollIntoView({ block: 'nearest' });
   }
   if (!step) return;
-  put($('coach').querySelector('p'), (game.build && menus.at(-1) !== step.menu ? step.text({ ...game, build: null }, haulText) : step.text(game, haulText)) + hint);
+  const going = game.build?.id === step.menu.slice(2);   // the step's own building is going up: nothing to press
+  put($('coach').querySelector('p'), going ? step.text(game, haulText) : step.text(menus.at(-1) === step.menu ? game : { ...game, build: null }, haulText) + hint);
   for (const b of document.querySelectorAll('#rank, #dock button, #pages button:not(#yes, #no), #pages select, #pages input')) if (b !== target) b.disabled = true;
   if (target?.dataset.open) target.disabled = false;
 }
