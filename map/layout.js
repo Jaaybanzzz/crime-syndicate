@@ -1,7 +1,9 @@
 // Where things stand on the block and who holds the city. No page and no clock here, so test.mjs can run it.
 // The front corner of the block is 0,0. x runs along the right street, y along the left street. All footprints
 // are square: that is what lets the drawing order be a simple sort on the distance of each middle point.
-export const SIZE = { trap: 3, grow: 2, front: 2, stash: 2 };
+export const SIZE = { trap: 3, grow: 2, front: 2, stash: 2, workshop: 2, deli: 2, lookout: 2, barber: 2, clinic: 2, garage: 2, club: 2 };
+// the Trap House level from which a building can be had; the others are there from the start
+export const FROM = { workshop: 2, deli: 2, lookout: 3, barber: 3, clinic: 4, garage: 5, club: 6 };
 const LAND = [{ trap: 1, w: 10, h: 10 }, { trap: 3, w: 13, h: 10 }, { trap: 5, w: 13, h: 13 }, { trap: 7, w: 16, h: 13 }, { trap: 9, w: 16, h: 16 }];
 export const MOST = 16;   // the widest it ever gets
 export const land = (trap) => LAND.findLast((l) => l.trap <= trap);
@@ -45,7 +47,7 @@ export function offers(layout, trap) {
   const over = (id, [x, y]) => Math.max(0, overlap(x - y - SIZE[id], 2 * SIZE[id], hx - hy - SIZE.trap, 2 * SIZE.trap));   // how much of the Trap House's width on screen it shares
   for (const id in SIZE) {
     const tight = ([x, y]) => Object.entries(plan.at).some(([o, [ox, oy]]) => clash(x - 1, y - 1, SIZE[id] + 2, ox, oy, SIZE[o])) * 9;
-    const spot = plan.at[id] ? null : spots(plan, id, trap).sort((a, b) => over(id, a) + tight(a) - over(id, b) - tight(b))[0];
+    const spot = plan.at[id] || trap < (FROM[id] ?? 1) ? null : spots(plan, id, trap).sort((a, b) => over(id, a) + tight(a) - over(id, b) - tight(b))[0];
     if (spot) plan.at[id] = found[id] = spot;
   }
   return found;

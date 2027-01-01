@@ -112,10 +112,13 @@ body:has(#coach:not([hidden])) #handsBtn, body:has(#where:not([hidden])) #handsB
 #pages { overflow: hidden auto; overscroll-behavior: contain; scrollbar-width: thin; scrollbar-color: #6d5a38 transparent; padding: 14px 14px calc(var(--safe-b) + 14px); }
 #pages > div { display: grid; gap: 12px; }
 /* most menus are one page in the folder; menus full of photos lie on the folder itself */
-#pages > div:not(#menu, #crew, #hands, #revenge) { padding: 16px 14px; background: linear-gradient(90deg, transparent 6px, rgb(60 90 130 / .35) 6px 7px, transparent 7px), var(--sheet); box-shadow: var(--stack); }
-:is(#crew, #hands) > p, #revenge > p { padding: 0 4px; font-family: var(--typed); }
+#pages > div:not(#menu, #capos, #soldiers, #loyalty, #hands, #revenge) { padding: 16px 14px; background: linear-gradient(90deg, transparent 6px, rgb(60 90 130 / .35) 6px 7px, transparent 7px), var(--sheet); box-shadow: var(--stack); }
+:is(#capos, #soldiers, #loyalty, #hands, #revenge) > p { padding: 0 4px; font-family: var(--typed); }
 #pages small { display: block; color: var(--faded); font-size: 15px; line-height: 1.25; letter-spacing: -.03em; }
 #pages label { display: grid; gap: 6px; font-weight: 700; }
+#pages .tick { display: flex; align-items: center; gap: 10px; min-height: 44px; }
+#pages .tick[hidden] { display: none; }
+.tick input { width: 24px; height: 24px; flex: none; accent-color: var(--ink); }
 button, select, input[type=text] { width: 100%; min-height: 46px; padding: 8px 12px; border: 0; border-radius: var(--r); font: 700 16px/1.2 var(--plain); letter-spacing: -.02em; }
 button { background: var(--emboss), #24282b; color: var(--type); box-shadow: 0 2px 4px rgb(0 0 0 / .5); cursor: pointer; touch-action: manipulation; }
 select, input[type=text] { border: 2px solid var(--rule); background: #f3ead2; color: var(--ink); }
@@ -162,12 +165,12 @@ button:disabled, input:disabled { cursor: default; }
 .row .pic { width: 60px; height: 52px; }
 .row > button { width: auto; flex: none; }
 /* photos of people */
-.capo img, .lead-by img, .led img, #askHands img, .row .n:has(img) { object-fit: cover; border: 5px solid #efe7d2; border-radius: 1px; background: #2d3438; box-shadow: 0 2px 6px rgb(0 0 0 / .55); }
+.capo img, .lead-by img, .led img, .faces img, .row .n:has(img) { object-fit: cover; border: 5px solid #efe7d2; border-radius: 1px; background: #2d3438; box-shadow: 0 2px 6px rgb(0 0 0 / .55); }
 .row .n:has(img) { width: 54px; height: 54px; border-width: 3px; overflow: hidden; }
 .row .n:has(.pic) { display: grid; place-items: center; background: radial-gradient(#5c5140, #1b1813); }
 .row .n img:not(.pic) { display: block; width: 150%; margin: -8% 0 0 -25%; }   /* closer, so a small face can still be read */
 .row .n .pic { width: 46px; height: 42px; }
-#capos, #handList { display: grid; gap: 28px; padding-top: 12px; }
+#capoList, #soldierList, #loyalList, #handList { display: grid; gap: 28px; padding-top: 12px; }
 .capo { position: relative; display: grid; grid-template-columns: 128px minmax(0, 1fr); grid-template-rows: auto 1fr auto; column-gap: 12px; padding: 16px 14px 6px; background: linear-gradient(90deg, transparent 12px, rgb(60 90 130 / .35) 12px 13px, transparent 13px), var(--sheet); box-shadow: var(--stack); }
 .capo:nth-child(odd) { rotate: -.6deg; }
 .capo:nth-child(even) { rotate: .5deg; }
@@ -197,13 +200,18 @@ progress::-webkit-progress-value { background: var(--emboss), var(--mustard); }
 progress::-moz-progress-bar { background: var(--mustard); }
 #send { width: 100%; height: 32px; margin: 0; accent-color: var(--red); }
 /* who does it */
-#askHands { display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; gap: 8px; }
-#pages #askHands button { display: grid; justify-items: center; align-content: start; gap: 4px; padding: 8px 3px; border: 2px solid transparent; background: none; box-shadow: none; color: var(--ink); line-height: 1.15; }
-#askHands img { width: 76px; height: 82px; border-bottom-width: 12px; }
-#askHands b { font: 400 15px/1.15 var(--typed); }
-#pages #askHands [aria-pressed=true] { border: 3px solid var(--red); border-radius: 48% 52% 50% 50% / 14% 12% 14% 12%; }   /* circled */
-#pages #askHands :disabled { color: var(--faded); }
-#askHands :disabled img { filter: grayscale(1) brightness(.6); }
+.faces { display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; gap: 8px; }
+#pages .faces button { display: grid; justify-items: center; align-content: start; gap: 4px; padding: 8px 3px; border: 2px solid transparent; background: none; box-shadow: none; color: var(--ink); line-height: 1.15; }
+.faces img { width: 76px; height: 82px; border-bottom-width: 12px; }
+.faces b { font: 400 15px/1.15 var(--typed); }
+#pages .faces [aria-pressed=true] { border: 3px solid var(--red); border-radius: 48% 52% 50% 50% / 14% 12% 14% 12%; }   /* circled */
+#pages .faces :disabled { color: var(--faded); }
+.faces :disabled img { filter: grayscale(1) brightness(.6); }
+#along { grid: auto-flow / repeat(3, 1fr); margin-top: 6px; }
+#along img { width: 62px; height: 66px; border-bottom-width: 9px; }
+.stamp-bad { border-color: var(--red) !important; color: var(--red) !important; }
+.capo > small { padding-bottom: 4px; }
+#gearList { display: grid; gap: 14px; }
 /* who a character is: closed until asked for */
 summary { display: flex; align-items: center; min-height: 44px; font-weight: 700; cursor: pointer; }
 summary::after { content: '+'; margin-left: auto; font-size: 22px; }
@@ -217,7 +225,7 @@ details ul { display: grid; gap: 4px; margin: 4px 0 10px; padding: 0; list-style
 #skillTree { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 18px 12px; }
 #skillTree section { display: grid; align-content: start; }
 #pages h3 { font-weight: 400; }
-#skillTree h3, #membersHead, #factionsHead { margin: 8px 0; font: 700 18px/1 var(--stencil) !important; text-transform: uppercase; }
+#skillTree h3, #gearList h3, #membersHead, #factionsHead { margin: 8px 0; font: 700 18px/1 var(--stencil) !important; text-transform: uppercase; }
 .signature { grid-column: 1 / -1; }
 #pages .skill { position: relative; display: grid; gap: 3px; align-content: start; min-height: 104px; padding: 10px 8px; border: 2px dashed var(--rule); background: none; box-shadow: none; color: var(--faded); font: 400 15px/1.2 var(--plain); text-align: left; }
 .signature .skill { min-height: 0 !important; }
@@ -267,10 +275,11 @@ details ul { display: grid; gap: 4px; margin: 4px 0 10px; padding: 0; list-style
   #top { padding: 16px 20px 0; }
   #dock { padding: 0 22px 20px; }
   #bars { width: 250px; }
-  #sheet:has(:is(#crew, #hands):not([hidden])) { width: 1090px; }
-  #pages > :is(#crew, #hands) { padding: 0 12px 10px; }
-  :is(#capos, #handList) { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 22px; }
+  #sheet:has(:is(#capos, #soldiers, #loyalty, #hands):not([hidden])) { width: 1090px; }
+  #pages > :is(#capos, #soldiers, #loyalty, #hands) { padding: 0 12px 10px; }
+  :is(#capoList, #soldierList, #loyalList, #handList) { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 22px; }
 }
+@media (max-width: 400px) { #title { font-size: 23px; } }
 @media (max-width: 340px) { #top { zoom: min(var(--ui), 1); } #title { font-size: 21px; padding-inline: 9px; } #sub, .capo h3 span { font-size: 14px; padding-inline: 5px; } .capo { grid-template-columns: 104px minmax(0, 1fr); } .capo img { width: 104px; height: 128px; } .capo h3 { font-size: 20px; } .tiles button { font-size: 13px; } }
 @media (max-height: 600px) { body:has(#coach:not([hidden])) #cityBtn { display: none; } }   /* the guide needs the room, and never the city */
 @media (prefers-reduced-motion: reduce) { *, ::before { animation: none !important; transition: none !important; } }

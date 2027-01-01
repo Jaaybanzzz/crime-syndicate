@@ -1,21 +1,23 @@
-import * as R from './rules.js?v=1798833180';
-import { icon } from './icons.js?v=1798833180';
-import { GUIDE, GUIDE_END, moveGuide } from './guide.js?v=1798833180';
-import { createWorld } from './world.js?v=1798833180';
-import { sound, soundOn, setSound } from './sound.js?v=1798833180';
-import { createOnline } from './online.js?v=1798833180';
-import { CHARACTERS, EFFECTS, HANDS, TREES } from './characters.js?v=1798833180';
-import { land } from '../map/layout.js?v=1798833180';
+import * as R from './rules.js?v=1798837377';
+import { icon } from './icons.js?v=1798837377';
+import { GUIDE, GUIDE_END, moveGuide } from './guide.js?v=1798837377';
+import { createWorld } from './world.js?v=1798837377';
+import { sound, soundOn, setSound } from './sound.js?v=1798837377';
+import { createOnline } from './online.js?v=1798837377';
+import { CHARACTERS, EFFECTS, HANDS, SOLDIERS, TREES } from './characters.js?v=1798837377';
+import { FROM, land } from '../map/layout.js?v=1798837377';
 
 const KEY = 'crime-syndicate';
 const $ = (id) => document.getElementById(id);
 const num = (n) => Math.floor(n + 1e-6).toLocaleString('en-US');   // 999.9999999 is 1000 after many small ticks
 const cash = (n) => '$' + num(n);
+const many = (n, what) => `${num(n)} ${what}${Math.floor(n) === 1 ? '' : 's'}`;
 const hud = (n) => (n < 100000 ? num(n) : Intl.NumberFormat('en-US', { notation: 'compact', maximumFractionDigits: 1 }).format(n));
-const gangName = (id) => `${R.GANGS[id].name} (simulated)`, boss = (id) => `../map/art/boss-${id}.webp`, handFace = (id) => `../map/art/hand-${id}.webp`;
-const nameOf = (id) => (R.BUILDINGS[id] ?? R.CAPOS[id]).name;
+const gangName = (id) => `${R.GANGS[id].name} (simulated)`, boss = (id) => `../map/art/boss-${id}.webp`, handFace = (id) => `../map/art/hand-${id}.webp`, soldierFace = (id) => `../map/art/soldier-${id}.webp`;
+const nameOf = (id) => (R.BUILDINGS[id] ?? R.CAPOS[id] ?? R.UPS[id]).name;
 const haulText = (o) => [o.dirty && `${cash(o.dirty)} dirty cash`, o.product && `${num(o.product)} product`].filter(Boolean).join(' and ') || 'nothing';
 const raidText = (r) => (r.won ? `${gangName(r.gang)} robbed you: ${haulText(r)}.` : `You fought off ${gangName(r.gang)}.`);
+const upIcon = (id) => ({ weapon: 'weapons', range: 'target' }[R.UPS[id].slot ?? id] ?? R.UPS[id].slot ?? id), upPic = (id) => `<img class="pic" src="icons/${upIcon(id)}.webp" alt="">`;
 const put = (el, text) => { if (el.textContent !== text) el.textContent = text; };
 const news = [];   // what the short messages said, newest first
 let hideNote = 0;
@@ -35,7 +37,7 @@ const duration = (ms) => {
   return h ? `${h}h\u00a0${m}m` : m ? `${m}m\u00a0${s % 60}s` : `${s}s`;   // never broken over two lines
 };
 
-const doneText = (e) => `${nameOf(e.id)} ${e.type === 'built' ? 'is finished' : 'finished training'}`;
+const doneText = (e) => (R.UPS[e.id]?.capo ? `${nameOf(e.id)} is ready` : e.id in R.UPS ? `The crew is done at the ${nameOf(e.id)}` : `${nameOf(e.id)} ${e.type === 'built' ? 'is finished' : 'finished training'}`);
 const eventText = (e) => (e.type === 'raid' ? raidText(e) : e.hand ? `${doneText(e)}. ${HANDS[e.hand].name} is free.` : 'The Car Wash is done. Everything inside is clean.');
 
 let game;
@@ -65,15 +67,19 @@ const AWAY = 5 * 60000;   // gone longer than this: one popup with everything
 function report(before, events) {
   if (game.t - before.t < AWAY) { happened(events); return; }
   const raids = events.filter((e) => e.type === 'raid').map(raidText), got = [];
-  const product = game.res.product - before.res.product + events.reduce((n, e) => n + (e.product ?? 0), 0), clean = game.res.clean - before.res.clean;
+  const product = game.res.product - before.res.product + events.reduce((n, e) => n + (e.product ?? 0), 0), clean = before.washing - game.washing, earned = game.res.clean - before.res.clean - clean;
+  const weapons = Math.floor(game.res.weapons) - Math.floor(before.res.weapons), respect = Math.floor(game.res.respect) - Math.floor(before.res.respect);
   if (product >= 1) got.push(`${num(product)} product made`);
   if (clean >= 1) got.push(`${cash(clean)} washed`);
+  if (earned >= 1) got.push(`${cash(earned)} earned by your fronts`);
+  if (weapons >= 1) got.push(`${many(weapons, 'weapon')} made`);
+  if (respect >= 1) got.push(`${num(respect)} respect`);
   for (const e of events) if (e.hand) got.push(doneText(e));
   const raidsText = raids.length > 2 ? `${raids.length} raids on you. Latest: ${raids.at(-1)}` : raids.join(' ');
   log(`You were gone ${duration(game.t - before.t)}. ${got.length ? got.join(', ') + '. ' : raids.length ? '' : 'Nothing new.'}${raidsText}`);
   Object.assign(shown, before.res);   // the bars count up from what the player last saw
   const robbed = events.findLast((e) => e.type === 'raid' && e.won), text = `You were gone ${duration(game.t - before.t)}. ${raidsText || (got.length ? 'This is what your crew did.' : 'Nothing new.')}`;
-  const lines = [product >= 1 && ['product', `${num(product)} product made`], clean >= 1 && ['clean', `${cash(clean)} washed`], ...events.filter((e) => e.hand).map((e) => [e.type === 'built' ? e.id : 'crew', doneText(e)])];
+  const lines = [product >= 1 && ['product', `${num(product)} product made`], clean >= 1 && ['clean', `${cash(clean)} washed`], earned >= 1 && ['clean', `${cash(earned)} from your fronts`], weapons >= 1 && ['weapons', `${many(weapons, 'weapon')} made`], respect >= 1 && ['respect', `+${num(respect)} respect`], ...events.filter((e) => e.hand).map((e) => [e.type === 'built' ? e.id : e.id in R.UPS ? upIcon(e.id) : 'crew', doneText(e)])];
   popup(robbed ? raidPopup(text, lines, robbed.gang) : { title: 'Welcome back', text, lines, sound: 'done' });
   if (game.lvl.trap > before.lvl.trap) popup(trapPopup());
 }
@@ -85,10 +91,10 @@ let current = null, offered = '';
 const popup = (q) => line.push(q);
 const raidPopup = (text, lines, gang) => ({ title: 'You got robbed', text, lines, art: boss(gang), bad: true, sound: 'robbed', yes: 'Hit back', no: 'Later', run: () => { closeMenus(); openMenu('revenge'); } });
 function trapPopup() {
-  const l = game.lvl.trap, was = land(l - 1), now = land(l);
+  const l = game.lvl.trap, was = land(l - 1), now = land(l), fresh = Object.keys(FROM).filter((id) => FROM[id] === l);
   return { title: `Trap House Lv. ${l}`, art: `../map/art/trap-${l}.webp`, sound: 'done',
     text: l === 2 ? 'Careful: from now on, other gangs can rob you. A better Safehouse helps to keep them out.' : 'Your headquarters moved up.',
-    lines: [['buildings', `Buildings can reach Lv. ${l}`], ['crew', `Your crew grows to ${R.crewMax(l)}`], now.w * now.h > was.w * was.h && ['trap', 'You have more land']] };
+    lines: [['buildings', `Buildings can reach Lv. ${l}`], ['crew', `Your crew grows to ${R.crewMax(l)}`], now.w * now.h > was.w * was.h && ['trap', 'You have more land'], ...fresh.map((id) => [id, `New: you can build a ${nameOf(id)}`])] };
 }
 function nextPopup() {
   const busy = () => current || placing || menus.at(-1) === 'ask';
@@ -216,6 +222,8 @@ function drawAlerts() {
 $('notify').onclick = async () => { if (phone) return askPhone('requestPermissions'); await Notification.requestPermission(); draw(); };
 
 const helpText = (id, other) => (R.helped(game, id) ? ` That is 10% faster, thanks to the ${other} next door.` : ` Move it next to the ${other} for 10% more.`);
+const percentOf = (n) => `${Math.round(n * 100)}%`, perHour = (n) => num(n * 60);
+const FRONT_TEXT = { deli: 'Snacks in front, business in the back.', barber: 'Everybody talks in the chair.', club: 'The whole city stands in line.' };
 const INFO = {
   trap: (l) => `Your headquarters. Other buildings can go up to level ${l}.`,
   grow: (l) => {
@@ -228,7 +236,19 @@ const INFO = {
     const full = game.washing > 0 && game.res.clean >= R.room(game).clean;
     return `Washes ${cash(R.washNow(game))} a minute.${helpText('front', 'Trap House')} ${cash(game.washing)} inside${full ? ', stopped: no room for more clean cash' : game.washing > 0 ? `, done in ${duration(game.washing / R.washNow(game) * 60000)}` : ''}.`;
   },
-  stash: (l) => `${l ? '' : 'Not built. '}Raises how much cash and product you can hold.`,
+  stash: (l) => `${l ? '' : 'Not built. '}Raises how much cash, product and weapons you can hold.`,
+  workshop: (l) => {
+    if (!l) return 'Not built. Makes weapons over time. They go along on robberies, make your crew stronger and are used up.';
+    const has = game.res.weapons, most = R.room(game).weapons;
+    return `Makes ${perHour(R.gunRate(l))} weapons an hour. You have ${num(has)} of ${num(most)}${has >= most ? ', so it stopped: no room for more' : ''}. Each one makes one of your crew ${percentOf(R.gun(game))} stronger on a robbery, and is used up.`;
+  },
+  lookout: (l) => (l ? `A raid on you takes ${percentOf(1 - R.lossCut(l))} less, and your block is ${percentOf(R.defence(l) - 1)} harder to raid.` : 'Not built. Cameras, dogs and guards. Raids on you fail more often and take less.'),
+  clinic: (l) => (l ? `Your crew rests ${percentOf(R.clinicSpeed(l) - 1)} faster. A full crew is ready again in ${num(R.crewMinutes(game))} minutes.` : 'Not built. Gets your crew back on their feet sooner after a robbery.'),
+  garage: (l) => (l ? `Your crew carries ${percentOf(R.garageLoad(l) - 1)} more loot home from every robbery.` : 'Not built. Cars and vans, so your crew carries more loot home from a robbery.'),
+  ...Object.fromEntries(Object.keys(R.FRONTS).map((id) => [id, (l) => {
+    if (!l) return `Not built. ${FRONT_TEXT[id]} Earns a little clean cash and respect, also while you are away.`;
+    return `Earns ${cash(R.frontCash(id, l) * 60)} clean cash an hour and ${num(R.frontRespect(id, l))} respect a day, also while you are away.${game.res.clean >= R.room(game).clean ? ' The cash stopped: no room for more.' : ''}`;
+  }])),
 };
 const ACTIONS = {
   grow: { title: 'Sell all your product?', yes: 'Sell it', info: () => `You sell ${num(R.sellable(game))} product for ${cash(R.sellWorth(game))} dirty cash.`, text: () => { const n = R.sellable(game); return n > 0 ? `Sell ${num(n)} product for ${cash(R.sellWorth(game))} dirty` : game.res.product < 1 ? 'No product to sell' : 'No room for more dirty cash'; }, ready: () => R.sellable(game) > 0, run: () => R.sell(game) },
@@ -257,7 +277,7 @@ function play(move) {
 }
 
 // what a right hand is doing, as in "upgrading the Grow House"
-const jobText = (id) => (id in R.CAPOS ? `training ${nameOf(id)}` : `${game.lvl[id] ? 'upgrading' : 'building'} the ${nameOf(id)}`);
+const jobText = (id) => (R.UPS[id]?.capo ? `getting ${nameOf(id)}` : id in R.UPS ? `training the crew at the ${nameOf(id)}` : id in R.CAPOS ? `training ${nameOf(id)}` : `${game.lvl[id] ? 'upgrading' : 'building'} the ${nameOf(id)}`);
 const left = (j) => duration(j.end - game.t);
 const quickest = (id) => duration(R.jobMs(game, id, R.bestHand(game, id)));
 const BUSY = ' (no right hand is free)';
@@ -265,17 +285,17 @@ function upgradeText(id) {
   const l = game.lvl[id], why = R.blocked(game, id), j = R.job(game, id);
   if (j) return `${HANDS[j.hand].name} is ${l ? 'upgrading' : 'building'}: ${left(j)} left`;
   if (why === 'max') return 'Highest level';
-  if (why === 'locked') return `Locked until Trap House Lv. ${l + 1}`;
+  if (why === 'locked') return `Locked until Trap House Lv. ${R.needs(game, id)}`;
   const price = `${l ? `Upgrade to Lv. ${l + 1}` : 'Build'}: ${cash(R.price(game, id))}, ${quickest(id)}`;
   return price + ({ busy: BUSY, storage: ' (needs a bigger Safehouse)', cash: ' (not enough clean cash)' }[why] ?? '');
 }
 
 // one-tap revenge sends everyone, under the capo with the best odds
-const strongest = (gang) => Object.keys(R.CAPOS).filter((id) => game.capos[id]).sort((a, b) => R.robOdds(game, gang, b, 1) - R.robOdds(game, gang, a, 1))[0];
+const strongest = (gang) => Object.keys(R.CAPOS).filter((id) => game.capos[id]).sort((a, b) => R.robOdds(game, gang, b, 1, 0, along()) - R.robOdds(game, gang, a, 1, 0, along()))[0];
 
 // Menus. One sheet, one page at a time; menus holds the way back. 'gang-bus' is the page gang, about bus.
 const TITLES = {
-  menu: 'Menu', buildings: 'Buildings', hands: 'Right hands', rob: 'Rob', revenge: 'Revenge', ranks: 'Rankings', crew: 'Crew', faction: 'Faction', chat: 'Chat', war: 'Turf war',
+  menu: 'Menu', buildings: 'Buildings', hands: 'Right hands', rob: 'Rob', revenge: 'Revenge', ranks: 'Rankings', crew: 'Crew', capos: 'Capos', soldiers: 'Soldiers', gear: 'Gear', training: 'Training', loyalty: 'Loyalty', faction: 'Faction', chat: 'Chat', war: 'Turf war',
   shop: 'Shop', bonus: 'Bonus', news: 'News', settings: 'Settings', alerts: 'Notifications', sound: 'Sound', size: 'Screen size', credits: 'Credits', privacy: 'Privacy', reset: 'New game',
 };
 const LINKS = { factionLinks: ['chat', 'war'], settings: ['alerts', 'sound', 'size', 'credits', 'privacy', 'reset'] };
@@ -331,7 +351,7 @@ function drawAsk() {
     const id = b.dataset.hand, busy = game.hands[id];
     b.disabled = !!busy;
     b.ariaPressed = id === question.hand;
-    put(b.querySelector('small'), busy ? `Busy: ${left(busy)}` : duration(R.jobMs(game, question.job, id)) + (HANDS[id].does.includes(question.job) ? ', own trade' : ''));
+    put(b.querySelector('small'), busy ? `Busy: ${left(busy)}` : duration(R.jobMs(game, question.job, id)) + (R.inTrade(id, question.job) ? ', own trade' : ''));
   }
   put($('yes'), question.yes);
   $('yes').classList.toggle('danger', !!question.danger);
@@ -341,6 +361,14 @@ function drawAsk() {
 $('askHands').onclick = (e) => { const b = e.target.closest('button'); if (b) { question.hand = b.dataset.hand; draw(); } };
 // Every upgrade and every training goes through here: what it costs, and which right hand does it.
 function askJob(id, hand = R.bestHand(game, id)) {
+  if (id in R.UPS) {
+    const { capo, slot } = R.UPS[id], l = game.ups[id];
+    const q = { job: id, hand, title: capo ? `Get the ${R.GEAR[slot].levels[l]}?` : id === 'gym' ? 'Train at the gym?' : 'Train at the range?', yes: capo ? 'Get it' : 'Train', ready: () => R.upBlocked(game, id) === null && game.hands[q.hand] === null,
+      text: () => `${capo ? `For ${R.CAPOS[capo].name}: ` : 'For the whole crew: '}${upEffect(id, l + 1)}. It costs ${cash(R.upCost(game, id))} dirty cash. You have ${cash(game.res.dirty)}. Who does it?`,
+      run: () => { if (R.payUp(game, id, q.hand)) { sound('build'); say(`${HANDS[q.hand].name} is ${jobText(id)}.`); if (split(menus.at(-1))[0] === 'jobs') goBack(); } } };
+    ask(q);
+    return;
+  }
   const capo = id in R.CAPOS, l = (capo ? game.capos : game.lvl)[id], blocked = capo ? R.capoBlocked : R.blocked;
   const q = { job: id, hand, title: capo ? `Train ${nameOf(id)} to Lv. ${l + 1}?` : `Upgrade the ${nameOf(id)}?`, yes: capo ? 'Train' : 'Upgrade',
     ready: () => blocked(game, id) === null && game.hands[q.hand] === null,
@@ -477,7 +505,7 @@ function drawHands() {
     card.go.classList.toggle('act', !card.go.disabled);
   }
 }
-$('jobList').innerHTML = [...Object.keys(R.BUILDINGS), ...Object.keys(R.CAPOS)].map((id) => `<button class="row" type="button" data-job="${id}"><span class="n">${id in R.CAPOS ? `<img src="../map/art/capo-${id}.webp" alt="">` : '<img class="pic" alt="">'}</span><span><b>${nameOf(id)}</b><small></small></span><em></em>${icon('next')}</button>`).join('');
+$('jobList').innerHTML = [...Object.keys(R.BUILDINGS), ...Object.keys(R.CAPOS), ...Object.keys(R.UPS)].map((id) => `<button class="row" type="button" data-job="${id}"><span class="n">${id in R.UPS ? upPic(id) : id in R.CAPOS ? `<img src="../map/art/capo-${id}.webp" alt="">` : '<img class="pic" alt="">'}</span><span><b>${nameOf(id)}</b><small></small></span><em></em>${icon('next')}</button>`).join('');
 $('jobList').onclick = (e) => {
   const id = e.target.closest('button')?.dataset.job, hand = split(menus.at(-1))[1];
   if (!id) return;
@@ -488,14 +516,15 @@ function drawJobs(hand) {
   put($('sub'), busy ? 'Busy' : 'Free');
   put($('jobText'), busy ? `${HANDS[hand].name} is ${jobText(busy.id)}: ${left(busy)} left.` : `What should ${HANDS[hand].name} do? Times in green are in this right hand’s own trade.`);
   for (const el of $('jobList').children) {
+    if (el.dataset.job in R.UPS) { drawUp(el, el.dataset.job, hand); el.hidden = ['capo', 'max', 'locked'].includes(R.upBlocked(game, el.dataset.job)); el.disabled ||= !!busy; continue; }
     const id = el.dataset.job, capo = id in R.CAPOS, l = (capo ? game.capos : game.lvl)[id], why = (capo ? R.capoBlocked : R.blocked)(game, id), j = R.job(game, id);
     el.hidden = capo && !l;
     if (!capo) drawPic(el.querySelector('.pic'), id);
     el.disabled = !!busy || why !== null;
-    put(el.querySelector('small'), j ? `${HANDS[j.hand].name} is on it: ${left(j)} left` : why === 'max' ? 'Highest level' : why === 'locked' ? `Locked until Trap House Lv. ${l + 1}`
+    put(el.querySelector('small'), j ? `${HANDS[j.hand].name} is on it: ${left(j)} left` : why === 'max' ? 'Highest level' : why === 'locked' ? `Locked until Trap House Lv. ${capo ? l + 1 : R.needs(game, id)}`
       : `${capo ? `Train to Lv. ${l + 1}` : l ? `Upgrade to Lv. ${l + 1}` : 'Build'}: ${capo ? `${cash(R.capoCost(l))} dirty` : cash(R.price(game, id))}${{ storage: ' (needs a bigger Safehouse)', cash: ' (not enough)' }[why] ?? ''}`);
     put(el.querySelector('em'), j || ['max', 'locked'].includes(why) ? '' : duration(R.jobMs(game, id, hand)));
-    el.classList.toggle('trade', HANDS[hand].does.includes(id));
+    el.classList.toggle('trade', R.inTrade(hand, id));
   }
 }
 // the faces over the map: lit when free, with a bar under each job
@@ -530,7 +559,7 @@ for (const [id, c] of Object.entries(R.CAPOS)) {
     if (l) { askJob(id); return; }
     ask({ title: `Recruit ${c.name}?`, yes: 'Recruit', text: () => `It costs ${cash(R.capoCost(l))} dirty cash. You have ${cash(game.res.dirty)}.`, ready: () => R.capoBlocked(game, id) === null, run: () => { if (R.payCapo(game, id)) popup({ title: `${c.name} is in`, text: `A new capo joined you. ${c.perk}`, lines: [['respect', 'Ready to lead your crew']], art: face(id), sound: 'win' }); } });
   };
-  $('capos').append(el);
+  $('capoList').append(el);
   $('capo').append(new Option(c.name, id));
 }
 function drawCapos() {
@@ -571,26 +600,135 @@ $('skillTree').onclick = (e) => {
     run: () => { if (R.learn(game, id, tree)) { say(`${c.name} learned ${name}.`); sound('done'); } } });
 };
 
+// Crew upgrades: gear of each capo and training of the whole crew. One row each, here and on the job list of a right hand.
+const upRow = (id) => `<button class="row" type="button" data-up="${id}"><span class="n">${upPic(id)}</span><span><b></b><small></small></span><em></em>${icon('next')}</button>`;
+const SHORT = { attack: 'strength', loot: 'loot', back: 'crew back at once', risk: 'soldier risk' };
+const upEffect = (id, l, words = true) => (id === 'range' ? `+${percentOf(R.gun({ ups: { range: l } }))}${words ? ' strength for each weapon' : ''}` : (R.UPS[id].slot ? R.GEAR[R.UPS[id].slot].gives : [['attack', R.DRILLS.gym.by]]).map(([what, by]) => `${by < 0 ? '−' : '+'}${percentOf(Math.abs(by * l))}${words ? ` ${SHORT[what]}` : ''}`).join(', '));
+// hand: on the job list of that right hand, which shows the time and not what you have
+function drawUp(el, id, hand) {
+  const { slot, name, needs } = R.UPS[id], l = game.ups[id], why = R.upBlocked(game, id), j = R.job(game, id), names = R.GEAR[slot]?.levels;
+  put(el.querySelector('b'), hand ? name : slot ? (l ? names[l - 1] : `No ${slot} yet`) : `${name}${l ? `, Lv. ${l}` : ''}`);
+  el.querySelector('img').classList.toggle('none', !l);
+  const next = slot ? names[l] : `Lv. ${l + 1}`, problem = { busy: BUSY, storage: ' (needs a bigger Safehouse)', cash: ' (not enough dirty cash)' }[why] ?? '';
+  put(el.querySelector('small'), j ? `${HANDS[j.hand].name} is on it: ${left(j)} left` : hand ? `${next}: ${cash(R.upCost(game, id))} dirty${problem}`
+    : `${l ? `${upEffect(id, l)}. ` : ''}${why === 'max' ? 'The best there is.' : `${l ? `Next: ${next},` : `${next}:`} ${upEffect(id, l + 1, !l)}${why === 'locked' ? `, from Trap House Lv. ${needs(l)}` : problem}`}`);
+  put(el.querySelector('em'), j || ['max', 'locked'].includes(why) ? '' : hand ? duration(R.jobMs(game, id, hand)) : cash(R.upCost(game, id)));
+  el.classList.toggle('trade', !!hand && R.inTrade(hand, id));
+  el.disabled = why !== null;
+}
+$('gearList').innerHTML = Object.entries(R.CAPOS).map(([capo, c]) => `<section data-capo="${capo}"><h3>${c.name}</h3><div class="list">${Object.keys(R.UPS).filter((id) => R.UPS[id].capo === capo).map(upRow).join('')}</div><small>Has to join first.</small></section>`).join('');
+$('drillList').innerHTML = Object.keys(R.DRILLS).map(upRow).join('');
+$('gearList').onclick = $('drillList').onclick = (e) => { const id = e.target.closest('[data-up]')?.dataset.up; if (id) askJob(id); };
+function drawUps(page) {
+  for (const el of $(page).querySelectorAll('[data-up]')) drawUp(el, el.dataset.up);
+  for (const el of $(page).querySelectorAll('[data-capo]')) { const joined = !!game.capos[el.dataset.capo]; el.querySelector('div').hidden = !joined; el.lastElementChild.hidden = joined; }
+}
+
+// Named soldiers: who they are, and who is hurt or caught.
+const personCard = (place, face, name, story = '') => {
+  const el = document.createElement('div');
+  el.className = 'capo';
+  el.innerHTML = `<img src="${face}" alt=""><h3>${name}<span></span></h3><p></p><small></small><div><progress max="100" aria-label="Loyalty of ${name}" hidden></progress><button type="button"></button></div>${story}`;
+  $(place).append(el);
+  return { el, stamp: el.querySelector('h3 span'), info: el.querySelector('p'), small: el.querySelector('small'), bar: el.querySelector('progress'), go: el.querySelector('button') };
+};
+const soldierCards = Object.fromEntries(Object.entries(SOLDIERS).map(([id, c]) => [id, personCard('soldierList', soldierFace(id), c.name, `<details><summary>Read the story</summary><p><q>${c.line}</q></p><p>${c.story}</p></details>`)]));
+for (const [id, card] of Object.entries(soldierCards)) card.go.onclick = () => {
+  const { name, cost, line } = SOLDIERS[id];
+  if (game.soldiers[id]) ask({ title: `Bail out ${name}?`, yes: 'Pay bail', ready: () => game.soldiers[id].out === 'arrested' && R.isOut(game, id) && R.bailCost(game) <= game.res.dirty, text: () => `It costs ${cash(R.bailCost(game))} dirty cash. You have ${cash(game.res.dirty)}. Without it, ${name} is back in ${duration(game.soldiers[id].until - game.t)}.`, run: () => { if (R.bail(game, id)) say(`${name} is out.`); } });
+  else ask({ title: `Recruit ${name}?`, yes: 'Recruit', ready: () => R.soldierBlocked(game, id) === null, text: () => `It costs ${cash(cost)} dirty cash. You have ${cash(game.res.dirty)}.`,
+    run: () => { if (R.recruit(game, id)) popup({ title: `${name} is in`, text: line, lines: [['crew', traitText(id)]], art: soldierFace(id), sound: 'win' }); } });
+};
+const traitText = (id) => effectText([, SOLDIERS[id].trait[0], R.traitNow(game, id)]);
+function drawSoldiers() {
+  for (const [id, card] of Object.entries(soldierCards)) {
+    const one = game.soldiers[id], out = one && R.isOut(game, id) ? one.out : null, why = R.soldierBlocked(game, id), next = one && R.RANKS[R.rank(one.jobs) + 1];
+    card.el.classList.toggle('in', !!one);
+    put(card.stamp, !one ? 'Not in yet' : out === 'hurt' ? 'Hurt' : out ? 'Caught' : R.RANKS[R.rank(one.jobs)].name);
+    card.stamp.classList.toggle('stamp-bad', !!out);
+    put(card.info, traitText(id));
+    put(card.small, !one ? '' : out ? `Back in ${duration(one.until - game.t)}` : `Ready.${next ? ` ${many(next.from - one.jobs, 'robbery').replace('robberys', 'robberies')} to ${next.name}.` : ' The highest rank.'}`);
+    card.go.hidden = !!one && out !== 'arrested';
+    card.go.parentElement.hidden = card.go.hidden;
+    put(card.go, one ? `Pay bail: ${cash(R.bailCost(game))} dirty${R.bailCost(game) > game.res.dirty ? ' (not enough)' : ''}` : why === 'respect' ? `Joins at ${SOLDIERS[id].respect} respect` : `Recruit: ${cash(SOLDIERS[id].cost)} dirty` + ({ storage: ' (needs a bigger Safehouse)', cash: ' (not enough)' }[why] ?? ''));
+    card.go.disabled = one ? R.bailCost(game) > game.res.dirty : why !== null;
+    card.go.classList.toggle('act', !card.go.disabled);
+  }
+}
+
+// Loyalty: one card for each capo who joined.
+const loyalCards = Object.fromEntries(Object.entries(R.CAPOS).map(([id, c]) => [id, personCard('loyalList', face(id), c.name)]));
+for (const [id, card] of Object.entries(loyalCards)) card.go.onclick = () => ask({ title: `Give ${R.CAPOS[id].name} a cut?`, yes: 'Give it', ready: () => R.cutBlocked(game, id) === null, text: () => `It costs ${cash(R.cutCost(game))} dirty cash. You have ${cash(game.res.dirty)}. Loyalty goes up by 20.`, run: () => { if (R.giveCut(game, id)) say(`${R.CAPOS[id].name} counts it twice and nods.`); } });
+const MOOD_TEXT = { Loyal: '+10% strength and loot when leading.', Steady: 'Does the job. No bonus, no trouble.', Slacking: '−15% strength and loot when leading.', Flipped: '−40% strength and loot when leading. Talks, too: raids on you take a quarter more.' };
+const sour = (id) => game.capos[id] && R.mood(game.loyal[id]).by < 0;
+function drawLoyalty() {
+  for (const [id, card] of Object.entries(loyalCards)) {
+    const n = game.loyal[id], { name } = R.mood(n), why = R.cutBlocked(game, id);
+    card.el.hidden = !game.capos[id];
+    card.el.classList.add('in');
+    put(card.stamp, name); card.stamp.classList.toggle('stamp-bad', sour(id));
+    put(card.info, MOOD_TEXT[name]); put(card.small, `Loyalty ${Math.round(n)} of 100`);
+    card.bar.hidden = false; card.bar.value = n;
+    put(card.go, why === 'full' ? 'Happy for now' : `Give a cut: ${cash(R.cutCost(game))} dirty${why === 'cash' ? ' (not enough)' : ''}`);
+    card.go.disabled = why !== null;
+    card.go.classList.toggle('act', !why);
+  }
+}
+
+// The crew menu: one line for each part, with how it stands.
+$('crewLinks').innerHTML = [['capos', `<img src="${face('brass')}" alt="">`], ['soldiers', `<img src="${soldierFace('bishop')}" alt="">`], ['gear', '<img class="pic" src="icons/vest.webp" alt="">'], ['training', '<img class="pic" src="icons/gym.webp" alt="">'], ['loyalty', '<img class="pic" src="icons/clean.webp" alt="">']].map(([id, img]) => row(id, img, TITLES[id])).join('');
+function drawCrew() {
+  const capos = Object.keys(R.CAPOS).filter((id) => game.capos[id]), points = capos.reduce((n, id) => n + R.skillPoints(game, id), 0), soldiers = Object.keys(game.soldiers), out = soldiers.length - R.ready(game).length, bad = capos.filter(sour);
+  put($('crew').querySelector('p'), crewText());
+  const text = {
+    capos: `${capos.length} of ${Object.keys(R.CAPOS).length} joined${points ? `, ${pointText(points)} to spend` : ''}`,
+    soldiers: soldiers.length ? `${soldiers.length} of ${Object.keys(SOLDIERS).length} joined${out ? `, ${out} out` : ''}` : 'Nobody yet',
+    gear: 'A weapon, a vest and a car for each capo', training: Object.keys(R.DRILLS).map((id) => `${nameOf(id)} Lv. ${game.ups[id]}`).join(', '),
+    loyalty: bad.length ? bad.map((id) => `${R.CAPOS[id].name}: ${R.mood(game.loyal[id]).name.toLowerCase()}`).join(', ') : 'Nobody is slacking',
+  };
+  for (const el of $('crewLinks').children) put(el.querySelector('small'), text[el.dataset.open]);
+}
+
+// Who goes along: the highest ranks, until the player picks.
+let chosen = null;
+const along = () => { const ready = R.ready(game); return chosen ? chosen.filter((id) => ready.includes(id)) : ready.sort((a, b) => game.soldiers[b].jobs - game.soldiers[a].jobs).slice(0, R.ALONG); };
+let shownAlong = '';
+function drawAlong() {
+  const ids = Object.keys(game.soldiers), going = along();
+  $('alongBox').hidden = !ids.length;
+  put($('alongText'), `Soldiers who go along: ${going.length} of ${R.ALONG}`);
+  if (shownAlong !== (shownAlong = ids.join())) $('along').innerHTML = ids.map((id) => `<button type="button" data-id="${id}"><img src="${soldierFace(id)}" alt=""><b>${SOLDIERS[id].name}</b><small></small></button>`).join('');
+  for (const b of $('along').children) {
+    const id = b.dataset.id, out = R.isOut(game, id);
+    b.disabled = out; b.ariaPressed = going.includes(id);
+    put(b.querySelector('small'), out ? `${game.soldiers[id].out === 'hurt' ? 'Hurt' : 'Caught'}: ${duration(game.soldiers[id].until - game.t)}` : R.RANKS[R.rank(game.soldiers[id].jobs)].name);
+  }
+}
+$('along').onclick = (e) => { const id = e.target.closest('button')?.dataset.id, going = along(); if (id) { chosen = going.includes(id) ? going.filter((x) => x !== id) : [...going, id].slice(-R.ALONG); draw(); } };
+const andList = (all) => all.filter(Boolean).join(', ').replace(/, ([^,]*)$/, ' and $1');
+const soldierLines = (r) => r.soldiers.map(({ id, out, rank }) => (out ? ['crew', `${SOLDIERS[id].name} ${out === 'hurt' ? 'got hurt' : 'got caught'}: back in ${duration(game.soldiers[id].until - game.t)}`] : rank && ['respect', `${SOLDIERS[id].name} is now ${rank}`]));
+
 let wanted = Infinity;   // how many to send; everyone until the player picks a number
 const crewToSend = () => Math.min(wanted, Math.floor(game.crew));
-const percent = (gang, capo, crew) => { const p = R.robOdds(game, gang, capo, crew) * 100; return p < 1 ? '<1%' : Math.round(p) + '%'; };
-const lootText = (gang, capo) => { const loot = R.robLoot(game, gang, capo); return `$${hud(loot.dirty)} dirty, ${hud(loot.product)} product`; };
-const crewText = () => (game.crew < 1 ? 'Your crew is resting. A full crew takes ' + Math.round(R.crewMinutes(game)) + ' minutes.' : `${num(game.crew)} of ${R.crewMax(game.lvl.trap)} crew ready.`);
+const armed = (crew) => ($('arm').firstElementChild.checked ? R.gunsFor(game, crew) : 0);   // how many weapons go along
+const percent = (gang, capo, crew) => { const p = R.robOdds(game, gang, capo, crew, armed(crew), along()) * 100; return p < 1 ? '<1%' : Math.round(p) + '%'; };
+const lootText = (gang, capo) => { const loot = R.robLoot(game, gang, capo, along()); return `$${hud(loot.dirty)} dirty, ${hud(loot.product)} product`; };
+const crewText = () => (game.crew < 1 ? 'Your crew is resting.' : `${num(game.crew)} of ${R.crewMax(game.lvl.trap)} crew ready${game.res.weapons >= 1 ? `, ${many(game.res.weapons, 'weapon')}` : ''}.`) + ` A full crew rests ${num(R.crewMinutes(game))} minutes.`;
 function askCrew(gang, capo, crew) {
   const revenge = gang in game.grudges;
   ask({ title: revenge ? `Hit back at ${R.GANGS[gang].name}?` : `Rob ${R.GANGS[gang].name}?`, yes: revenge ? 'Hit back' : 'Rob them', ready: () => crew() >= 1,
-    text: () => `${R.CAPOS[capo].name} takes ${crew()} of your crew to ${gangName(gang)}. ${percent(gang, capo, crew())} chance. Win or lose, they have to rest after.${R.rainReady(game, capo) ? ' Brass Rain makes them hit twice as hard this time.' : ''}`, run: () => sendCrew(gang, capo, crew()) });
+    text: () => `${R.CAPOS[capo].name} takes ${andList([`${crew()} of your crew`, ...along().map((id) => SOLDIERS[id].name), armed(crew()) && many(armed(crew()), 'weapon')])} to ${gangName(gang)}. ${percent(gang, capo, crew())} chance. Win or lose, they have to rest after${armed(crew()) ? ' and the weapons are used up' : ''}.${R.rainReady(game, capo) ? ' Brass Rain makes them hit twice as hard this time.' : ''}${along().length ? ` If it goes wrong, a soldier has a ${percentOf(R.risk(game, capo, along(), false))} chance to get hurt or caught.` : ''}`, run: () => sendCrew(gang, capo, crew()) });
 }
 function sendCrew(gang, capo, crew) {
-    const r = R.rob(game, gang, capo, crew, game.guide === null ? Math.random : () => 0);   // the guided robberies always work
+    const guns = armed(crew), r = R.rob(game, gang, capo, crew, game.guide === null ? Math.random : () => 0, guns, along()), used = guns && ['weapons', `${many(guns, 'weapon')} used up`];   // the guided robberies always work
     if (!r) return;
     const who = gangName(gang);
     log(r.won ? `${r.revenge ? `Revenge on ${who}` : `You robbed ${who}`}: got ${haulText(r)}, +${r.respect} respect.` : `${who} held you off. You got ${haulText(r)}${r.safe ? ', but the whole crew got away' : ', and the crew needs rest'}.`);
     popup(r.won
       ? { title: r.revenge ? 'Paid back' : 'You robbed them', text: `${R.CAPOS[capo].name} is back from ${who}.${r.dirty || r.product ? '' : ' You had no room for the loot.'}`, sound: 'win', yes: 'Nice', art: face(capo),
-        lines: [r.dirty && ['dirty', `+${cash(r.dirty)} dirty cash`], r.product && ['product', `+${num(r.product)} product`], ['respect', `+${r.respect} respect`]] }
+        lines: [r.dirty && ['dirty', `+${cash(r.dirty)} dirty cash`], r.product && ['product', `+${num(r.product)} product`], ['respect', `+${r.respect} respect`], ...soldierLines(r), used] }
       : { title: 'They held you off', text: `${who} was too strong this time. ${r.dirty || r.product ? `${R.CAPOS[capo].name} still grabbed something on the way out.` : 'You got nothing.'}`,
-        lines: [r.dirty && ['dirty', `+${cash(r.dirty)} dirty cash`], r.product && ['product', `+${num(r.product)} product`], ['crew', r.safe ? 'Nobody was caught: the crew is ready' : 'Your crew needs rest']], art: face(capo), sound: 'lose' });
+        lines: [r.dirty && ['dirty', `+${cash(r.dirty)} dirty cash`], r.product && ['product', `+${num(r.product)} product`], ['crew', r.safe ? 'Nobody was caught: the crew is ready' : 'Your crew needs rest'], ...soldierLines(r), used], art: face(capo), sound: 'lose' });
 }
 // best odds first; the order only changes when the menu opens, so rows never move under a finger
 function buildRob() {
@@ -615,7 +753,7 @@ function drawGang(gang) {
   for (const [id, c] of Object.entries(R.CAPOS)) {
     const option = $('capo').querySelector(`[value=${id}]`), l = game.capos[id];
     option.disabled = !l;
-    put(option, `${c.name}${l ? `, Lv. ${l}. ${c.perk}` : ' (not recruited)'}`);
+    put(option, `${c.name}${l ? `, Lv. ${l}${sour(id) ? `, ${R.mood(game.loyal[id]).name.toLowerCase()}` : ''}. ${c.perk}` : ' (not recruited)'}`);
   }
   $('capo').disabled = false;
   if (!$('capoFace').src.endsWith(face(capo).slice(2))) $('capoFace').src = face(capo);
@@ -624,12 +762,16 @@ function drawGang(gang) {
   $('send').value = Math.max(1, crewToSend());
   $('send').disabled = crew < 1;
   put($('sendText'), crew < 1 ? crewText() : `Send ${crewToSend()} of ${crew} crew`);
+  const guns = R.gunsFor(game, crewToSend());
+  drawAlong();
+  $('arm').hidden = guns < 1;
+  put($('arm').lastElementChild, `Take ${many(guns, 'weapon')} along. They are used up.`);
   const button = $('gang').querySelector('.act');
   put(button, crew < 1 ? 'Crew is resting' : `${gang in game.grudges ? 'Take revenge' : 'Rob them'}: ${percent(gang, capo, crewToSend())} chance`);
   button.disabled = crew < 1;
 }
 $('send').oninput = () => { wanted = $('send').valueAsNumber >= Number($('send').max) ? Infinity : $('send').valueAsNumber; draw(); };
-$('capo').onchange = () => draw();
+$('capo').onchange = $('arm').onchange = () => draw();
 $('gang').querySelector('.act').onclick = () => askCrew(split(menus.at(-1))[1], $('capo').value, crewToSend);
 
 let shownGrudges = '';
@@ -712,8 +854,8 @@ const online = createOnline({ power: () => R.power(game), page: () => menus.at(-
 const DRAW = {
   ...online,
   ask: drawAsk,
-  rob: drawRob, gang: drawGang, revenge: drawRevenge, ranks: drawRanks, crew: drawCapos, hands: drawHands, jobs: drawJobs, skills: drawSkills, bonus: drawBonus, news: drawNews, alerts: drawAlerts, sound: drawSound,
-  buildings: () => { for (const el of $('buildings').children) { const id = el.dataset.open.slice(2); drawPic(el.querySelector('.pic'), id); put(el.querySelector('small'), R.job(game, id) ? upgradeText(id) : game.lvl[id] ? `Lv. ${game.lvl[id]}` : 'Not built'); } },
+  rob: drawRob, gang: drawGang, revenge: drawRevenge, ranks: drawRanks, crew: drawCrew, capos: drawCapos, soldiers: drawSoldiers, gear: () => drawUps('gear'), training: () => drawUps('training'), loyalty: drawLoyalty, hands: drawHands, jobs: drawJobs, skills: drawSkills, bonus: drawBonus, news: drawNews, alerts: drawAlerts, sound: drawSound,
+  buildings: () => { for (const el of $('buildings').children) { const id = el.dataset.open.slice(2); drawPic(el.querySelector('.pic'), id); put(el.querySelector('small'), R.job(game, id) ? upgradeText(id) : game.lvl[id] ? `Lv. ${game.lvl[id]}` : R.needs(game, id) > game.lvl.trap ? `From Trap House Lv. ${R.needs(game, id)}` : 'Not built'); } },
   ...Object.fromEntries(Object.keys(R.BUILDINGS).map((id) => ['b-' + id, () => drawBuilding(id)])),
 };
 function draw() {
@@ -725,7 +867,7 @@ function draw() {
   $('revengeBtn').hidden = !Object.keys(game.grudges).length;
   const gift = R.bonusReady(game, today());
   $('menu').querySelector('[data-open=bonus]').classList.toggle('dot', gift);
-  const points = Object.keys(R.CAPOS).some((id) => R.skillPoints(game, id) > 0);
+  const points = Object.keys(R.CAPOS).some((id) => R.skillPoints(game, id) > 0 || sour(id));
   $('menu').querySelector('[data-open=crew]').classList.toggle('dot', points);
   $('menuBtn').classList.toggle('dot', gift || points);
   drawHandsButton();
@@ -787,7 +929,7 @@ $('skip').onclick = () => {
 
 const ERASE = { title: 'Erase this game?', yes: 'Erase it', danger: true, text: () => `Everything you have on this device is gone, and you start over. It cannot be undone.${online.known() ? ' Your name and your faction stay.' : ''}`, run: () => {
   localStorage.removeItem(KEY);
-  wanted = Infinity;
+  wanted = Infinity; chosen = null;
   $('capo').value = 'brass';
   news.length = line.length = 0;
   for (const k in shown) delete shown[k];

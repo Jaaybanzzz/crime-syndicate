@@ -4,6 +4,7 @@
 export const EFFECTS = {
   attack: 'strength on a robbery', guard: 'defence of the block', loot: 'loot from a robbery', back: 'crew back at once', heal: 'speed the crew rests',
   make: 'product made', wash: 'cash washed', sell: 'price for product', store: 'room in the safehouse', respect: 'respect earned', cost: 'price of upgrades',
+  risk: 'chance that soldiers get hurt or caught',
 };
 // Five trees that all characters share. A character learns from two of them, and ends in a signature skill of their own.
 export const TREES = {
@@ -129,15 +130,24 @@ export const CHARACTERS = {
 // respect and cost (dirty cash) are what it takes before they work for you.
 export const HANDS = {
   toolbox: {
-    name: 'Toolbox Manny', role: 'Builder', does: ['trap', 'stash'], trade: 'the Trap House and the Safehouse', respect: 0, cost: 0, line: 'Measure twice. Ask nobody.',
+    name: 'Toolbox Manny', role: 'Builder', does: ['trap', 'stash', 'workshop', 'garage', 'weapon', 'vest', 'car'], trade: 'the Trap House, the Safehouse, the Gun Workshop, the Garage and all gear', respect: 0, cost: 0, line: 'Measure twice. Ask nobody.',
     story: 'Manny fixed your first door after you kicked it in, and never left. Every wall he builds has a space behind it that is not on any drawing.',
   },
   suds: {
-    name: 'Auntie Suds', role: 'Runs the businesses', does: ['grow', 'front'], trade: 'the Grow House and the Car Wash', respect: 10, cost: 600, line: 'Dirty comes in. Clean goes out. Wipe your feet.',
+    name: 'Auntie Suds', role: 'Runs the businesses', does: ['grow', 'front', 'deli', 'barber', 'club'], trade: 'the Grow House, the Car Wash, the Corner Store, the Barber Shop and the Club', respect: 10, cost: 600, line: 'Dirty comes in. Clean goes out. Wipe your feet.',
     story: 'She ran three laundries and a flower shop, and the tax man still sends her a card every winter. The gold glasses come off when somebody is about to be let go.',
   },
   coach: {
-    name: 'Coach Ito', role: 'Trainer', does: ['brass', 'fingers', 'echo'], trade: 'your capos', respect: 30, cost: 4000, line: 'Again.',
+    name: 'Coach Ito', role: 'Trainer', does: ['brass', 'fingers', 'echo', 'clinic', 'lookout', 'gym', 'range'], trade: 'your capos, crew training, the Clinic and the Lookout', respect: 30, cost: 4000, line: 'Again.',
     story: 'Ito trained two champions and one man who had to leave the country. His gym has no name on the door and no clock on the wall.',
   },
+};
+// Named soldiers go along on robberies, on top of the crew. One trait each, and it grows with their rank.
+export const SOLDIERS = {
+  bishop: { name: 'Tiny Bishop', trait: ['attack', 0.08], respect: 0, cost: 300, line: 'I knock once.', story: 'Bishop used to carry pianos up stairs alone. Doors turned out to be easier, and nobody tips you for a piano.' },
+  pockets: { name: 'Pockets Lin', trait: ['loot', 0.08], respect: 15, cost: 900, line: 'Is this yours? It was.', story: 'Lin sews every jacket herself, with eleven pockets nobody else can find. All eleven are full on the way home.' },
+  skates: { name: 'Skates Marlow', trait: ['back', 0.06], respect: 30, cost: 2000, line: 'Already gone. Keep up.', story: 'Skates knows every alley, ramp and fire escape in the city, because every one of them has hurt at least once.' },
+  stitch: { name: 'Stitch Amara', trait: ['risk', -0.2], respect: 60, cost: 5000, line: 'Hold still. I said still.', story: 'Amara patched up racehorses for twenty years. People complain more, but they also pay more.' },
+  choir: { name: 'Choirboy', trait: ['respect', 0.2], respect: 100, cost: 10000, line: 'Forgive me. Or don’t.', story: 'Choirboy sang every Sunday until the collection plate came up short. The voice still opens doors, and everybody tells the story afterwards.' },
+  anvil: { name: 'Anvil Kosta', trait: ['attack', 0.12], respect: 200, cost: 25000, line: 'Hit me first. Go on.', story: 'Kosta shod horses, then bent bars for strongman shows, then got tired of clapping. Nothing that swings has ever moved her.' },
 };

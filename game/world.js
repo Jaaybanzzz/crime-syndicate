@@ -1,11 +1,11 @@
 // Puts the map (../map) behind the menus. It holds no game state of its own: everything it changes goes through rules.js.
-import * as R from './rules.js?v=1798833180';
-import { HANDS } from './characters.js?v=1798833180';
-import { shape } from './icons.js?v=1798833180';
-import { SIZE, PAIRS, fits, offers, touching, rivalLayout, turf, HOMES } from '../map/layout.js?v=1798833180';
-import { createStage } from '../map/stage.js?v=1798833180';
-import { createBlock } from '../map/block.js?v=1798833180';
-import { createCity } from '../map/city.js?v=1798833180';
+import * as R from './rules.js?v=1798837377';
+import { HANDS } from './characters.js?v=1798837377';
+import { shape } from './icons.js?v=1798837377';
+import { SIZE, PAIRS, fits, offers, touching, rivalLayout, turf, HOMES } from '../map/layout.js?v=1798837377';
+import { createStage } from '../map/stage.js?v=1798837377';
+import { createBlock } from '../map/block.js?v=1798837377';
+import { createCity } from '../map/city.js?v=1798837377';
 
 // a piece of photo paper pinned over a building; what is drawn next goes on it, from the middle of its top edge, until restore()
 function card(c, x, y, w, h, turn) {
@@ -61,9 +61,10 @@ export function createWorld(el, ui) {
       }
       for (const { sign, at: [x, y] } of signs) {
         const bob = still.matches ? 0 : Math.sin(performance.now() / 260 + x) * 2;
-        card(c, x, y - 52 + bob, 30, 30, 0.05);
+        const k = !sign.img && signs.length > 4 ? 0.62 : 1;   // arrows get smaller when nearly every building has one
+        card(c, x, y - 21 - 31 * k + bob, 30 * k, 30 * k, 0.05);
         if (sign.img?.naturalWidth) c.drawImage(sign.img, -13, 2, 26, 26);
-        else { c.translate(-9, 6); c.scale(3 / 4, 3 / 4); c.fillStyle = '#1b1509'; c.fill(sign.shape, 'evenodd'); }
+        else { c.translate(-9 * k, 6 * k); c.scale(3 / 4 * k, 3 / 4 * k); c.fillStyle = '#1b1509'; c.fill(sign.shape, 'evenodd'); }
         c.restore();
       }
     },

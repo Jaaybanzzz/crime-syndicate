@@ -14,7 +14,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Courier+Prime:wght@400;700&family=Permanent+Marker&family=Special+Elite&family=Stardos+Stencil:wght@700&display=swap">
-<link rel="stylesheet" href="style.css?v=1798833180">
+<link rel="stylesheet" href="style.css?v=1798837377">
 </head>
 <body>
 <h1 class="unseen">Crime Syndicate</h1>
@@ -67,6 +67,8 @@
       <details id="bossStory"></details>
       <div class="lead-by"><img id="capoFace" src="../map/art/capo-brass.webp" alt=""><label>Capo <select id="capo"></select></label></div>
       <label><span id="sendText"></span><input id="send" type="range" min="1"></label>
+      <label id="arm" class="tick" hidden><input type="checkbox" checked><span></span></label>
+      <div id="alongBox" hidden><p id="alongText"></p><div id="along" class="faces" role="group" aria-labelledby="alongText"></div></div>
       <button type="button" class="act"></button>
       <button id="visit" type="button">Visit their block</button>
     </div>
@@ -75,7 +77,12 @@
       <p><b>Rival gangs are simulated.</b> They are not real players.</p>
       <ol id="ranking"></ol>
     </div>
-    <div id="crew" hidden><p>Capos lead your crew on robberies. They want dirty cash.</p><div id="capos"></div></div>
+    <div id="crew" hidden><p></p><div id="crewLinks" class="list"></div></div>
+    <div id="capos" hidden><p>Capos lead your crew on robberies. They want dirty cash.</p><div id="capoList"></div></div>
+    <div id="soldiers" hidden><p>Soldiers go along on top of your crew, two at a time. Their trait grows with their rank. When it goes wrong they can get hurt or caught.</p><div id="soldierList"></div></div>
+    <div id="gear" hidden><p>A right hand gets it, you pay dirty cash. It only counts when that capo leads.</p><div id="gearList"></div></div>
+    <div id="training" hidden><p>The whole crew trains, whoever leads them. A right hand runs it, you pay dirty cash.</p><div id="drillList" class="list"></div></div>
+    <div id="loyalty" hidden><p>Loyalty drops a little every day. Winning a robbery as the leader, new gear, training and a cut of the money bring it up.</p><div id="loyalList"></div></div>
     <div id="hands" hidden><p>Your right hands do the upgrading, one job each. In their own trade they are a quarter faster.</p><div id="handList"></div></div>
     <div id="jobs" hidden><p id="jobText"></p><div id="jobList" class="list"></div></div>
     <div id="skills" hidden><p id="skillText"></p><div id="skillTree"></div></div>
@@ -108,11 +115,11 @@
     <div id="credits" hidden>
       <p>Trap House pictures: based on <a href="https://sketchfab.com/3d-models/free-small-old-house-c86ac5cb889e4b62af6ddea43d773882" target="_blank" rel="noopener">Free Small Old House</a> by <a href="https://sketchfab.com/jimbogies" target="_blank" rel="noopener">jimbogies</a>, licensed under <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener">CC BY 4.0</a>. Changed: aged, repainted and rebuilt for ten levels, lit for night and rendered to pictures.</p>
       <p>Car Wash pictures: based on <a href="https://sketchfab.com/3d-models/old-garage-building-8283335b6f50430a9fec4bd665bc695b" target="_blank" rel="noopener">Old Garage Building</a> by <a href="https://sketchfab.com/jimbogies" target="_blank" rel="noopener">jimbogies</a>, licensed under <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener">CC BY 4.0</a>. Changed: shortened, repainted and rebuilt for ten levels, lit for night and rendered to pictures.</p>
-      <p>Cars at the Car Wash and on the street: based on <a href="https://www.fab.com/listings/427e19dd-ca86-47cd-b1b2-0b0fd01d8853" target="_blank" rel="noopener">Generic Sedan Car</a> by MMCWorks, licensed under <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener">CC BY 4.0</a>. Changed: repainted, lit for night and rendered to pictures.</p>
+      <p>Cars at the Car Wash, the Garage, the Club and on the street: based on <a href="https://www.fab.com/listings/427e19dd-ca86-47cd-b1b2-0b0fd01d8853" target="_blank" rel="noopener">Generic Sedan Car</a> by MMCWorks, licensed under <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener">CC BY 4.0</a>. Changed: repainted, lit for night and rendered to pictures.</p>
       <p>Street lamps: based on <a href="https://www.fab.com/listings/c31f59e9-6239-421d-9f1c-2b462450a682" target="_blank" rel="noopener">Street Lamp</a> by Krayton Gaming, licensed under <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener">CC BY 4.0</a>. Changed: resized, given a glowing bulb, lit for night and rendered to pictures.</p>
     </div>
     <div id="privacy" hidden><p>The game collects nothing about you. Your save stays on this device. <a href="https://jaaybanzzz.github.io/crime-syndicate/game/privacy.html" target="_blank" rel="noopener">Read all of it</a></p></div>
-    <div id="ask" hidden><p id="askText"></p><div id="askHands" role="group" aria-label="Who does it" hidden></div><div class="pair"><button id="no" type="button">No, go back</button><button id="yes" type="button"></button></div></div>
+    <div id="ask" hidden><p id="askText"></p><div id="askHands" class="faces" role="group" aria-label="Who does it" hidden></div><div class="pair"><button id="no" type="button">No, go back</button><button id="yes" type="button"></button></div></div>
   </div>
 </section>
 <dialog id="popup" aria-labelledby="popTitle">
@@ -121,6 +128,6 @@
   <div class="pair"><button id="popNo" type="button"></button><button id="popYes" class="act" type="button"></button></div></div>
 </dialog>
 <div id="flash" hidden></div>
-<script type="module" src="main.js?v=1798833180"></script>
+<script type="module" src="main.js?v=1798837377"></script>
 </body>
 </html>

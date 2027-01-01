@@ -1,14 +1,21 @@
 // One block: yours, or a rival's when you visit. Stand-in shapes until the real pictures exist.
-import { iso, tile, quad, fill, path, box, outline, inside, plate } from './stage.js?v=1798833180';
-import { SIZE, JUNK, MOST, land, nextLand, junkLeft, fits, offers, PAIRS, touching, seeded } from './layout.js?v=1798833180';
-import { BUILDINGS } from '../game/rules.js?v=1798833180';
-import { icon } from '../game/icons.js?v=1798833180';
+import { iso, tile, quad, fill, path, box, outline, inside, plate } from './stage.js?v=1798837377';
+import { SIZE, JUNK, MOST, land, nextLand, junkLeft, fits, offers, PAIRS, touching, seeded } from './layout.js?v=1798837377';
+import { BUILDINGS } from '../game/rules.js?v=1798837377';
+import { icon } from '../game/icons.js?v=1798837377';
 
 const SIDES = {   // left side, right side, roof, sign
   trap: ['#5b3a35', '#7a4d42', '#3d2d2e', '#ff5b4d'],
   grow: ['#34503f', '#456b50', '#26392f', '#6fe08a'],
   front: ['#2f4a63', '#3e6385', '#24374a', '#53c7ff'],
   stash: ['#4b4a55', '#62616e', '#34343d', '#e8b64a'],
+  workshop: ['#4a4038', '#62554a', '#332d28', '#ff9a3d'],
+  deli: ['#5a3c2c', '#77523c', '#3a2a22', '#ffd24a'],
+  lookout: ['#3c4247', '#525a61', '#2a2f33', '#9fe3ff'],
+  barber: ['#4a3550', '#64486b', '#32253a', '#ff6fa0'],
+  clinic: ['#5b6a6a', '#788b8b', '#3d4848', '#4dffb0'],
+  garage: ['#3f4652', '#56606f', '#2b3039', '#ff7a4a'],
+  club: ['#33264f', '#473569', '#231a37', '#c46bff'],
 };
 const shape = Object.fromEntries(Object.keys(SIDES).map((id) => [id, new Path2D(icon(id).match(/ d="([^"]+)"/)[1])]));
 // Real pictures, made by art/*.py at 4 times map size: how high each one stands at the back of its plot, level 1 first.
@@ -18,6 +25,13 @@ const PICTURES = {
   front: [20, 20, 20, 20, 20, 20, 38, 38, 46, 46],
   grow: [22, 22, 21, 36, 36, 36, 32, 39, 37, 37],
   stash: [7, 10, 28, 28, 35, 39, 50, 50, 56, 49],
+  workshop: [23, 23, 23, 25, 25, 41, 43, 43, 43, 43],
+  deli: [14, 16, 17, 30, 30, 46, 38, 38, 54, 54],
+  lookout: [11, 14, 17, 21, 25, 28, 32, 37, 41, 44],
+  barber: [14, 16, 17, 20, 20, 36, 38, 38, 48, 48],
+  clinic: [14, 16, 17, 20, 20, 36, 38, 38, 54, 54],
+  garage: [14, 16, 17, 20, 20, 36, 38, 38, 38, 38],
+  club: [14, 16, 17, 20, 20, 36, 38, 38, 54, 54],
 }, loaded = {};
 function picture({ id, l }) {
   if (!PICTURES[id]?.[l - 1]) return null;
@@ -326,7 +340,7 @@ export function createBlock({ lvl, layout, state = () => ({}), onPick, readOnly 
       for (const b of [...sites(), ...(ghost ? [{ ...ghost, s: SIZE[ghost.id], l: lvl()[ghost.id] }] : [])]) {
         const [x, y] = toScreen(top(b, zoom));
         const going = state().build?.(b.id);
-        if (going) tag(b.id, x, y, going, { colour: '#1b1509', back: '#e8b32c' }); else if (b.l) tag(b.id, x, y, `Lv. ${b.l}`);
+        if (going) tag(b.id, x, y, going, { colour: '#1b1509', back: '#e8b32c' }); else if (b.l) tag(b.id, x, y, sites().length > 5 ? `${b.l}` : `Lv. ${b.l}`);   // a full block has no room for the word
       }
       for (const b of plots()) tag(b.id, ...toScreen(iso(b.x + b.s / 2, b.y + b.s / 2, 4)), `+ ${BUILDINGS[b.id].name}`, { size: 12 });
       const next = nextLand(lvl().trap), l = size();
