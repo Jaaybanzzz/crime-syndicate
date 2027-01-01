@@ -1,7 +1,7 @@
 // The city: 64 blocks in six districts, each in the colour of whoever holds it.
-import { iso, tile, quad, fill, path, box, outline, inside, plate } from './stage.js?v=1798830050';
-import { CITY, DISTRICTS, HOMES, seeded } from './layout.js?v=1798830050';
-import { load, outlined, paint, CHOSEN } from './block.js?v=1798830050';
+import { iso, tile, quad, fill, path, box, outline, inside, plate } from './stage.js?v=1798833180';
+import { CITY, DISTRICTS, HOMES, seeded } from './layout.js?v=1798833180';
+import { load, outlined, paint, CHOSEN } from './block.js?v=1798833180';
 
 export const COLOURS = {
   you: '#e8b64a', quiet: '#8e7cc3', velvet: '#b5487d', dock: '#3f7fb5', ninth: '#4f9a6b', glass: '#58b8c4', mercer: '#8a8f9c', night: '#4a55a8',
@@ -61,12 +61,12 @@ export function createCity({ owner, rank, grudges, onPick }) {
       for (const [d, name] of Object.entries(DISTRICTS)) {
         const own = blocks.filter((b) => b.d === d), at = (k) => own.reduce((n, b) => n + b[k], 0) / own.length;
         const [px, py] = toScreen(iso((at('x') + 0.5) * U, (at('y') + 0.5) * U));
-        c.font = `700 ${zoom > 0.75 ? 17 : 14}px system-ui, sans-serif`; c.textAlign = 'center'; c.lineWidth = 4; c.lineJoin = 'round'; c.strokeStyle = '#0b1520'; c.strokeText(name, px, py + 14); c.fillStyle = '#ece8df'; c.fillText(name, px, py + 14);
+        c.font = `700 ${zoom > 0.75 ? 21 : 17}px 'Stardos Stencil', 'Courier Prime', serif`; c.textAlign = 'center'; c.lineWidth = 4; c.lineJoin = 'round'; c.strokeStyle = '#0b1520'; c.strokeText(name, px, py + 14); c.fillStyle = '#ece8df'; c.fillText(name, px, py + 14);
       }
       for (const [id, [x, y]] of Object.entries(HOMES)) {
         const [px, py] = toScreen(iso((x + 0.5) * U, (y + 0.5) * U, TOPS[id] + 4)), { name, place } = rank(id), anger = id in grudges();
         const text = zoom > 0.75 || id === 'you' || id === picked ? `#${place} ${name}` : `#${place}`;
-        const at = plate(c, px, py, anger ? `! ${text}` : text, anger ? { back: '#b3261e', colour: '#fff' } : id === 'you' ? { back: '#e8b64a', colour: '#14161a' } : {});
+        const at = plate(c, px, py, anger ? `! ${text}` : text, anger ? { back: '#a3271b', colour: '#fff' } : id === 'you' ? { back: '#e8b32c', colour: '#1b1509' } : {});
         tags.unshift({ id, at });
       }
     },

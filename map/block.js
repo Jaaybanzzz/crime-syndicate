@@ -1,8 +1,8 @@
 // One block: yours, or a rival's when you visit. Stand-in shapes until the real pictures exist.
-import { iso, tile, quad, fill, path, box, outline, inside, plate } from './stage.js?v=1798830050';
-import { SIZE, JUNK, MOST, land, nextLand, junkLeft, fits, offers, PAIRS, touching, seeded } from './layout.js?v=1798830050';
-import { BUILDINGS } from '../game/rules.js?v=1798830050';
-import { icon } from '../game/icons.js?v=1798830050';
+import { iso, tile, quad, fill, path, box, outline, inside, plate } from './stage.js?v=1798833180';
+import { SIZE, JUNK, MOST, land, nextLand, junkLeft, fits, offers, PAIRS, touching, seeded } from './layout.js?v=1798833180';
+import { BUILDINGS } from '../game/rules.js?v=1798833180';
+import { icon } from '../game/icons.js?v=1798833180';
 
 const SIDES = {   // left side, right side, roof, sign
   trap: ['#5b3a35', '#7a4d42', '#3d2d2e', '#ff5b4d'],
@@ -246,7 +246,7 @@ export function createBlock({ lvl, layout, state = () => ({}), onPick, readOnly 
       c.setLineDash([]);
       fill(c, quad(-1, -1, far + 1, 1), '#3a3e48'); fill(c, quad(-1, -1, 1, far + 1), '#3a3e48');   // sidewalks
     }
-    if (!soil && ready('lot')) { soil = c.createPattern(load('lot'), 'repeat'); soil.setTransform(new DOMMatrix([32 / 96, -16 / 96, 32 / 96, 16 / 96, 0, 0])); }   // 96 picture pixels to a tile, laid flat
+    if (!soil && ready('lot')) { soil = c.createPattern(load('lot'), 'repeat'); soil?.setTransform(new DOMMatrix([32 / 96, -16 / 96, 32 / 96, 16 / 96, 0, 0])); }   // 96 picture pixels to a tile, laid flat
     fill(c, quad(0, 0, l.w, l.h), soil ?? '#2b2f2c');
     if (ghost) {
       c.strokeStyle = '#ffffff24'; c.lineWidth = 1;
@@ -326,9 +326,9 @@ export function createBlock({ lvl, layout, state = () => ({}), onPick, readOnly 
       for (const b of [...sites(), ...(ghost ? [{ ...ghost, s: SIZE[ghost.id], l: lvl()[ghost.id] }] : [])]) {
         const [x, y] = toScreen(top(b, zoom));
         const going = state().build?.(b.id);
-        if (going) tag(b.id, x, y, going, { colour: '#14161a', back: '#d9a441' }); else if (b.l) tag(b.id, x, y, `Lv. ${b.l}`);
+        if (going) tag(b.id, x, y, going, { colour: '#1b1509', back: '#e8b32c' }); else if (b.l) tag(b.id, x, y, `Lv. ${b.l}`);
       }
-      for (const b of plots()) tag(b.id, ...toScreen(iso(b.x + b.s / 2, b.y + b.s / 2, 4)), `+ ${BUILDINGS[b.id].name}`, { size: 11 });
+      for (const b of plots()) tag(b.id, ...toScreen(iso(b.x + b.s / 2, b.y + b.s / 2, 4)), `+ ${BUILDINGS[b.id].name}`, { size: 12 });
       const next = nextLand(lvl().trap), l = size();
       if (next && !ghost) plate(c, ...toScreen(next.w > l.w ? iso(l.w + 1.5, l.h / 2, 12) : iso(l.w / 2, l.h + 1.5, 12)), `Opens at Trap House Lv. ${next.trap}`, { colour: '#b3b0a8', bold: false, keep: true });
     },
@@ -360,7 +360,7 @@ export function createBlock({ lvl, layout, state = () => ({}), onPick, readOnly 
   return {
     scene, move, planned,
     spot: (id) => iso(...(layout().at[id] ?? offers(layout(), lvl().trap)[id] ?? [JUNK[id].x, JUNK[id].y])),   // a building's name or a piece of junk's number
-    tops: (zoom) => sites().filter((b) => b.l).map((b) => ({ id: b.id, at: top(b, zoom) })),   // the game puts its signs there
+    tops: (zoom) => sites().map((b) => ({ id: b.id, at: top(b, zoom) })),   // the game puts its signs there
     ghost: () => ghost,
     place(id, x, y) { ghost = { id, x, y }; onPick({ ghost: true }); },
     drop() { ghost = null; },

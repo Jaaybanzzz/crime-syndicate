@@ -125,3 +125,19 @@ export const CHARACTERS = {
     trees: ['shadow', 'works'], signature: ['Last Stop', 'You can call a crew back before the robbery is rolled.'],
   },
 };
+// Your right hands. Every upgrade is a job for one of them. Each has a trade, and is faster at it: does is what belongs to that trade.
+// respect and cost (dirty cash) are what it takes before they work for you.
+export const HANDS = {
+  toolbox: {
+    name: 'Toolbox Manny', role: 'Builder', does: ['trap', 'stash'], trade: 'the Trap House and the Safehouse', respect: 0, cost: 0, line: 'Measure twice. Ask nobody.',
+    story: 'Manny fixed your first door after you kicked it in, and never left. Every wall he builds has a space behind it that is not on any drawing.',
+  },
+  suds: {
+    name: 'Auntie Suds', role: 'Runs the businesses', does: ['grow', 'front'], trade: 'the Grow House and the Car Wash', respect: 10, cost: 600, line: 'Dirty comes in. Clean goes out. Wipe your feet.',
+    story: 'She ran three laundries and a flower shop, and the tax man still sends her a card every winter. The gold glasses come off when somebody is about to be let go.',
+  },
+  coach: {
+    name: 'Coach Ito', role: 'Trainer', does: ['brass', 'fingers', 'echo'], trade: 'your capos', respect: 30, cost: 4000, line: 'Again.',
+    story: 'Ito trained two champions and one man who had to leave the country. His gym has no name on the door and no clock on the wall.',
+  },
+};

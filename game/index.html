@@ -13,15 +13,18 @@
 <meta name="apple-mobile-web-app-title" content="Syndicate">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@75..125,400..900&display=swap">
-<link rel="stylesheet" href="style.css?v=1798830050">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Courier+Prime:wght@400;700&family=Permanent+Marker&family=Special+Elite&family=Stardos+Stencil:wght@700&display=swap">
+<link rel="stylesheet" href="style.css?v=1798833180">
 </head>
 <body>
 <h1 class="unseen">Crime Syndicate</h1>
 <main id="world"></main>
 
 <div id="top">
-  <button id="rank" class="sticker" type="button" data-open="ranks"><b id="rankNo"></b><small id="respect"></small></button>
+  <div id="left">
+    <button id="rank" class="sticker" type="button" data-open="ranks"><b id="rankNo"></b><small id="respect"></small></button>
+    <button id="handsBtn" type="button" data-open="hands"><span></span><small></small></button>
+  </div>
   <dl id="bars">
     <div class="bar clean"><dt><span data-icon="clean"></span>Clean</dt><dd><b id="clean"></b><span id="cleanCap"></span></dd></div>
     <div class="bar dirty"><dt><span data-icon="dirty"></span>Dirty</dt><dd><b id="dirty"></b><span id="dirtyCap"></span></dd></div>
@@ -47,8 +50,8 @@
 <button id="scrim" type="button" tabindex="-1" aria-label="Close menu" hidden></button>
 <section id="sheet" role="dialog" aria-labelledby="title" hidden>
   <header>
-    <button id="back" type="button" aria-label="Back"><span data-icon="back"></span></button>
     <h2 id="title" tabindex="-1"></h2><span id="sub"></span>
+    <button id="back" type="button" aria-label="Back"><span data-icon="back"></span></button>
     <button id="close" type="button" aria-label="Close"><span data-icon="close"></span></button>
   </header>
   <div id="pages">
@@ -73,6 +76,8 @@
       <ol id="ranking"></ol>
     </div>
     <div id="crew" hidden><p>Capos lead your crew on robberies. They want dirty cash.</p><div id="capos"></div></div>
+    <div id="hands" hidden><p>Your right hands do the upgrading, one job each. In their own trade they are a quarter faster.</p><div id="handList"></div></div>
+    <div id="jobs" hidden><p id="jobText"></p><div id="jobList" class="list"></div></div>
     <div id="skills" hidden><p id="skillText"></p><div id="skillTree"></div></div>
     <div id="faction" hidden>
       <p id="factionText"></p>
@@ -90,7 +95,7 @@
     <div id="war" hidden><p id="warText"></p><div id="blocks" class="list" hidden></div></div>
     <div id="shop" hidden>
       <p>Nothing here is for sale yet.</p>
-      <button type="button" data-sku="The second build crew">Second build crew: two upgrades at once</button>
+      <button type="button" data-sku="The fourth right hand">Fourth right hand: one more upgrade at the same time</button>
       <button type="button" data-sku="The extra capo slot">Extra capo slot: room for a fourth capo</button>
       <button type="button" data-sku="The starter bundle">Starter bundle: cash, product and a rush build</button>
     </div>
@@ -107,7 +112,7 @@
       <p>Street lamps: based on <a href="https://www.fab.com/listings/c31f59e9-6239-421d-9f1c-2b462450a682" target="_blank" rel="noopener">Street Lamp</a> by Krayton Gaming, licensed under <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener">CC BY 4.0</a>. Changed: resized, given a glowing bulb, lit for night and rendered to pictures.</p>
     </div>
     <div id="privacy" hidden><p>The game collects nothing about you. Your save stays on this device. <a href="https://jaaybanzzz.github.io/crime-syndicate/game/privacy.html" target="_blank" rel="noopener">Read all of it</a></p></div>
-    <div id="ask" hidden><p id="askText"></p><div class="pair"><button id="no" type="button">No, go back</button><button id="yes" type="button"></button></div></div>
+    <div id="ask" hidden><p id="askText"></p><div id="askHands" role="group" aria-label="Who does it" hidden></div><div class="pair"><button id="no" type="button">No, go back</button><button id="yes" type="button"></button></div></div>
   </div>
 </section>
 <dialog id="popup" aria-labelledby="popTitle">
@@ -116,6 +121,6 @@
   <div class="pair"><button id="popNo" type="button"></button><button id="popYes" class="act" type="button"></button></div></div>
 </dialog>
 <div id="flash" hidden></div>
-<script type="module" src="main.js?v=1798830050"></script>
+<script type="module" src="main.js?v=1798833180"></script>
 </body>
 </html>

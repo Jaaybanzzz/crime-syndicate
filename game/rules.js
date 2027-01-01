@@ -1,6 +1,6 @@
 // Game rules only: no page, no clock of its own, so test.mjs can run them.
-import { SIZE, PAIRS, BONUS, newLayout, parseLayout, fits, spots, touching, junkLeft, junkPay, buried } from '../map/layout.js?v=1798830050';
-import { CHARACTERS, TREES } from './characters.js?v=1798830050';
+import { SIZE, PAIRS, BONUS, newLayout, parseLayout, fits, spots, touching, junkLeft, junkPay, buried } from '../map/layout.js?v=1798833180';
+import { CHARACTERS, HANDS, TREES } from './characters.js?v=1798833180';
 export const MAX_LEVEL = 10;
 const HOUR = 3600000;
 export const PRICE = 6;   // low enough that selling alone does not keep the Car Wash full: robbing has to be worth it
@@ -79,7 +79,7 @@ export function place(s, id, spot) {
 export function settle(s) {
   const was = parseLayout(s.layout) ?? newLayout(), { at } = was;
   s.layout = { at: {}, cleared: [...was.cleared, ...buried(was, s.lvl.trap)] };
-  for (const id in SIZE) if (s.lvl[id] || s.build?.id === id) place(s, id, at[id]) || place(s, id, spots(s.layout, id, s.lvl.trap)[0]);
+  for (const id in SIZE) if (s.lvl[id] || job(s, id)) place(s, id, at[id]) || place(s, id, spots(s.layout, id, s.lvl.trap)[0]);
   return s;
 }
 export const junkWorth = (s, i) => Math.max(0, Math.min(junkPay(i), Math.floor(room(s).dirty - s.res.dirty)));
@@ -95,6 +95,28 @@ export function clearJunk(s, i) {
 export const cost = (id, l) => Math.round(BUILDINGS[id].cost(l));
 export const price = (s, id) => Math.round(cost(id, s.lvl[id]) * edge(s, 'cost'));   // what this player pays for the next level
 export const buildMs = (id, l) => Math.round(BUILDINGS[id].secs(l)) * 1000;
+
+// Right hands do the upgrading. s.hands holds who works for the player: null when free, or the job { id, end, ms }, where id is a building or a capo.
+const TRADE = 0.75;   // in their own trade a job takes a quarter less time
+export const trainMs = (l) => Math.round(15 * 1.8 ** l) * 1000;
+export function job(s, id) {
+  for (const hand in s.hands) if (s.hands[hand]?.id === id) return { hand, ...s.hands[hand] };
+  return null;
+}
+export const jobMs = (s, id, hand) => Math.round((id in BUILDINGS ? buildMs(id, s.lvl[id]) : trainMs(s.capos[id])) * (HANDS[hand]?.does.includes(id) ? TRADE : 1));
+export const freeHands = (s) => Object.keys(s.hands).filter((hand) => !s.hands[hand]);
+export const bestHand = (s, id) => freeHands(s).sort((a, b) => jobMs(s, id, a) - jobMs(s, id, b))[0];
+const start = (s, id, hand) => { const ms = jobMs(s, id, hand); s.hands[hand] = { id, end: s.t + ms, ms }; };
+export function hireBlocked(s, hand) {
+  const { respect, cost } = HANDS[hand];
+  return hand in s.hands ? 'hired' : s.res.respect < respect ? 'respect' : cost > room(s).dirty ? 'storage' : cost > s.res.dirty ? 'cash' : null;
+}
+export function hire(s, hand) {
+  if (hireBlocked(s, hand)) return false;
+  s.res.dirty -= HANDS[hand].cost;
+  s.hands[hand] = null;
+  return true;
+}
 
 // Simulated rivals. Starting levels: Trap House, Grow House, Car Wash, Safehouse.
 export const GANGS = {
@@ -135,14 +157,17 @@ export function capoBlocked(s, id) {
   if (l >= MAX_LEVEL) return 'max';
   if (s.res.respect < CAPOS[id].respect) return 'respect';
   if (l >= s.lvl.trap) return 'locked';
+  if (job(s, id)) return 'going';
+  if (l && !freeHands(s).length) return 'busy';
   if (capoCost(l) > room(s).dirty) return 'storage';
   if (capoCost(l) > s.res.dirty) return 'cash';
   return null;
 }
-export function payCapo(s, id) {
-  if (capoBlocked(s, id)) return false;
+// A new capo joins at once. Training one is a job for a right hand; the capo can still lead meanwhile.
+export function payCapo(s, id, hand = bestHand(s, id)) {
+  if (capoBlocked(s, id) || (s.capos[id] && s.hands[hand] !== null)) return false;
   s.res.dirty -= capoCost(s.capos[id]);
-  s.capos[id]++;
+  if (s.capos[id]) start(s, id, hand); else s.capos[id] = 1;
   return true;
 }
 
@@ -247,7 +272,7 @@ export const newGame = (now) => ({
   lvl: { trap: 1, grow: 0, front: 0, stash: 0 },
   layout: newLayout(),   // where each building stands, and which junk is gone
   washing: 0,      // dirty cash sitting in the front
-  build: null,     // { id, end }
+  hands: { toolbox: null },   // the right hands who work for you, and what each is doing
   gangs: newGangs(),
   nextRoll: now + HOUR,   // when the gangs roll next
   crew: crewMax(1),
@@ -272,22 +297,27 @@ function run(s, minutes) {
   return emptied;
 }
 
-// Brings the game up to now. Returns what happened on the way: { type: 'built' | 'washed' | 'raid' }.
+// Brings the game up to now. Returns what happened on the way: { type: 'built' | 'trained' | 'washed' | 'raid' }.
 export function advance(s, now, rng = Math.random) {
-  if (now < s.t) {   // the device clock was set back: keep the build's remaining time, lose nothing
-    if (s.build) s.build.end -= s.t - now;
+  if (now < s.t) {   // the device clock was set back: keep what is left of every job, lose nothing
+    for (const j of Object.values(s.hands)) if (j) j.end -= s.t - now;
     s.nextRoll -= s.t - now;
     s.rain = Math.max(0, s.rain - (s.t - now));
     s.t = now;
     return [];
   }
-  // stop at every finished build and every hourly roll, so each only counts from that moment on
+  // stop at every finished job and every hourly roll, so each only counts from that moment on
   const events = [];
   do {
-    const next = Math.min(now, s.nextRoll, s.build?.end ?? Infinity);
+    const next = Math.min(now, s.nextRoll, ...Object.values(s.hands).map((j) => j?.end ?? Infinity));
     if (run(s, (next - s.t) / 60000)) events.push({ type: 'washed' });
     s.t = next;
-    if (s.build && s.build.end <= next) { s.lvl[s.build.id]++; events.push({ type: 'built', id: s.build.id }); s.build = null; }
+    for (const [hand, j] of Object.entries(s.hands)) if (j && j.end <= next) {
+      const built = j.id in BUILDINGS;
+      (built ? s.lvl : s.capos)[j.id]++;
+      s.hands[hand] = null;
+      events.push({ type: built ? 'built' : 'trained', id: j.id, hand });
+    }
     if (s.nextRoll <= next) {
       const happened = rollHour(s, rng);
       if (happened) events.push({ type: 'raid', ...happened });
@@ -300,8 +330,7 @@ export function advance(s, now, rng = Math.random) {
 // What will finish while the player is away. Raids are dice, so those cannot be known.
 // shortcut: counts washing at today's speed, so it comes late when the Car Wash itself is being upgraded
 export function upcoming(s) {
-  const soon = [];
-  if (s.build) soon.push({ type: 'built', id: s.build.id, at: s.build.end });
+  const soon = Object.entries(s.hands).filter(([, j]) => j).map(([hand, { id, end }]) => ({ type: id in BUILDINGS ? 'built' : 'trained', id, hand, at: end }));
   if (s.washing > 0 && s.washing <= room(s).clean - s.res.clean) soon.push({ type: 'washed', at: s.t + s.washing / washNow(s) * 60000 });
   return soon;
 }
@@ -311,18 +340,19 @@ export function blocked(s, id) {
   const l = s.lvl[id];
   if (l >= MAX_LEVEL) return 'max';
   if (id !== 'trap' && l >= s.lvl.trap) return 'locked';
-  if (s.build) return 'busy';
+  if (job(s, id)) return 'going';
+  if (!freeHands(s).length) return 'busy';
   if (price(s, id) > room(s).clean) return 'storage';
   if (price(s, id) > s.res.clean) return 'cash';
   return null;
 }
 
 // A new building goes on the given spot, or on the first free one.
-export function upgrade(s, id, spot) {
-  if (blocked(s, id)) return false;
+export function upgrade(s, id, spot, hand = bestHand(s, id)) {
+  if (blocked(s, id) || s.hands[hand] !== null) return false;
   if (!s.layout.at[id] && !place(s, id, spot ?? spots(s.layout, id, s.lvl.trap)[0])) return false;
   s.res.clean -= price(s, id);
-  s.build = { id, end: s.t + buildMs(id, s.lvl[id]) };
+  start(s, id, hand);
   return true;
 }
 
@@ -348,11 +378,13 @@ export function loadWash(s) {
 export function parseSave(text) {
   try {
     const s = JSON.parse(text), blank = newGame(0);
-    s.nextRoll ??= s.t + HOUR; s.crew ??= crewMax(s.lvl.trap); s.capos ??= blank.capos; s.rain ??= 0; s.grudges ??= {}; s.bonusDay ??= ''; if (s.guide === undefined) s.guide = null;   // saves from before these existed
+    s.nextRoll ??= s.t + HOUR; s.crew ??= crewMax(s.lvl.trap); s.capos ??= blank.capos; s.rain ??= 0; s.grudges ??= {}; s.bonusDay ??= ''; if (s.guide === undefined) s.guide = null;
+    s.hands ??= { toolbox: s.build ? { ...s.build, ms: buildMs(s.build.id, s.lvl[s.build.id]) } : null };
+    delete s.build;   // saves from before these existed
     const whole = (got, want) => Object.keys(want).every((k) => Number.isFinite(got[k]) && got[k] >= 0);
     const ok = s.v === 1 && Number.isFinite(s.t) && Number.isFinite(s.washing) && Number.isFinite(s.nextRoll) && Number.isFinite(s.crew) && Number.isFinite(s.rain) && typeof s.bonusDay === 'string' && (s.guide === null || (Number.isInteger(s.guide) && s.guide >= 0 && s.guide < 8)) && whole(s.capos, blank.capos)
       && Object.entries(s.grudges).every(([id, took]) => id in GANGS && whole(took, { product: 0, dirty: 0 })) && whole(s.res, blank.res) && whole(s.lvl, blank.lvl)
-      && (s.build === null || (s.build.id in BUILDINGS && Number.isFinite(s.build.end)));
+      && 'toolbox' in s.hands && Object.entries(s.hands).every(([hand, j]) => hand in HANDS && (j === null || ((j.id in BUILDINGS || j.id in CAPOS) && Number.isFinite(j.end) && j.ms > 0)));
     if (!ok) return null;
     s.skills = parseSkills(s);
     s.gangs = Object.fromEntries(Object.entries(blank.gangs).map(([id, g]) => [id, s.gangs?.[id] ?? g]));   // gangs added since this save join now

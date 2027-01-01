@@ -128,12 +128,13 @@ export function createStage(canvas) {
 }
 
 // a small text plate, centred on x, bottom at y
-export function plate(c, x, y, text, { colour = '#ece8df', back = '#14161ae0', size = 12, bold = true, keep = false } = {}) {
-  c.font = `${bold ? 600 : 400} ${size}px system-ui, sans-serif`;
+export function plate(c, x, y, text, { colour = '#f8f0dc', back = '#17191bee', size = 13, bold = true, keep = false } = {}) {
+  c.font = `${bold ? 700 : 400} ${size}px 'Courier Prime', monospace`;   // label tape, as the bars
   c.textAlign = 'center'; c.textBaseline = 'middle';
   const w = c.measureText(text).width + 12, h = size + 8;
   if (keep) x = Math.min(c.canvas.clientWidth - w / 2 - 6, Math.max(w / 2 + 6, x));   // stay on screen sideways
-  c.fillStyle = back; c.beginPath(); c.roundRect(x - w / 2, y - h, w, h, 5); c.fill();
-  c.fillStyle = colour; c.fillText(text, x, y - h / 2 + 0.5);
+  c.fillStyle = back; c.beginPath(); c.roundRect(x - w / 2, y - h, w, h, 2); c.fill();
+  c.fillStyle = '#ffffff30'; c.fillRect(x - w / 2, y - h, w, 1.5);
+  c.fillStyle = colour; c.fillText(text, x, y - h / 2 + 1);
   return [x - w / 2, y - h, w, h];
 }

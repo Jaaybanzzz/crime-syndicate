@@ -1,10 +1,20 @@
 // Puts the map (../map) behind the menus. It holds no game state of its own: everything it changes goes through rules.js.
-import * as R from './rules.js?v=1798830050';
-import { shape } from './icons.js?v=1798830050';
-import { SIZE, PAIRS, fits, offers, touching, rivalLayout, turf, HOMES } from '../map/layout.js?v=1798830050';
-import { createStage } from '../map/stage.js?v=1798830050';
-import { createBlock } from '../map/block.js?v=1798830050';
-import { createCity } from '../map/city.js?v=1798830050';
+import * as R from './rules.js?v=1798833180';
+import { HANDS } from './characters.js?v=1798833180';
+import { shape } from './icons.js?v=1798833180';
+import { SIZE, PAIRS, fits, offers, touching, rivalLayout, turf, HOMES } from '../map/layout.js?v=1798833180';
+import { createStage } from '../map/stage.js?v=1798833180';
+import { createBlock } from '../map/block.js?v=1798833180';
+import { createCity } from '../map/city.js?v=1798833180';
+
+// a piece of photo paper pinned over a building; what is drawn next goes on it, from the middle of its top edge, until restore()
+function card(c, x, y, w, h, turn) {
+  c.save();
+  c.translate(x, y); c.rotate(turn);
+  c.shadowColor = '#000a'; c.shadowBlur = 5; c.shadowOffsetY = 2;
+  c.fillStyle = '#e6dbbf'; c.fillRect(-w / 2, 0, w, h);
+  c.shadowColor = 'transparent';
+}
 
 export function createWorld(el, ui) {
   const canvas = document.createElement('canvas');
@@ -17,7 +27,7 @@ export function createWorld(el, ui) {
   const stage = createStage(canvas);
   const block = createBlock({
     lvl: () => game.lvl, layout: () => game.layout,
-    state: () => ({ crew: game.crew, washing: full('clean') ? 0 : game.washing, productFull: full('product'), build: (id) => game.build?.id === id && ui.time(game.build.end - game.t) }),
+    state: () => ({ crew: game.crew, washing: full('clean') ? 0 : game.washing, productFull: full('product'), build: (id) => { const j = R.job(game, id); return j && ui.time(j.end - game.t); } }),
     onPick(what) {
       if (what?.ghost) ui.draw();
       else if (what?.junk !== undefined) askJunk(what.junk);
@@ -25,30 +35,35 @@ export function createWorld(el, ui) {
     },
   });
   // Signs over buildings that want something. Not during the guide, which does its own pointing.
-  const SIGNS = Object.fromEntries(Object.entries({ product: '#6fb7c9', dirty: '#e59a3c', up: '#f4f0de' }).map(([k, colour]) => [k, { colour, shape: shape(k) }]));
+  const SIGNS = Object.fromEntries(['product', 'dirty', 'up'].map((k) => [k, { shape: shape(k) }]));
   for (const k of ['product', 'dirty']) { SIGNS[k].img = new Image(); SIGNS[k].img.src = `icons/${k}.webp`; }
   const still = matchMedia('(prefers-reduced-motion: reduce)');
   function wants(id) {
-    if (game.guide !== null || game.build?.id === id) return null;
+    if (game.guide !== null || R.job(game, id)) return null;
     if (id === 'grow' && R.sellable(game) > 0 && game.res.product >= R.room(game).product / 2) return 'product';
     if (id === 'front' && game.washing < 1 && R.loadable(game) >= 1) return 'dirty';
     return R.blocked(game, id) === null ? 'up' : null;
   }
   let signs = [];
+  const faces = Object.fromEntries(Object.keys(HANDS).map((id) => { const img = new Image(); img.src = `../map/art/hand-${id}.webp`; return [id, img]; }));
   const home = {
     ...block.scene,
     labels(c, toScreen, zoom) {
       block.scene.labels(c, toScreen, zoom);
       signs = block.ghost() ? [] : block.tops(zoom).map(({ id, at }) => ({ id, sign: SIGNS[wants(id)], at: toScreen(at) })).filter((s) => s.sign);
+      // whoever is at work looks out over the building
+      for (const { id, at } of block.ghost() ? [] : block.tops(zoom)) {
+        const j = R.job(game, id), [x, y] = toScreen(at), img = faces[j?.hand];
+        if (!img?.naturalWidth) continue;
+        card(c, x, y - 64, 40, 46, -0.05);
+        c.drawImage(img, 120, 60, 272, 272, -17, 3, 34, 34);
+        c.restore();
+      }
       for (const { sign, at: [x, y] } of signs) {
         const bob = still.matches ? 0 : Math.sin(performance.now() / 260 + x) * 2;
-        c.save();
-        c.translate(x - 13, y - 51 + bob);
-        c.fillStyle = '#14130f'; c.strokeStyle = sign.colour; c.lineWidth = 2;
-        c.beginPath(); c.roundRect(0, 0, 26, 26, 5); c.fill(); c.stroke();
-        c.beginPath(); c.moveTo(8, 27); c.lineTo(18, 27); c.lineTo(13, 32); c.fillStyle = sign.colour; c.fill();
-        if (sign.img?.naturalWidth) c.drawImage(sign.img, 1.5, 1.5, 23, 23);
-        else { c.translate(5, 5); c.scale(2 / 3, 2 / 3); c.fill(sign.shape, 'evenodd'); }
+        card(c, x, y - 52 + bob, 30, 30, 0.05);
+        if (sign.img?.naturalWidth) c.drawImage(sign.img, -13, 2, 26, 26);
+        else { c.translate(-9, 6); c.scale(3 / 4, 3 / 4); c.fillStyle = '#1b1509'; c.fill(sign.shape, 'evenodd'); }
         c.restore();
       }
     },
@@ -90,15 +105,15 @@ export function createWorld(el, ui) {
         stage.show(createBlock({ lvl: () => lvl, layout: () => at, onPick() {}, readOnly: true }).scene);
       } else stage.show(view === 'city' ? city.scene : home);
     },
-    place(id) {
+    place(id, hand = R.bestHand(game, id)) {   // hand: the right hand who builds it, when it is new
       const fresh = !game.layout.at[id], spot = () => { const g = block.ghost(); return [g.x, g.y]; };
       const free = () => fits(game.layout, id, ...spot(), game.lvl.trap);
       block.place(id, ...(game.layout.at[id] ?? offers(game.layout, game.lvl.trap)[id] ?? [0, 0]));
       ui.place({
         title: `${fresh ? 'Place' : 'Move'} the ${R.BUILDINGS[id].name}`, yes: fresh ? `Build: $${R.price(game, id)}` : 'Put it here', menu: 'b-' + id,
-        text: () => (free() ? 'It fits here.' + perk(id) : 'It does not fit there.'),
-        ready: () => free() && (!fresh || R.blocked(game, id) === null),
-        run() { if (fresh) R.upgrade(game, id, spot()); else R.place(game, id, spot()); block.drop(); },
+        text: () => (free() ? (fresh && hand ? `${HANDS[hand].name} builds it in ${ui.time(R.jobMs(game, id, hand))}.` : 'It fits here.') + perk(id) : 'It does not fit there.'),
+        ready: () => free() && (!fresh || (R.blocked(game, id) === null && game.hands[hand] === null)),
+        run() { if (fresh) R.upgrade(game, id, spot(), hand); else R.place(game, id, spot()); block.drop(); },
         cancel: block.drop,
       });
     },
