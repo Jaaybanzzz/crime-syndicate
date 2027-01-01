@@ -1,5 +1,5 @@
 // Things are pictures, made by art/icons.py. Signs (arrows, close, the menu lines) and what is drawn on the map are flat shapes, 24 x 24.
-const PICTURES = ['clean', 'dirty', 'product', 'respect', 'rob', 'crew', 'buildings', 'faction', 'shop', 'bonus', 'news', 'settings', 'weapons', 'vest', 'car', 'gym', 'target'];
+const PICTURES = ['clean', 'dirty', 'product', 'respect', 'rob', 'crew', 'buildings', 'faction', 'shop', 'bonus', 'news', 'settings', 'weapons', 'vest', 'car', 'gym', 'target', 'lots', 'lights', 'walls', 'corners'];
 const PATHS = {
   trap: 'M12 3 1 12h3v9h6v-6h4v6h6v-9h3z',
   grow: 'M6 15h12l-2 7H8zM11 14V9C7 9 4 7 4 2c5 0 7 2 8 5 1-3 3-5 8-5 0 5-3 7-7 7v5z',
@@ -18,6 +18,7 @@ const PATHS = {
   close: 'M5 2l7 7 7-7 3 3-7 7 7 7-3 3-7-7-7 7-3-3 7-7-7-7z',
   back: 'M15 2l4 4-6.5 6 6.5 6-4 4L5 12z',
   up: 'M12 1l11 12h-6v10H7V13H1z',
+  pick: 'M10 22v-7L5 10v4H1V3h11v4H8l4 4 4-4h-4V3h11v11h-4v-4l-5 5v7z',   // one way or the other
   next: 'M9 2L5 6l6.5 6L5 18l4 4 10-10z',
 };
 export const shape = (id) => new Path2D(PATHS[id]);   // for drawing on the map

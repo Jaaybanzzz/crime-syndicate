@@ -146,6 +146,8 @@ button:disabled, input:disabled { cursor: default; }
 .tiles .icon { width: 62px; height: 62px; margin-bottom: 2px; }
 .tiles .face { object-fit: cover; object-position: 50% 30%; }
 .tiles .dot::after { top: -6px; right: -4px; }
+.row.dot { position: relative; }
+.row.dot::after { top: 4px; right: auto; left: 46px; }
 /* lists: typed lines with a dotted rule */
 #robList, #ranking, .list { display: grid; margin: 0; padding: 0; list-style: none; }
 #pages > :is(#buildings, #settings) { gap: 0; }

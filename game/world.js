@@ -1,11 +1,11 @@
 // Puts the map (../map) behind the menus. It holds no game state of its own: everything it changes goes through rules.js.
-import * as R from './rules.js?v=1798837377';
-import { HANDS } from './characters.js?v=1798837377';
-import { shape } from './icons.js?v=1798837377';
-import { SIZE, PAIRS, fits, offers, touching, rivalLayout, turf, HOMES } from '../map/layout.js?v=1798837377';
-import { createStage } from '../map/stage.js?v=1798837377';
-import { createBlock } from '../map/block.js?v=1798837377';
-import { createCity } from '../map/city.js?v=1798837377';
+import * as R from './rules.js?v=1798842161';
+import { HANDS } from './characters.js?v=1798842161';
+import { shape } from './icons.js?v=1798842161';
+import { SIZE, PAIRS, fits, offers, touching, rivalLayout, turf, HOMES } from '../map/layout.js?v=1798842161';
+import { createStage } from '../map/stage.js?v=1798842161';
+import { createBlock } from '../map/block.js?v=1798842161';
+import { createCity } from '../map/city.js?v=1798842161';
 
 // a piece of photo paper pinned over a building; what is drawn next goes on it, from the middle of its top edge, until restore()
 function card(c, x, y, w, h, turn) {
@@ -23,23 +23,28 @@ export function createWorld(el, ui) {
   el.append(canvas);
 
   let game = R.newGame(Date.now()), ranking = [], owner = {}, levels = null;
+  const CHOICES = Object.fromEntries([...new Set(Object.values(R.PICKS).flat().map((p) => p.icon))].map((k) => { const img = new Image(); img.src = `icons/${k}.webp`; return [k, img]; }));
+  const saleText = () => { const next = game.guide === null && R.nextLot(game); return !next ? null : next.needs > game.lvl.trap ? `From Lv. ${next.needs}` : `$${next.cost.toLocaleString('en-US')}`; };
   const full = (k) => game.res[k] >= R.room(game)[k];
   const stage = createStage(canvas);
   const block = createBlock({
     lvl: () => game.lvl, layout: () => game.layout,
-    state: () => ({ crew: game.crew, washing: full('clean') ? 0 : game.washing, productFull: full('product'), build: (id) => { const j = R.job(game, id); return j && ui.time(j.end - game.t); } }),
+    state: () => ({ street: game.ups, pick: (id) => (id in game.picks ? CHOICES[R.PICKS[id][game.picks[id]].icon] : null), lot: saleText(), crew: game.crew, washing: full('clean') ? 0 : game.washing, productFull: full('product'), build: (id) => { const j = R.job(game, id); return j && ui.time(j.end - game.t); } }),
     onPick(what) {
       if (what?.ghost) ui.draw();
       else if (what?.junk !== undefined) askJunk(what.junk);
+      else if (what?.lot) ui.lot(what.lot);
       else ui.pick(what?.building ?? null);
     },
   });
   // Signs over buildings that want something. Not during the guide, which does its own pointing.
-  const SIGNS = Object.fromEntries(['product', 'dirty', 'up'].map((k) => [k, { shape: shape(k) }]));
+  const SIGNS = Object.fromEntries(['product', 'dirty', 'up', 'pick'].map((k) => [k, { shape: shape(k) }]));
   for (const k of ['product', 'dirty']) { SIGNS[k].img = new Image(); SIGNS[k].img.src = `icons/${k}.webp`; }
   const still = matchMedia('(prefers-reduced-motion: reduce)');
   function wants(id) {
-    if (game.guide !== null || R.job(game, id)) return null;
+    if (game.guide !== null) return null;
+    if (R.canPick(game, id)) return 'pick';
+    if (R.job(game, id)) return null;
     if (id === 'grow' && R.sellable(game) > 0 && game.res.product >= R.room(game).product / 2) return 'product';
     if (id === 'front' && game.washing < 1 && R.loadable(game) >= 1) return 'dirty';
     return R.blocked(game, id) === null ? 'up' : null;
@@ -98,12 +103,12 @@ export function createWorld(el, ui) {
     },
     highlight: block.highlight,
     select(on, gang) { block.select(on); city.pick(gang); },   // what the open menu is about gets an outline
-    reveal(on, height) { if (on in HOMES) stage.reveal(city.spot(on), height); else if (typeof on === 'number' || game.layout.at[on] || offers(game.layout, game.lvl.trap)[on]) stage.reveal(block.spot(on), height); },
+    reveal(on, height) { if (on in HOMES) stage.reveal(city.spot(on), height); else if (typeof on === 'number' || String(on).startsWith('lot-') || game.layout.at[on] || offers(game.layout, game.lvl.trap)[on]) stage.reveal(block.spot(on), height); },
     settle: stage.settle,
     show(view, gang) {
       if (view === 'guest') {
-        const { lvl } = game.gangs[gang], at = rivalLayout(gang, lvl);
-        stage.show(createBlock({ lvl: () => lvl, layout: () => at, onPick() {}, readOnly: true }).scene);
+        const { lvl } = game.gangs[gang], at = rivalLayout(gang, lvl), n = Math.floor(lvl.trap / 2), street = { lights: n, walls: n, corners: n };   // a gang's street goes with its Trap House
+        stage.show(createBlock({ lvl: () => lvl, layout: () => at, state: () => ({ street }), onPick() {}, readOnly: true }).scene);
       } else stage.show(view === 'city' ? city.scene : home);
     },
     place(id, hand = R.bestHand(game, id)) {   // hand: the right hand who builds it, when it is new

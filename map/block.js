@@ -1,8 +1,8 @@
 // One block: yours, or a rival's when you visit. Stand-in shapes until the real pictures exist.
-import { iso, tile, quad, fill, path, box, outline, inside, plate } from './stage.js?v=1798837377';
-import { SIZE, JUNK, MOST, land, nextLand, junkLeft, fits, offers, PAIRS, touching, seeded } from './layout.js?v=1798837377';
-import { BUILDINGS } from '../game/rules.js?v=1798837377';
-import { icon } from '../game/icons.js?v=1798837377';
+import { iso, tile, quad, fill, path, box, outline, inside, plate } from './stage.js?v=1798842161';
+import { SIZE, JUNK, MOST, LOT, LOTS, land, junkLeft, fits, offers, PAIRS, touching, seeded } from './layout.js?v=1798842161';
+import { BUILDINGS } from '../game/rules.js?v=1798842161';
+import { icon } from '../game/icons.js?v=1798842161';
 
 const SIDES = {   // left side, right side, roof, sign
   trap: ['#5b3a35', '#7a4d42', '#3d2d2e', '#ff5b4d'],
@@ -44,7 +44,7 @@ export function load(name) {
 // Lamps, cars, junk, fence, street and crew have pictures too (art/street.py, road.py, crew.py). They stand in the middle of the picture, 16 above its bottom edge.
 // With PHOTOS off, or until a picture is there, the plain drawing is used.
 const PHOTOS = true;
-const CARS = { grey: '#8b8f99', red: '#6d2f2a', blue: '#2e4a6b', sand: '#c7b98e', cop: '#d6d9e0' };
+const CARS = { grey: '#8b8f99', red: '#6d2f2a', blue: '#2e4a6b', sand: '#c7b98e', cop: '#d6d9e0', black: '#15161a', gold: '#c9952f' };
 function photo(c, name, [x, y]) {
   const p = PHOTOS && load(name);
   if (p) c.drawImage(p, x - p.naturalWidth / 8, y + 16 - p.naturalHeight / 4, p.naturalWidth / 4, p.naturalHeight / 4);
@@ -83,10 +83,11 @@ export function paint(name, colour, veil) {
 const NIGHT = '#0e1014a0';   // the blocks around the lot
 const AROUND = ['N1', 'O3', 'N2', 'E2', 'O1', 'N3', 'C2', 'E1', 'D3'], NEON = ['#b5487d', '#3f7fb5', '#c78a4a', '#3d8f8a'];
 export const CHOSEN = '#fffdf2', GOOD = '#6fe08a', BAD = '#ff5b4d';
+const still = matchMedia('(prefers-reduced-motion: reduce)');
 const ready = (...names) => PHOTOS && names.map(load).every(Boolean);
 const DARK = ['#1b1e26', '#20242d', '#171a21'];
 const tall = (id, l) => PICTURES[id]?.[l - 1] ?? 22 + l * 2;
-const LAMPS = [1, 6, 11, 16, 21], FAR = MOST + 6;   // FAR: where a street ends in the dark
+const lotOf = (on) => (typeof on === 'string' && on.startsWith('lot-') ? on.slice(4) : null);   // 'lot-w' and 'lot-h' are the lots for sale
 const middle = (x, y, s) => x + y + s;   // twice the distance of the middle point; larger is further back
 
 export function createBlock({ lvl, layout, state = () => ({}), onPick, readOnly = false }) {
@@ -94,7 +95,13 @@ export function createBlock({ lvl, layout, state = () => ({}), onPick, readOnly 
   const walkers = [], puffs = [], confetti = [];
   let car = null, nextCar = 2, soil = null;
   const sites = () => Object.entries(layout().at).map(([id, [x, y]]) => ({ id, x, y, s: SIZE[id], l: lvl()[id] })).filter((b) => b.id !== ghost?.id);
-  const size = () => land(lvl().trap);
+  const size = () => land(lvl().trap, layout().lots);
+  const far = () => Math.max(22, size().w + 6, size().h + 6);   // where a street ends in the dark
+  const lamps = () => Array.from({ length: Math.ceil(far() / 5) }, (_, i) => 1 + i * 5);
+  const street = () => state().street ?? { lights: 0, walls: 0, corners: 0 };   // levels, 0 to 5
+  const rich = () => lvl().trap + street().lights + street().walls + street().corners;   // 1 to 25: better cars come by, and stay
+  const offered = () => (readOnly || ghost || !state().lot ? [] : ['w', 'h'].filter((side) => layout().lots[side] < LOTS));
+  const post = (side, z) => { const l = size(); return side === 'w' ? iso(l.w + 1.3, -0.35, z) : iso(-0.35, l.h + 1.3, z); };
   const plots = () => (readOnly || ghost ? [] : Object.entries(offers(layout(), lvl().trap)).map(([id, [x, y]]) => ({ id, x, y, s: SIZE[id] })));
 
   const walkable = (x, y) => {
@@ -173,6 +180,15 @@ export function createBlock({ lvl, layout, state = () => ({}), onPick, readOnly 
     c.globalAlpha = alpha * flicker; sign(c, b.id, iso(x + s / 2, y + s / 2, h));
     c.globalAlpha = 1;
   }
+  // what the player chose for a building at level 5: a light box at its front with the sign of that choice
+  function pickSign(c, b) {
+    const img = state().pick?.(b.id), box = PHOTOS && load('street-board');
+    if (!img || !box) return;
+    const k = 1.5, [x, y] = iso(b.x + b.s - 0.3, b.y - 0.02), w = box.naturalWidth / 4 * k, h = box.naturalHeight / 4 * k;
+    c.drawImage(box, x - w / 2, y + 16 * k - h, w, h);
+    if (!img.naturalWidth) return;
+    c.save(); c.translate(x + 1, y - 17.5 * k); c.transform(1, -0.5, 0, 1.12, 0, 0); c.drawImage(img, -8.5, -8.5, 17, 17); c.restore();
+  }
   function glow(c, x, y, r, colour) {
     const g = c.createRadialGradient(x, y, 0, x, y, r);
     g.addColorStop(0, colour); g.addColorStop(1, colour.slice(0, 7) + '00');
@@ -200,8 +216,8 @@ export function createBlock({ lvl, layout, state = () => ({}), onPick, readOnly 
     c.fillStyle = SIDES[id][3]; c.fill(shape[id], 'evenodd'); c.restore();
   }
   function lamp(c, x, y) {
-    const [px, py] = iso(x, y);
-    if (photo(c, y < 0 ? 'street-lamp-x' : 'street-lamp-y', [px, py])) return glow(c, px + (y < 0 ? 8 : -8), py - 35, 10, '#ffdf9eff');
+    const [px, py] = iso(x, y), more = street().lights;
+    if (photo(c, y < 0 ? 'street-lamp-x' : 'street-lamp-y', [px, py])) return glow(c, px + (y < 0 ? 8 : -8), py - 35, 10 + more * 3, '#ffdf9eff');
     const [a, b] = iso(x, y), [, top] = iso(x, y, 40);
     c.strokeStyle = '#555c69'; c.lineWidth = 2; c.beginPath(); c.moveTo(a, b); c.lineTo(a, top); c.stroke();
     c.fillStyle = '#ffdf9e'; c.beginPath(); c.arc(a, top, 3, 0, 7); c.fill();
@@ -214,8 +230,21 @@ export function createBlock({ lvl, layout, state = () => ({}), onPick, readOnly 
     if (kind === 'weeds') { c.strokeStyle = '#4c6b3c'; c.lineWidth = 1.8; for (let i = -4; i <= 4; i++) { c.beginPath(); c.moveTo(px + i * 2.4, py + (i % 2) * 2); c.lineTo(px + i * 3.4, py - 9 - (i * 7 % 5)); c.stroke(); } return; }
     for (const [dx, dy, r] of [[-7, 0, 6], [5, 1, 7], [-1, -5, 6]]) { c.fillStyle = dx > 0 ? '#2c3038' : '#23262d'; c.beginPath(); c.arc(px + dx, py + dy - 4, r, 0, 7); c.fill(); c.strokeStyle = '#555b68'; c.lineWidth = 1; c.stroke(); }
   }
+  // light strings over the sidewalk, from lamp to lamp: along the right street from level 4, the left one from level 5
+  function strings(c) {
+    const on = lamps();
+    for (const [side, need] of [[true, 4], [false, 5]]) if (street().lights >= need) for (let i = 1; i < on.length; i++) {
+      const at = (k) => { const d = on[i - 1] + 5 * k, [x, y] = side ? iso(d, -0.5) : iso(-0.5, d); return [x, y - 33 + 26 * k * (1 - k)]; };
+      c.strokeStyle = '#1a1c22'; c.lineWidth = 0.8; c.beginPath(); for (let k = 0; k <= 1.001; k += 0.1) c.lineTo(...at(k)); c.stroke();
+      for (let k = 0.06; k < 1; k += 0.08) { const [x, y] = at(k); c.fillStyle = '#ffb64d44'; c.beginPath(); c.arc(x, y + 1, 3.2, 0, 7); c.fill(); c.fillStyle = '#ffe3a3'; c.beginPath(); c.arc(x, y + 1, 1.3, 0, 7); c.fill(); }
+    }
+  }
+  // who stands on the corner, and what is parked at the kerb
+  const BOYS = [[-0.95, -0.95, 1], [3.2, -1, 3], [-1, 3.2, 1], [7.6, -1, 3], [-1, 7.6, 1]];   // x, y, and which way the picture looks
+  const PARKED = [[6, true, 7, 'black'], [3, false, 11, 'gold'], [9.5, true, 15, 'gold'], [8, false, 19, 'black'], [2.2, true, 23, 'black']];   // how far along, right street, how rich the block has to be, colour
   function drive(c, dt, t) {
-    if (!car) { nextCar -= dt; if (nextCar < 0) car = { road: Math.random() < 0.5, d: FAR, v: 3 + Math.random() * 2, hue: Math.random() < 0.15 ? 'cop' : ['grey', 'red', 'blue', 'sand'][Math.floor(Math.random() * 4)] }; return; }
+    const FAR = far(), hues = ['grey', 'red', 'blue', 'sand', ...(rich() > 8 ? ['black', 'black'] : []), ...(rich() > 15 ? ['gold', 'gold'] : [])];
+    if (!car) { nextCar -= dt; if (nextCar < 0) car = { road: Math.random() < 0.5, d: FAR, v: 3 + Math.random() * 2, hue: Math.random() < 0.15 ? 'cop' : hues[Math.floor(Math.random() * hues.length)] }; return; }
     car.d -= car.v * dt;
     if (car.d < -3.5) { car = null; nextCar = 2 + Math.random() * 6; return; }
     const [x, y, w, h] = car.road ? [car.d, -2.9, 1.3, 0.6] : [-2.9, car.d, 0.6, 1.3], col = CARS[car.hue], cop = car.hue === 'cop';
@@ -247,27 +276,43 @@ export function createBlock({ lvl, layout, state = () => ({}), onPick, readOnly 
   }
 
   function ground(c) {
-    const l = size(), far = FAR;
-    const street = ready('road-x', 'road-y', 'road-corner');
-    if (street) {   // pieces of five tiles, the far ones first; each lies over the start of the next
-      for (let i = 4; i >= 0; i--) { photo(c, 'road-x', iso(i * 5 + 0.6875, -4.3125)); photo(c, 'road-y', iso(-4.3125, i * 5 + 0.6875)); }
+    const l = size(), end = far(), paved = ready('road-x', 'road-y', 'road-corner');
+    if (paved) {   // pieces of five tiles, the far ones first; each lies over the start of the next
+      for (let i = Math.ceil(end / 5) - 1; i >= 0; i--) { photo(c, 'road-x', iso(i * 5 + 0.6875, -4.3125)); photo(c, 'road-y', iso(-4.3125, i * 5 + 0.6875)); }
       photo(c, 'road-corner', iso(-4.0625, -4.0625));
     } else {
-      fill(c, quad(-4, -4, far + 4, far + 4), '#15181e');
-      fill(c, quad(-3.5, -3.5, far + 3.5, 2.5), '#22252d'); fill(c, quad(-3.5, -3.5, 2.5, far + 3.5), '#22252d');   // roads
+      fill(c, quad(-4, -4, end + 4, end + 4), '#15181e');
+      fill(c, quad(-3.5, -3.5, end + 3.5, 2.5), '#22252d'); fill(c, quad(-3.5, -3.5, 2.5, end + 3.5), '#22252d');   // roads
       c.strokeStyle = '#8a7a45'; c.lineWidth = 1.5; c.setLineDash([10, 12]);
-      for (const [a, b] of [[iso(-1, -2.25), iso(far, -2.25)], [iso(-2.25, -1), iso(-2.25, far)]]) { c.beginPath(); c.moveTo(...a); c.lineTo(...b); c.stroke(); }
+      for (const [a, b] of [[iso(-1, -2.25), iso(end, -2.25)], [iso(-2.25, -1), iso(-2.25, end)]]) { c.beginPath(); c.moveTo(...a); c.lineTo(...b); c.stroke(); }
       c.setLineDash([]);
-      fill(c, quad(-1, -1, far + 1, 1), '#3a3e48'); fill(c, quad(-1, -1, 1, far + 1), '#3a3e48');   // sidewalks
+      fill(c, quad(-1, -1, end + 1, 1), '#3a3e48'); fill(c, quad(-1, -1, 1, end + 1), '#3a3e48');   // sidewalks
     }
     if (!soil && ready('lot')) { soil = c.createPattern(load('lot'), 'repeat'); soil?.setTransform(new DOMMatrix([32 / 96, -16 / 96, 32 / 96, 16 / 96, 0, 0])); }   // 96 picture pixels to a tile, laid flat
     fill(c, quad(0, 0, l.w, l.h), soil ?? '#2b2f2c');
+    boughtLots(c, l);
     if (ghost) {
       c.strokeStyle = '#ffffff24'; c.lineWidth = 1;
       for (let i = 0; i <= l.w; i++) { c.beginPath(); c.moveTo(...iso(i, 0)); c.lineTo(...iso(i, l.h)); c.stroke(); }
       for (let i = 0; i <= l.h; i++) { c.beginPath(); c.moveTo(...iso(0, i)); c.lineTo(...iso(l.w, i)); c.stroke(); }
     }
-    for (const d of LAMPS) { const warm = street ? '#ffb55a2a' : '#ffb55a66'; glow(c, ...iso(d, -0.5), 70, warm); glow(c, ...iso(-0.5, d), 70, warm); }
+    const r = 70 + street().lights * 9, warm = paved ? '#ffb55a' + (42 + street().lights * 12).toString(16) : '#ffb55a66';
+    for (const d of lamps()) { glow(c, ...iso(d, -0.5), r, warm); glow(c, ...iso(-0.5, d), r, warm); }
+  }
+  // the lots next door keep their own ground: bays of a parking lot on the right, the lines of a ball court on the left
+  function boughtLots(c, l) {
+    const { w, h } = layout().lots ?? { w: 0, h: 0 }, x0 = l.w - w * LOT, y0 = l.h - h * LOT;
+    const line = (...pts) => { c.beginPath(); pts.forEach((p) => c.lineTo(...iso(...p))); c.stroke(); };
+    c.lineWidth = 2; c.strokeStyle = '#e9e2cc66';
+    if (h) fill(c, quad(0, y0, x0, h * LOT), '#3b2f2cb0');
+    if (w) fill(c, quad(x0, 0, w * LOT, l.h), '#23262cb8');
+    for (let k = 0; k < h; k++) {
+      const y = y0 + k * LOT + 0.3, top = y + LOT - 0.6, end = x0 - 0.3, mid = end / 2;
+      line([0.3, y], [end, y], [end, top], [0.3, top], [0.3, y]); line([mid, y], [mid, top]);
+      for (const [x, way] of [[0.3, 1], [end, -1]]) line([x, y + 0.7], [x + way * 1.5, y + 0.7], [x + way * 1.5, top - 0.7], [x, top - 0.7]);
+      line(...Array.from({ length: 25 }, (_, i) => [mid + Math.cos(i / 12 * Math.PI) * 0.7, (y + top) / 2 + Math.sin(i / 12 * Math.PI) * 0.7]));
+    }
+    for (let k = 0; k < w; k++) for (let y = 0.5; y < l.h; y += 1) line([x0 + k * LOT + 1.2, y], [x0 + k * LOT + LOT - 0.2, y]);
   }
   // blocks of about five tiles fill the sides of the lot and everything behind it
   function neighbours(c, l) {
@@ -284,10 +329,13 @@ export function createBlock({ lvl, layout, state = () => ({}), onPick, readOnly 
     return true;
   }
   function fence(c) {
-    const l = size(), kind = (i) => '1213112'[i % 7];   // mostly wire, some iron sheets and boards
-    if (ready(...'123'.split('').flatMap((k) => [`street-fence-x-${k}`, `street-fence-y-${k}`]))) {
-      for (let i = l.w - 1; i >= 0; i--) photo(c, `street-fence-x-${kind(i)}`, iso(i, l.h));
-      for (let i = l.h - 1; i >= 0; i--) photo(c, `street-fence-y-${kind(i + 3)}`, iso(l.w, i));
+    const l = size(), level = street().walls;
+    // mostly wire, some iron sheets and boards; then all iron, brick on one side, brick all round, higher brick with wire, and lights on that
+    const kind = (i, way) => (!level ? `fence-${way}-${'1213112'[i % 7]}` : level === 1 || (level === 2 && way === 'y') ? `fence-${way}-2` : `wall-${way}-${level < 4 ? 1 : 2}`);
+    if (ready(...['x', 'y'].flatMap((way) => [0, 1, 3].map((i) => 'street-' + kind(i, way))))) {
+      for (let i = l.w - 1; i >= 0; i--) photo(c, 'street-' + kind(i, 'x'), iso(i, l.h));
+      for (let i = l.h - 1; i >= 0; i--) photo(c, 'street-' + kind(i + 3, 'y'), iso(l.w, i));
+      if (level > 4) { for (let i = 2; i < l.w; i += 4) glow(c, ...iso(i, l.h, 22), 30, '#fff0c9cc'); for (let i = 2; i < l.h; i += 4) glow(c, ...iso(l.w, i, 22), 30, '#fff0c9cc'); }
       return;
     }
     c.strokeStyle = '#767d8a'; c.lineWidth = 1.2;
@@ -315,13 +363,18 @@ export function createBlock({ lvl, layout, state = () => ({}), onPick, readOnly 
       const l = size(), things = [];
       if (!neighbours(c, l)) for (let x = MOST + 3; x > 0; x -= 3) for (let y = MOST + 3; y > 0; y -= 3) if (x >= l.w || y >= l.h) box(c, x + 0.1, y + 0.1, 2.4, 2.4, 0, 14 + (x * 7 + y * 5) % 23, DARK);   // the neighbours, all of them behind the fence
       for (const j of junkLeft(layout(), lvl().trap)) things.push({ d: middle(j.x, j.y, 1), draw: () => { if (j.i === marked) ring(c, { ...j, s: 1 }, t); if (j.i === chosen) rim(c, { ...j, s: 1 }, PHOTOS && load(`street-junk-${j.kind}`), CHOSEN, t); junk(c, j); } });
-      for (const b of sites()) things.push({ d: middle(b.x, b.y, b.s), draw: () => { if (b.id === marked) ring(c, b, t); if (b.id === chosen) rim(c, b, picture(b), CHOSEN, t, b.l ? tall(b.id, b.l) : 30); building(c, b, t); } });
-      for (const d of LAMPS) for (const [x, y] of [[d, -0.5], [-0.5, d]]) things.push({ d: x + y + x + y, draw: () => lamp(c, x, y) });
+      for (const b of sites()) things.push({ d: middle(b.x, b.y, b.s), draw: () => { if (b.id === marked) ring(c, b, t); if (b.id === chosen) rim(c, b, picture(b), CHOSEN, t, b.l ? tall(b.id, b.l) : 30); building(c, b, t); pickSign(c, b); } });
+      const posts = lamps().flatMap((d) => [[d, -0.5], [-0.5, d], ...(street().lights > 1 ? [[d + 2.5, -0.5]] : []), ...(street().lights > 2 ? [[-0.5, d + 2.5]] : [])]);
+      for (const [x, y] of posts) things.push({ d: x + y + x + y, draw: () => lamp(c, x, y) });
+      for (const [i, [x, y, row]] of BOYS.slice(0, street().corners).entries()) things.push({ d: middle(x, y, 1), draw: () => person(c, { x, y, row, skin: (i * 0.25 + 0.1) % 1, step: still.matches ? 0 : Math.sin(t * 0.9 + i * 2) * 0.35 }, t) });
+      for (const [d, right, from, hue] of PARKED) if (rich() >= from) { const [x, y] = right ? [d, -1.5] : [-1.5, d]; things.push({ d: x + y + x + y, draw: () => photo(c, `street-car-${hue}-${right ? 'x' : 'y'}`, iso(x, y)) }); }
+      for (const side of offered()) { const [x, y] = side === 'w' ? [l.w + 1.3, -0.35] : [-0.35, l.h + 1.3]; things.push({ d: x + y + x + y, draw: () => { const p = PHOTOS && load(`street-sale-${side === 'w' ? 'x' : 'y'}`); if (p && lotOf(chosen) === side) outlined(c, p, CHOSEN, iso(x, y), t); if (p) photo(c, `street-sale-${side === 'w' ? 'x' : 'y'}`, iso(x, y)); } }); }
       for (const p of walkers) things.push({ d: middle(p.x, p.y, 1), draw: () => person(c, p, t) });
       for (const b of plots()) plot(c, b, t);
       fence(c);
       drive(c, dt, t);
       things.sort((a, b) => b.d - a.d).forEach((o) => o.draw());
+      strings(c);
       if (ghost) {
         const ok = fits(layout(), ghost.id, ghost.x, ghost.y, lvl().trap), s = SIZE[ghost.id];
         fill(c, quad(ghost.x, ghost.y, s, s), ok ? '#6fe08a88' : '#ff5b4d99');
@@ -343,20 +396,20 @@ export function createBlock({ lvl, layout, state = () => ({}), onPick, readOnly 
         if (going) tag(b.id, x, y, going, { colour: '#1b1509', back: '#e8b32c' }); else if (b.l) tag(b.id, x, y, sites().length > 5 ? `${b.l}` : `Lv. ${b.l}`);   // a full block has no room for the word
       }
       for (const b of plots()) tag(b.id, ...toScreen(iso(b.x + b.s / 2, b.y + b.s / 2, 4)), `+ ${BUILDINGS[b.id].name}`, { size: 12 });
-      const next = nextLand(lvl().trap), l = size();
-      if (next && !ghost) plate(c, ...toScreen(next.w > l.w ? iso(l.w + 1.5, l.h / 2, 12) : iso(l.w / 2, l.h + 1.5, 12)), `Opens at Trap House Lv. ${next.trap}`, { colour: '#b3b0a8', bold: false, keep: true });
+      for (const side of offered()) tag('lot-' + side, ...toScreen(post(side, 32)), state().lot, { size: 12 });
     },
     tap([px, py], [sx, sy]) {
       if (ghost) { const [x, y] = tile(px, py), h = (SIZE[ghost.id] - 1) / 2; move(Math.floor(x - h), Math.floor(y - h)); return; }
       if (readOnly) return;
       const named = tags.find(({ at: [x, y, w, h] }) => sx > x - 4 && sx < x + w + 4 && sy > y - 4 && sy < y + h + 4);
-      if (named) { onPick({ building: named.id }); return; }
+      if (named) { onPick(lotOf(named.id) ? { lot: lotOf(named.id) } : { building: named.id }); return; }
       const hit = sites().sort((a, b) => middle(a.x, a.y, a.s) - middle(b.x, b.y, b.s)).find((b) => inside(outline(b.x, b.y, b.s, b.s, b.l ? tall(b.id, b.l) : 30), px, py));
       if (hit) { onPick({ building: hit.id }); return; }
       const empty = plots().find((b) => inside(quad(b.x, b.y, b.s, b.s), px, py));
       if (empty) { onPick({ building: empty.id }); return; }
       const j = junkLeft(layout(), lvl().trap).find((j) => { const [x, y] = iso(j.x + 0.5, j.y + 0.5); return Math.abs(px - x) < 24 && Math.abs(py - y + 5) < 18; });
-      onPick(j ? { junk: j.i } : null);
+      const side = offered().find((side) => { const [x, y] = post(side, 12); return Math.abs(px - x) < 22 && Math.abs(py - y) < 22; });
+      onPick(j ? { junk: j.i } : side ? { lot: side } : null);
     },
     grab([px, py]) {
       if (!ghost || !inside(outline(ghost.x, ghost.y, SIZE[ghost.id], SIZE[ghost.id], tall(ghost.id, lvl()[ghost.id] || 1)), px, py)) return false;
@@ -373,7 +426,7 @@ export function createBlock({ lvl, layout, state = () => ({}), onPick, readOnly 
   }
   return {
     scene, move, planned,
-    spot: (id) => iso(...(layout().at[id] ?? offers(layout(), lvl().trap)[id] ?? [JUNK[id].x, JUNK[id].y])),   // a building's name or a piece of junk's number
+    spot: (id) => (lotOf(id) ? post(lotOf(id), 0) : iso(...(layout().at[id] ?? offers(layout(), lvl().trap)[id] ?? [JUNK[id].x, JUNK[id].y]))),   // a building's name, a piece of junk's number or a lot for sale
     tops: (zoom) => sites().map((b) => ({ id: b.id, at: top(b, zoom) })),   // the game puts its signs there
     ghost: () => ghost,
     place(id, x, y) { ghost = { id, x, y }; onPick({ ghost: true }); },

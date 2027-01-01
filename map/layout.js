@@ -5,8 +5,9 @@ export const SIZE = { trap: 3, grow: 2, front: 2, stash: 2, workshop: 2, deli: 2
 // the Trap House level from which a building can be had; the others are there from the start
 export const FROM = { workshop: 2, deli: 2, lookout: 3, barber: 3, clinic: 4, garage: 5, club: 6 };
 const LAND = [{ trap: 1, w: 10, h: 10 }, { trap: 3, w: 13, h: 10 }, { trap: 5, w: 13, h: 13 }, { trap: 7, w: 16, h: 13 }, { trap: 9, w: 16, h: 16 }];
-export const MOST = 16;   // the widest it ever gets
-export const land = (trap) => LAND.findLast((l) => l.trap <= trap);
+// Lots next door come on top of that: LOT tiles more along the right street (w) or the left one (h), at most LOTS on each side.
+export const LOT = 3, LOTS = 2, MOST = 16 + LOT * LOTS;   // MOST: the widest it ever gets
+export const land = (trap, lots = { w: 0, h: 0 }) => { const l = LAND.findLast((l) => l.trap <= trap); return { trap: l.trap, w: l.w + LOT * lots.w, h: l.h + LOT * lots.h }; };
 export const nextLand = (trap) => LAND.find((l) => l.trap > trap) ?? null;
 
 export const JUNK = [
@@ -15,27 +16,28 @@ export const JUNK = [
   [1, 11, 'trash'], [5, 12, 'weeds'], [10, 11, 'tires'],
   [14, 2, 'car'], [15, 7, 'weeds'], [13, 11, 'trash'],
   [2, 14, 'car'], [8, 15, 'trash'], [14, 14, 'weeds'],
+  [17, 3, 'tires'], [18, 9, 'trash'], [20, 14, 'car'], [3, 17, 'trash'], [9, 19, 'weeds'], [14, 18, 'tires'], [19, 19, 'weeds'],
 ].map(([x, y, kind]) => ({ x, y, kind }));
 export const junkPay = (i) => 20 + 5 * i;
 
-export const newLayout = () => ({ at: { trap: [3, 3] }, cleared: [] });
+export const newLayout = () => ({ at: { trap: [3, 3] }, cleared: [], lots: { w: 0, h: 0 } });
 
 const overlap = (a, as, b, bs) => Math.min(a + as, b + bs) - Math.max(a, b);
 const clash = (x, y, s, ox, oy, os) => overlap(x, s, ox, os) > 0 && overlap(y, s, oy, os) > 0;
 export const junkLeft = (layout, trap) => {
-  const l = land(trap);
+  const l = land(trap, layout.lots);
   return JUNK.map((j, i) => ({ ...j, i })).filter((j) => j.x < l.w && j.y < l.h && !layout.cleared.includes(j.i));
 };
 // junk under a building: the land grew, and junk moved, under saves that already had something there
 export const buried = (layout, trap) => junkLeft(layout, trap).filter((j) => Object.entries(layout.at).some(([id, [x, y]]) => clash(x, y, SIZE[id], j.x, j.y, 1))).map((j) => j.i);
 export function fits(layout, id, x, y, trap) {
-  const s = SIZE[id], l = land(trap);
+  const s = SIZE[id], l = land(trap, layout.lots);
   if (x < 0 || y < 0 || x + s > l.w || y + s > l.h) return false;
   return !Object.entries(layout.at).some(([o, [ox, oy]]) => o !== id && clash(x, y, s, ox, oy, SIZE[o]))
     && !junkLeft(layout, trap).some((j) => clash(x, y, s, j.x, j.y, 1));
 }
 export function spots(layout, id, trap) {
-  const l = land(trap), found = [];
+  const l = land(trap, layout.lots), found = [];
   for (let x = 0; x < l.w; x++) for (let y = 0; y < l.h; y++) if (fits(layout, id, x, y, trap)) found.push([x, y]);
   return found.sort((a, b) => a[0] + a[1] - b[0] - b[1]);   // nearest the corner first
 }
@@ -105,5 +107,7 @@ export function turf(ranking) {
 
 export function parseLayout(l) {
   const pair = (p) => Array.isArray(p) && p.length === 2 && p.every((n) => Number.isInteger(n) && n >= 0 && n < MOST);
-  return l && l.at && Array.isArray(l.cleared) && l.cleared.every((i) => i in JUNK) && l.at.trap && Object.entries(l.at).every(([id, p]) => id in SIZE && pair(p)) ? l : null;
+  const lots = (n) => n && ['w', 'h'].every((k) => Number.isInteger(n[k]) && n[k] >= 0 && n[k] <= LOTS);
+  return l && l.at && Array.isArray(l.cleared) && l.cleared.every((i) => i in JUNK) && l.at.trap && Object.entries(l.at).every(([id, p]) => id in SIZE && pair(p)) && (l.lots === undefined || lots(l.lots))
+    ? { lots: { w: 0, h: 0 }, ...l } : null;   // no lots: a save from before they were for sale
 }

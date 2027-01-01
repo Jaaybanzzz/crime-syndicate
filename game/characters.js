@@ -4,7 +4,7 @@
 export const EFFECTS = {
   attack: 'strength on a robbery', guard: 'defence of the block', loot: 'loot from a robbery', back: 'crew back at once', heal: 'speed the crew rests',
   make: 'product made', wash: 'cash washed', sell: 'price for product', store: 'room in the safehouse', respect: 'respect earned', cost: 'price of upgrades',
-  risk: 'chance that soldiers get hurt or caught',
+  risk: 'chance that soldiers get hurt or caught', guns: 'weapons made', earn: 'clean cash from your fronts',
 };
 // Five trees that all characters share. A character learns from two of them, and ends in a signature skill of their own.
 export const TREES = {
@@ -130,11 +130,11 @@ export const CHARACTERS = {
 // respect and cost (dirty cash) are what it takes before they work for you.
 export const HANDS = {
   toolbox: {
-    name: 'Toolbox Manny', role: 'Builder', does: ['trap', 'stash', 'workshop', 'garage', 'weapon', 'vest', 'car'], trade: 'the Trap House, the Safehouse, the Gun Workshop, the Garage and all gear', respect: 0, cost: 0, line: 'Measure twice. Ask nobody.',
+    name: 'Toolbox Manny', role: 'Builder', does: ['trap', 'stash', 'workshop', 'garage', 'weapon', 'vest', 'car', 'lights', 'walls'], trade: 'the Trap House, the Safehouse, the Gun Workshop, the Garage, all gear, the street lights and the walls', respect: 0, cost: 0, line: 'Measure twice. Ask nobody.',
     story: 'Manny fixed your first door after you kicked it in, and never left. Every wall he builds has a space behind it that is not on any drawing.',
   },
   suds: {
-    name: 'Auntie Suds', role: 'Runs the businesses', does: ['grow', 'front', 'deli', 'barber', 'club'], trade: 'the Grow House, the Car Wash, the Corner Store, the Barber Shop and the Club', respect: 10, cost: 600, line: 'Dirty comes in. Clean goes out. Wipe your feet.',
+    name: 'Auntie Suds', role: 'Runs the businesses', does: ['grow', 'front', 'deli', 'barber', 'club', 'corners'], trade: 'the Grow House, the Car Wash, the Corner Store, the Barber Shop, the Club and the corner boys', respect: 10, cost: 600, line: 'Dirty comes in. Clean goes out. Wipe your feet.',
     story: 'She ran three laundries and a flower shop, and the tax man still sends her a card every winter. The gold glasses come off when somebody is about to be let go.',
   },
   coach: {

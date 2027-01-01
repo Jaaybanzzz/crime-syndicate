@@ -1,6 +1,6 @@
 // Game rules only: no page, no clock of its own, so test.mjs can run them.
-import { SIZE, FROM, PAIRS, BONUS, newLayout, parseLayout, fits, spots, touching, junkLeft, junkPay, buried } from '../map/layout.js?v=1798837377';
-import { CHARACTERS, HANDS, SOLDIERS, TREES } from './characters.js?v=1798837377';
+import { SIZE, FROM, LOTS, PAIRS, BONUS, newLayout, parseLayout, fits, spots, touching, junkLeft, junkPay, buried } from '../map/layout.js?v=1798842161';
+import { CHARACTERS, HANDS, SOLDIERS, TREES } from './characters.js?v=1798842161';
 export const MAX_LEVEL = 10;
 const HOUR = 3600000;
 export const PRICE = 6;   // low enough that selling alone does not keep the Car Wash full: robbing has to be worth it
@@ -45,7 +45,7 @@ const traits = Object.fromEntries(Object.entries(CHARACTERS).map(([id, c]) => [i
 const bossEdge = (gang, what) => 1 + sum(traits[gang], what);
 // along: the named soldiers who go with that capo.
 export function edge(s, what, leader, along = []) {
-  let n = 1;
+  let n = 1 + sum(blockGives(s), what);
   if (leader) {
     for (const [slot, g] of Object.entries(GEAR)) for (const [w, by] of g.gives) if (w === what) n += by * s.ups[`${leader}-${slot}`];
     if (what === 'attack') n += DRILLS.gym.by * s.ups.gym;
@@ -58,6 +58,55 @@ export function edge(s, what, leader, along = []) {
   }
   return n;
 }
+
+// What the player made of the block: the choice at level 5 of each building, the lots next door and the street. Counts for everything, whoever leads.
+export const PICK_AT = 5;
+export const PICKS = {
+  trap:     [{ name: 'War room',        icon: 'weapons', gives: ['attack', 0.08] },  { name: 'Open house',     icon: 'respect', gives: ['respect', 0.2] }],
+  grow:     [{ name: 'More racks',      icon: 'product', gives: ['make', 0.12] },    { name: 'Top shelf',      icon: 'dirty',   gives: ['sell', 0.1] }],
+  front:    [{ name: 'Second lane',     icon: 'clean',   gives: ['wash', 0.12] },    { name: 'Quiet books',    icon: 'news',    gives: ['cost', -0.04] }],
+  stash:    [{ name: 'Deep cellar',     icon: 'product', gives: ['store', 0.15] },   { name: 'Steel door',     icon: 'vest',    gives: ['guard', 0.15] }],
+  workshop: [{ name: 'Night shift',     icon: 'weapons', gives: ['guns', 0.3] },     { name: 'Custom work',    icon: 'target',  gives: ['attack', 0.05] }],
+  deli:     [{ name: 'Open all night',  icon: 'clean',   gives: ['earn', 0.15] },    { name: 'Gossip counter', icon: 'news',    gives: ['guard', 0.08] }],
+  lookout:  [{ name: 'Cameras',         icon: 'target',  gives: ['guard', 0.12] },   { name: 'Scouts',         icon: 'rob',     gives: ['loot', 0.08] }],
+  barber:   [{ name: 'VIP chair',       icon: 'clean',   gives: ['earn', 0.15] },    { name: 'Fresh fades',    icon: 'respect', gives: ['respect', 0.12] }],
+  clinic:   [{ name: 'Night doctor',    icon: 'crew',    gives: ['heal', 0.15] },    { name: 'House calls',    icon: 'vest',    gives: ['risk', -0.2] }],
+  garage:   [{ name: 'Big vans',        icon: 'dirty',   gives: ['loot', 0.1] },     { name: 'Fast cars',      icon: 'car',     gives: ['back', 0.08] }],
+  club:     [{ name: 'Bottle service',  icon: 'clean',   gives: ['earn', 0.2] },     { name: 'Guest list',     icon: 'respect', gives: ['respect', 0.2] }],
+};
+export const canPick = (s, id) => s.lvl[id] >= PICK_AT && !(id in s.picks);
+export function choose(s, id, i) {
+  if (!canPick(s, id) || !PICKS[id][i]) return false;
+  s.picks[id] = i;
+  return true;
+}
+// The two sides of the block. Every next lot costs more and needs a higher Trap House, whichever side it is on. Paid in clean cash, yours at once.
+export const SIDES = { w: { name: 'Parking lot', street: 'right', gives: ['store', 0.06] }, h: { name: 'Ball court', street: 'left', gives: ['heal', 0.06] } };
+const DEEDS = [{ needs: 2, cost: 1200 }, { needs: 4, cost: 5000 }, { needs: 6, cost: 16000 }, { needs: 8, cost: 50000 }];
+export const lotsHad = (s) => s.layout.lots.w + s.layout.lots.h;
+export const nextLot = (s) => DEEDS[lotsHad(s)] ?? null;
+export function lotBlocked(s, side) {
+  if (s.layout.lots[side] >= LOTS) return 'max';
+  const { needs, cost } = nextLot(s);
+  return needs > s.lvl.trap ? 'locked' : cost > room(s).clean ? 'storage' : cost > s.res.clean ? 'cash' : null;
+}
+export function buyLot(s, side) {
+  if (!SIDES[side] || lotBlocked(s, side)) return false;
+  s.res.clean -= nextLot(s).cost;
+  s.layout.lots[side]++;
+  return true;
+}
+// The street. Its levels are in s.ups, with the crew upgrades: the same kind of job, paid in dirty cash.
+export const STREET = {
+  lights:  { name: 'Street lights', icon: 'lights',  gives: [['wash', 0.03], ['earn', 0.06]] },
+  walls:   { name: 'Walls',         icon: 'walls',   gives: [['guard', 0.04]] },
+  corners: { name: 'Corner boys',   icon: 'corners', gives: [['sell', 0.02]] },
+};
+const blockGives = (s) => [
+  ...Object.entries(s.picks).map(([id, i]) => ['', ...PICKS[id][i].gives]),
+  ...Object.entries(SIDES).map(([side, { gives: [what, by] }]) => ['', what, by * s.layout.lots[side]]),
+  ...Object.entries(STREET).flatMap(([id, { gives }]) => gives.map(([what, by]) => ['', what, by * s.ups[id]])),
+];
 
 // Every level after the first gives a skill point: at the top level that is enough for both trees and the signature skill.
 const noSkills = () => Object.fromEntries(Object.keys(CAPOS).map((id) => [id, { ...Object.fromEntries(CHARACTERS[id].trees.map((t) => [t, 0])), signature: 0 }]));
@@ -96,7 +145,8 @@ const help = (s, id) => (helped(s, id) ? 1 + BONUS : 1);
 export const growNow = (s) => growRate(s.lvl.grow) * help(s, 'grow') * edge(s, 'make');
 export const washNow = (s) => washRate(s.lvl.front) * help(s, 'front') * edge(s, 'wash');
 const fronts = (s, what) => Object.keys(FRONTS).reduce((n, id) => n + what(id, s.lvl[id]), 0);
-export const frontsNow = (s) => fronts(s, frontCash);
+export const frontsNow = (s) => fronts(s, frontCash) * edge(s, 'earn');
+export const gunsNow = (s) => gunRate(s.lvl.workshop) * edge(s, 'guns');
 export function place(s, id, spot) {
   if (!spot || !fits(s.layout, id, ...spot, s.lvl.trap)) return false;
   s.layout.at[id] = [...spot];
@@ -105,7 +155,7 @@ export function place(s, id, spot) {
 // Gives every building a spot it may stand on: for saves from before there was a map, and for spots that are no longer free.
 export function settle(s) {
   const was = parseLayout(s.layout) ?? newLayout(), { at } = was;
-  s.layout = { at: {}, cleared: [...was.cleared, ...buried(was, s.lvl.trap)] };
+  s.layout = { at: {}, cleared: [...was.cleared, ...buried(was, s.lvl.trap)], lots: was.lots };
   for (const id in SIZE) if (s.lvl[id] || job(s, id)) place(s, id, at[id]) || place(s, id, spots(s.layout, id, s.lvl.trap)[0]);
   return s;
 }
@@ -123,7 +173,7 @@ export const cost = (id, l) => Math.round(BUILDINGS[id].cost(l));
 export const price = (s, id) => Math.round(cost(id, s.lvl[id]) * edge(s, 'cost'));   // what this player pays for the next level
 export const buildMs = (id, l) => Math.round(BUILDINGS[id].secs(l)) * 1000;
 
-// Crew upgrades. s.ups holds their levels: gear as 'brass-weapon', and the two trainings of the whole crew. Paid in dirty cash, done by a right hand.
+// Crew upgrades. s.ups holds their levels: gear as 'brass-weapon', the two trainings of the whole crew, and the street. Paid in dirty cash, done by a right hand.
 export const GEAR = {
   weapon: { name: 'weapon', gives: [['attack', 0.05]], levels: ['Crowbar', 'Old revolver', 'Clean pistol', 'Pump gun', 'Gold-plated pair'] },
   vest:   { name: 'vest',   gives: [['back', 0.04], ['risk', -0.1]], levels: ['Padded jacket', 'Worn vest', 'Street vest', 'Heavy vest', 'Made to measure'] },
@@ -133,6 +183,7 @@ export const DRILLS = { gym: { name: 'Gym', by: 0.02 }, range: { name: 'Shooting
 export const UPS = {
   ...Object.fromEntries(Object.keys(DRILLS).map((id) => [id, { name: DRILLS[id].name, most: MAX_LEVEL, needs: (l) => l + 1, cost: (l) => 500 * 1.9 ** l, secs: (l) => 15 * 1.8 ** l }])),
   ...Object.fromEntries(['brass', 'fingers', 'echo'].flatMap((capo) => Object.keys(GEAR).map((slot) => [`${capo}-${slot}`, { name: `${CHARACTERS[capo].name}’s ${GEAR[slot].name}`, capo, slot, most: 5, needs: (l) => 2 * l + 1, cost: (l) => 300 * 3.4 ** l, secs: (l) => 30 * 3 ** l }]))),
+  ...Object.fromEntries(Object.keys(STREET).map((id) => [id, { name: STREET[id].name, street: true, most: 5, needs: (l) => 2 * l + 2, cost: (l) => 600 * 3.5 ** l, secs: (l) => 40 * 3 ** l }])),
 };
 export const upCost = (s, id) => Math.round(UPS[id].cost(s.ups[id]));
 export function upBlocked(s, id) {
@@ -397,6 +448,7 @@ export const newGame = (now) => ({
   loyal: { brass: 70, fingers: 70, echo: 70 },
   ups: Object.fromEntries(Object.keys(UPS).map((id) => [id, 0])),   // gear and training
   soldiers: {},    // who joined
+  picks: {},       // building -> which of its two choices at level 5
   skills: noSkills(),   // capo -> how many skills of each tree, and the signature skill
   rain: 0,         // when Brass Rain is ready again
   guide: 0,        // step of the guided start, null when it is over
@@ -408,7 +460,7 @@ export const crewMinutes = (s) => 30 / edge(s, 'heal') / clinicSpeed(s.lvl.clini
 function run(s, minutes) {
   const c = room(s);
   s.res.product = Math.min(c.product, s.res.product + growNow(s) * minutes);
-  s.res.weapons = Math.min(c.weapons, s.res.weapons + gunRate(s.lvl.workshop) * minutes);
+  s.res.weapons = Math.min(c.weapons, s.res.weapons + gunsNow(s) * minutes);
   s.res.respect += fronts(s, frontRespect) * minutes / 1440;
   // the Car Wash and the fronts fill the same room, side by side
   const wash = washNow(s), earn = frontsNow(s), space = Math.max(0, c.clean - s.res.clean);
@@ -517,6 +569,7 @@ export function parseSave(text) {
       && 'toolbox' in s.hands && Object.entries(s.hands).every(([hand, j]) => hand in HANDS && (j === null || ((j.id in BUILDINGS || j.id in CAPOS || j.id in UPS) && Number.isFinite(j.end) && j.ms > 0)));
     if (!ok) return null;
     s.skills = parseSkills(s);
+    s.picks = Object.fromEntries(Object.entries(s.picks ?? {}).filter(([id, i]) => id in PICKS && (i === 0 || i === 1) && s.lvl[id] >= PICK_AT));   // one that does not add up can be made again
     s.gangs = Object.fromEntries(Object.entries(blank.gangs).map(([id, g]) => [id, s.gangs?.[id] ?? g]));   // gangs added since this save join now
     return Object.values(s.gangs).every((g) => whole(g.res, blank.res) && whole(g.lvl, blank.gangs.bus.lvl)) ? settle(s) : null;
   } catch { return null; }
