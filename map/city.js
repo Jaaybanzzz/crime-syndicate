@@ -1,7 +1,8 @@
 // The city: 64 blocks in six districts, each in the colour of whoever holds it.
-import { iso, tile, quad, fill, path, box, outline, inside, plate } from './stage.js?v=1798871128';
-import { CITY, DISTRICTS, HOMES, seeded } from './layout.js?v=1798871128';
-import { load, outlined, paint, CHOSEN } from './block.js?v=1798871128';
+import { iso, tile, quad, fill, path, box, outline, inside, plate } from './stage.js?v=1798871858';
+import { CITY, DISTRICTS, HOMES, seeded } from './layout.js?v=1798871858';
+import { weather } from './air.js?v=1798871858';
+import { load, outlined, paint, CHOSEN } from './block.js?v=1798871858';
 
 export const COLOURS = {
   you: '#e8b64a', quiet: '#8e7cc3', velvet: '#b5487d', dock: '#3f7fb5', ninth: '#4f9a6b', glass: '#58b8c4', mercer: '#8a8f9c', night: '#4a55a8',
@@ -55,6 +56,7 @@ export function createCity({ owner, rank, grudges, onPick }) {
         if (on && !art) { path(c, quad(x + 0.1, y + 0.1, U - 0.2, U - 0.2)); c.strokeStyle = '#fff'; c.lineWidth = 2; c.stroke(); }
         if (!art && id in grudges()) { path(c, quad(x + 0.1, y + 0.1, U - 0.2, U - 0.2)); c.strokeStyle = `rgba(255,70,60,${0.65 + 0.35 * Math.sin(t * 4)})`; c.lineWidth = 4; c.stroke(); }
       }
+      weather(c, t);
     },
     labels(c, toScreen, zoom) {
       tags = [];

@@ -1,9 +1,10 @@
-// What makes the block feel real: soft shadows, weeds in the wind, wet road, fog, steam, things in the air, and gun shots.
+// What makes the block feel real: soft shadows, weeds in the wind, wet road, fog, steam, things in the air, gun shots, rain and the time of day.
 // Every look has its own switch here. Soft shapes are painted once on a small canvas and then drawn as a picture, which a phone can do fast.
-import { iso, quad, path } from './stage.js?v=1798871128';
-import { seeded } from './layout.js?v=1798871128';
+import { iso, quad, path } from './stage.js?v=1798871858';
+import { seeded } from './layout.js?v=1798871858';
 
-export const LOOKS = { shadows: true, weeds: true, puddles: true, fog: true, steam: true, sparks: true };
+export const LOOKS = { shadows: true, weeds: true, puddles: true, fog: true, steam: true, sparks: true, rain: true, sky: true };
+export const force = { hour: null, rain: null };   // for tests and pictures: the hour (0 to 24) and how hard it rains (0 to 1)
 const still = matchMedia('(prefers-reduced-motion: reduce)');
 const made = {};
 function once(key, w, h, draw) {
@@ -29,6 +30,50 @@ export function footing(c, { x, y, s }) {
   c.globalAlpha = 0.75; c.drawImage(p, px - w / 2 + 5, py - h + 25, w, h); c.globalAlpha = 1;
 }
 
+// ---- the sky: dawn and dusk come by the player's own clock; at night the pictures are as they were painted. Light at the top and at the bottom of the screen
+const SKY = [[0, 0, 0], [0, 0, 0]], DAWN = [[78, 66, 92], [40, 60, 92]], DUSK = [[110, 56, 30], [70, 38, 76]], HOURS = [[0, SKY], [5, SKY], [7.5, DAWN], [18.5, DUSK], [21.5, SKY], [24, SKY]];
+function light() {
+  const now = new Date(), h = force.hour ?? now.getHours() + now.getMinutes() / 60, i = HOURS.findIndex(([to]) => h < to), [a, from] = HOURS[i - 1], [b, to] = HOURS[i], k = (h - a) / (b - a);
+  return from.map((rgb, n) => rgb.map((v, j) => Math.round(v + (to[n][j] - v) * k)));
+}
+// one stretch of 20 minutes in four is wet, the same one for everybody; it takes half a minute to start and to stop
+const SPELL = 1200e3;
+export function raining() {
+  if (!LOOKS.rain) return 0;
+  if (force.rain !== null) return force.rain;
+  const now = Date.now(), wetAt = (n) => seeded('rain' + n)() < 0.25, n = Math.floor(now / SPELL), into = now % SPELL / 30e3, left = SPELL / 30e3 - into;
+  return wetAt(n) ? Math.min(1, wetAt(n - 1) ? 1 : into, wetAt(n + 1) ? 1 : left) : 0;
+}
+const dice = (n) => { const v = Math.sin(n * 127.1) * 43758.5453; return v - Math.floor(v); };
+// over the whole screen, also outside the map, so no edge shows
+export function weather(c, t) {
+  const { width: w, height: h } = c.canvas, u = Math.min(devicePixelRatio || 1, 2), rain = raining();
+  c.save(); c.setTransform(1, 0, 0, 1, 0, 0);
+  if (LOOKS.sky) {
+    const [up, down] = light();
+    if (Math.max(...up, ...down)) { const g = c.createLinearGradient(0, 0, 0, h); g.addColorStop(0, `rgb(${up})`); g.addColorStop(1, `rgb(${down})`); c.fillStyle = g; c.globalCompositeOperation = 'color-dodge'; c.fillRect(0, 0, w, h); c.globalCompositeOperation = 'screen'; c.globalAlpha = 0.16; c.fillRect(0, 0, w, h); c.globalCompositeOperation = 'source-over'; }   // dodge makes what is there brighter and keeps black black; the little screen on top is the haze
+  }
+  if (rain) {
+    c.globalAlpha = 0.16 * rain; c.fillStyle = '#0a1422'; c.fillRect(0, 0, w, h);
+    if (!still.matches) for (const [n, long, speed, alpha, thick] of [[170, 20, 900, 0.3, 0.9], [80, 38, 1400, 0.42, 1.4]]) {   // far drops and near ones
+      c.globalAlpha = alpha * rain; c.strokeStyle = '#c4d6f2'; c.lineWidth = thick * u; c.beginPath();
+      for (let i = 0; i < n; i++) { const fall = (dice(i + n) * (h + 80 * u) + t * speed * u) / (h + 80 * u), y = fall % 1 * (h + 80 * u) - 40 * u, x = dice(i * 3 + Math.floor(fall) * 7 + n) * w * 1.1; c.moveTo(x, y); c.lineTo(x - long * 0.16 * u, y + long * u); }
+      c.stroke();
+    }
+  }
+  c.restore();
+}
+// where drops hit the ground: small rings on the street, the sidewalk and the front of the lot
+export function splashes(c, far, t) {
+  const rain = raining(); if (!rain || still.matches) return;
+  c.strokeStyle = '#cfe0fa'; c.lineWidth = 0.7;
+  for (let i = 0; i < 90 * rain; i++) {
+    const p = t * 2.4 + dice(i) * 9, n = Math.floor(p), k = p - n, d = dice(i + n * 13) * far, off = 1.5 - dice(i * 5 + n * 3) * 6, [x, y] = i % 2 ? iso(d, off) : iso(off, d);
+    c.globalAlpha = 0.5 * (1 - k); c.beginPath(); c.ellipse(x, y, 1 + k * 5, 0.5 + k * 2.5, 0, 0, 7); c.stroke();
+  }
+  c.globalAlpha = 1;
+}
+
 // ---- weeds between the slabs: two colours, each one path
 const GREENS = ['#2f4226', '#4d5734'];
 export function weeds(c, l, free, t) {
@@ -52,10 +97,11 @@ const blob = (k) => Array.from({ length: 30 }, (_, i) => { const a = i / 30 * Ma
 // art(along, right): the picture of the building that stands there, if there is one: { art, x, y, colour }
 export function wet(c, far, lamps, art, t) {
   if (!LOOKS.puddles) return;
+  const rain = raining();
   for (const right of [true, false]) {
     const at = (d, off) => (right ? iso(d, off) : iso(off, d)), m = right ? -0.5 : 0.5;
     c.save(); c.globalCompositeOperation = 'lighter';
-    for (const d of lamps) { const [x, y] = at(d, -2); c.globalAlpha = 0.42; c.drawImage(spot('#a8703a'), x - 15, y - 30, 30, 84); }   // every lamp draws a streak on wet asphalt
+    for (const d of lamps) { const [x, y] = at(d, -2); c.globalAlpha = 0.42 + 0.35 * rain; c.drawImage(spot('#a8703a'), x - 15, y - 30, 30, 84 + 40 * rain); }   // every lamp draws a streak on wet asphalt
     c.restore();
     for (const [k, [d, off, w, h]] of PUDDLES.entries()) {
       if (d > far - 2) continue;
@@ -70,7 +116,7 @@ export function wet(c, far, lamps, art, t) {
       }
       blot(c, '#ffca85', x + 9 + Math.sin(t * 1.3 + k) * 1.5, y, 9, 70, 0.3);
       c.globalAlpha = 0.1; c.strokeStyle = '#cfe2ff'; c.lineWidth = 0.7; c.beginPath();
-      const ring = (t * 0.5 + k * 0.37) % 1; c.globalAlpha = 0.22 * (1 - ring); c.ellipse(x - 8, y - 2, ring * 16, ring * 8, 0, 0, 7); c.stroke();   // a drop falls in
+      const ring = (t * 0.5 + k * 0.37) % 1; if (!rain) { c.globalAlpha = 0.22 * (1 - ring); c.ellipse(x - 8, y - 2, ring * 16, ring * 8, 0, 0, 7); c.stroke(); }   // a drop falls in; in the rain splashes() does it
       c.restore();
       c.globalAlpha = 0.16; c.strokeStyle = '#8b9bb5'; c.lineWidth = 0.6; path(c, round); c.stroke(); c.globalAlpha = 1;
     }
@@ -89,7 +135,7 @@ export function createAir() {
       const w = x1 - x0;
       for (const [k, speed, high, alpha] of [[0, 7, 0.55, 0.34], [1, -11, 0.3, 0.26]]) {
         const step = w * 0.75, x = x0 - step + (((t * speed + k * 300) % step) + step) % step;
-        c.globalAlpha = alpha; for (let i = 0; i < 3; i++) c.drawImage(p, x + i * step, y0 + (y1 - y0) * high + Math.sin(t * 0.2 + k) * 8, step * 1.25, (y1 - y0) * 0.62);
+        c.globalAlpha = alpha * (1 + 0.5 * raining()); for (let i = 0; i < 3; i++) c.drawImage(p, x + i * step, y0 + (y1 - y0) * high + Math.sin(t * 0.2 + k) * 8, step * 1.25, (y1 - y0) * 0.62);
       }
       c.globalAlpha = 1;
     },

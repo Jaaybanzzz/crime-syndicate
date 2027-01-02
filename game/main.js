@@ -1,11 +1,11 @@
-import * as R from './rules.js?v=1798871128';
-import { icon } from './icons.js?v=1798871128';
-import { GUIDE, GUIDE_END, moveGuide } from './guide.js?v=1798871128';
-import { createWorld } from './world.js?v=1798871128';
-import { sound, soundOn, setSound } from './sound.js?v=1798871128';
-import { createOnline } from './online.js?v=1798871128';
-import { CHARACTERS, EFFECTS, HANDS, SOLDIERS, TREES } from './characters.js?v=1798871128';
-import { FROM, LOTS, land, nextLand } from '../map/layout.js?v=1798871128';
+import * as R from './rules.js?v=1798871858';
+import { icon } from './icons.js?v=1798871858';
+import { GUIDE, GUIDE_END, moveGuide } from './guide.js?v=1798871858';
+import { createWorld } from './world.js?v=1798871858';
+import { sound, soundOn, setSound } from './sound.js?v=1798871858';
+import { createOnline } from './online.js?v=1798871858';
+import { CHARACTERS, EFFECTS, HANDS, SOLDIERS, TREES } from './characters.js?v=1798871858';
+import { FROM, LOTS, land, nextLand } from '../map/layout.js?v=1798871858';
 
 const KEY = 'crime-syndicate';
 const $ = (id) => document.getElementById(id);

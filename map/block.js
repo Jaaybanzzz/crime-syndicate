@@ -1,9 +1,9 @@
 // One block: yours, or a rival's when you visit. Stand-in shapes until the real pictures exist.
-import { iso, tile, quad, fill, path, box, outline, inside, plate } from './stage.js?v=1798871128';
-import { SIZE, JUNK, MOST, LOT, LOTS, land, junkLeft, fits, offers, PAIRS, touching, seeded } from './layout.js?v=1798871128';
-import { BUILDINGS } from '../game/rules.js?v=1798871128';
-import { icon } from '../game/icons.js?v=1798871128';
-import { shadow, footing, weeds, wet, createAir } from './air.js?v=1798871128';
+import { iso, tile, quad, fill, path, box, outline, inside, plate } from './stage.js?v=1798871858';
+import { SIZE, JUNK, MOST, LOT, LOTS, land, junkLeft, fits, offers, PAIRS, touching, seeded } from './layout.js?v=1798871858';
+import { BUILDINGS } from '../game/rules.js?v=1798871858';
+import { icon } from '../game/icons.js?v=1798871858';
+import { shadow, footing, weeds, wet, splashes, weather, createAir } from './air.js?v=1798871858';
 
 const SIDES = {   // left side, right side, roof, sign
   trap: ['#5b3a35', '#7a4d42', '#3d2d2e', '#ff5b4d'],
@@ -457,6 +457,7 @@ export function createBlock({ lvl, layout, state = () => ({}), onPick, readOnly 
       }
       smoke(c, dt);
       if (!ghost) air.fog(c, scene.bounds(), t);
+      splashes(c, far(), t); weather(c, t);
       air.search(c, scene.bounds(), t, dt);
       air.bangs(c, dt);
     },

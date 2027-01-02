@@ -1,6 +1,6 @@
 // Game rules only: no page, no clock of its own, so test.mjs can run them.
-import { SIZE, FROM, LOTS, PAIRS, BONUS, newLayout, parseLayout, fits, spots, touching, junkLeft, junkPay, buried } from '../map/layout.js?v=1798871128';
-import { CHARACTERS, HANDS, SOLDIERS, TREES } from './characters.js?v=1798871128';
+import { SIZE, FROM, LOTS, PAIRS, BONUS, newLayout, parseLayout, fits, spots, touching, junkLeft, junkPay, buried } from '../map/layout.js?v=1798871858';
+import { CHARACTERS, HANDS, SOLDIERS, TREES } from './characters.js?v=1798871858';
 export const MAX_LEVEL = 10;
 const HOUR = 3600000;
 export const PRICE = 6;   // low enough that selling alone does not keep the Car Wash full: robbing has to be worth it

@@ -1,11 +1,11 @@
 // Puts the map (../map) behind the menus. It holds no game state of its own: everything it changes goes through rules.js.
-import * as R from './rules.js?v=1798871128';
-import { HANDS } from './characters.js?v=1798871128';
-import { shape } from './icons.js?v=1798871128';
-import { SIZE, PAIRS, fits, offers, touching, rivalLayout, turf, HOMES } from '../map/layout.js?v=1798871128';
-import { createStage } from '../map/stage.js?v=1798871128';
-import { createBlock } from '../map/block.js?v=1798871128';
-import { createCity } from '../map/city.js?v=1798871128';
+import * as R from './rules.js?v=1798871858';
+import { HANDS } from './characters.js?v=1798871858';
+import { shape } from './icons.js?v=1798871858';
+import { SIZE, PAIRS, fits, offers, touching, rivalLayout, turf, HOMES } from '../map/layout.js?v=1798871858';
+import { createStage } from '../map/stage.js?v=1798871858';
+import { createBlock } from '../map/block.js?v=1798871858';
+import { createCity } from '../map/city.js?v=1798871858';
 
 // a piece of photo paper pinned over a building; what is drawn next goes on it, from the middle of its top edge, until restore()
 function card(c, x, y, w, h, turn) {
