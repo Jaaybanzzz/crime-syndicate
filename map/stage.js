@@ -29,7 +29,7 @@ export function inside(pts, px, py) {
 export function createStage(canvas) {
   const c = canvas.getContext('2d'), still = matchMedia('(prefers-reduced-motion: reduce)');
   const cam = { x: 0, y: 0, z: 1 }, fingers = new Map();
-  let scene = null, w = 1, h = 1, dpr = 1, glide = null, grabbed = false, moved = 0, pinch = null, last = 0, before = null, aim = null;   // before: how the map lay until reveal moved it; aim: where it is going on its own
+  let scene = null, w = 1, h = 1, dpr = 1, glide = null, asleep = false, grabbed = false, moved = 0, pinch = null, last = 0, before = null, aim = null;   // before: how the map lay until reveal moved it; aim: where it is going on its own
 
   const toWorld = (sx, sy) => [(sx - w / 2) / cam.z + cam.x, (sy - h / 2) / cam.z + cam.y];
   const toScreen = ([x, y]) => [(x - cam.x) * cam.z + w / 2, (y - cam.y) * cam.z + h / 2];
@@ -93,7 +93,7 @@ export function createStage(canvas) {
 
   function frame(now) {
     requestAnimationFrame(frame);
-    if (!scene || now - last < 30) return;   // about 30 pictures a second is plenty, and kind to the battery
+    if (!scene || asleep || now - last < 30) return;   // about 30 pictures a second is plenty, and kind to the battery
     const dt = Math.min(0.1, (now - last) / 1000);
     last = now;
     if (glide && !fingers.size) {
@@ -117,6 +117,7 @@ export function createStage(canvas) {
   requestAnimationFrame(frame);
 
   return {
+    sleep(on) { asleep = on; },   // while something covers the whole map
     show(next) {
       size();
       scene = next; glide = before = aim = null; fingers.clear();

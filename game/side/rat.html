@@ -1,0 +1,578 @@
+<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover"><title>The Rat</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Courier+Prime:wght@400;700&family=Permanent+Marker&family=Special+Elite&family=Stardos+Stencil:wght@700&display=swap" media="print" onload="this.media='all'">
+<link rel="stylesheet" href="../style.css?v=1798904575"><link rel="stylesheet" href="kit.css?v=1798904575">
+<style>
+.phone { --pad: 10px; }
+.top { z-index: 5; padding: 8px var(--pad) 6px; background: linear-gradient(#0b0a08, #1b1610); box-shadow: 0 3px 8px rgb(0 0 0 / .6); }
+#purse i { width: 15px; height: 19px; border-radius: 1px; background: linear-gradient(#f1e6c6 0 62%, #8f2519 62%); box-shadow: 0 1px 2px #000; transition: opacity .3s, translate .3s; }   /* a matchbook for every favour */
+#purse i.spent { opacity: .2; translate: 0 4px; }
+/* the cork board */
+#board { position: relative; flex: 1; min-height: 0; display: flex; flex-direction: column; gap: 8px; padding: 8px var(--pad) 6px; background: radial-gradient(ellipse at 50% 12%, rgb(255 226 160 / .42), transparent 55%), radial-gradient(ellipse at 50% 40%, transparent 50%, rgb(20 10 0 / .6)), url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='220' height='220'%3E%3Cfilter id='c'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.42' numOctaves='3' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 .22 0 0 0 0 .12 0 0 0 0 .04 1.7 0 0 0 -.72'/%3E%3C/filter%3E%3Crect width='220' height='220' filter='url(%23c)'/%3E%3C/svg%3E"), #a9753f; }
+#strings { position: absolute; z-index: 3; inset: 0; width: 100%; height: 100%; pointer-events: none; }
+#head { display: grid; grid-template-columns: 1fr 84px 1fr; align-items: center; gap: 12px; }
+#head .slip { padding: 9px 8px 7px; background: var(--sheet); color: var(--ink); box-shadow: var(--drop); font: 700 13px/1.25 var(--plain); }
+#head .slip:first-child { rotate: -2deg; }
+#head .slip:last-child { rotate: 1.6deg; }
+#head .slip b { display: block; font: 700 17px/1.1 var(--stencil); text-transform: uppercase; }
+#crowe { position: relative; z-index: 4; width: 84px; padding: 4px 4px 3px; rotate: 1deg; background: #efe7d2; color: var(--ink); box-shadow: var(--drop); text-align: center; font: 400 14px/1.1 var(--marker); }
+#crowe img { display: block; width: 76px; height: 66px; object-fit: cover; object-position: 50% 28%; }
+#crowe::before { content: ''; position: absolute; left: 50%; top: -3px; width: 14px; height: 14px; margin-left: -7px; border-radius: 50%; background: radial-gradient(circle at 35% 28%, #fff, #2f5686 35%, #0a1322); box-shadow: 3px 5px 3px rgb(0 0 0 / .4); }
+#six { flex: 1; min-height: 0; display: grid; grid: 1fr 1fr / repeat(6, 1fr); gap: 12px 10px; }
+.mug { position: relative; grid-column: span 2; display: flex; flex-direction: column; min-width: 0; min-height: 0; padding: 5px 5px 4px; border: 0; background: #efe7d2; color: var(--ink); box-shadow: var(--drop); cursor: pointer; rotate: var(--tilt); touch-action: manipulation; transition: filter .3s; }
+.of4 .mug { grid-column: span 3; }
+.of5 .mug:nth-child(4) { grid-column: 2 / span 2; }
+.mugshot { position: relative; flex: 1; min-height: 0; display: block; }
+.mugshot img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; object-position: 50% 22%; }
+.mug > b { padding: 3px 0 2px; font: 400 17px/1.1 var(--marker); }
+.nights { position: absolute; left: 0; right: 0; bottom: 3px; display: grid; justify-items: center; gap: 2px; }
+em.alone, em.seen { padding: 3px 5px 1px; border: 2px solid; background: #efe7d2; color: #a3271b; font: 700 14px/1 var(--stencil); text-transform: uppercase; white-space: nowrap; }
+em.seen { background: #dfe3e2; color: var(--blue); }
+.nights em { box-shadow: 0 1px 4px rgb(0 0 0 / .6); animation: slam .22s cubic-bezier(.5, 0, 1, .6) backwards; }
+.nights em[hidden] { display: none; }
+.facts { display: flex; justify-content: center; gap: 4px; }
+.fact { flex: 1; max-width: 62px; min-width: 0; display: grid; justify-items: center; padding: 3px 0 2px; border: 1.5px solid #2b261c; border-radius: 3px; background: #2b261c; --hole: #2b261c; color: #f6efdb; }
+.fact.no { border: 1.5px dashed #a3946d; background: none; --hole: #efe7d2; color: #6a5e40; }
+.fact svg, .clue > svg { display: block; width: 30px; height: 26px; fill: currentColor; overflow: visible; }
+.slash { fill: none; stroke: #5d5238; stroke-width: 2.4; stroke-linecap: round; }
+.fact i { font: 700 12px/1.15 var(--plain); letter-spacing: -.06em; }
+.of5 .fact i, .of6 .fact i { display: none; }
+.of5 .facts, .of6 .facts { gap: 3px; }
+.of5 .fact svg, .of6 .fact svg { width: 22px; height: 22px; }
+.mark { outline: 3px solid #e0a21b; outline-offset: 0; }
+@media (min-height: 700px) { .of4 .mug > b { font-size: 21px; } .of4 .fact svg { height: 32px; width: 36px; } .of4 .fact i { font-size: 13px; } .of4 em { font-size: 18px; } }
+.mug .x { position: absolute; inset: 0; z-index: 2; width: 100%; height: 100%; overflow: visible; pointer-events: none; }
+.x path { fill: none; stroke: #c4211a; stroke-width: 5; stroke-linecap: round; stroke-dasharray: 1; stroke-dashoffset: 1; filter: url(#rough); opacity: 0; }
+.mug.out .x path { opacity: .9; stroke-dashoffset: 0; animation: draw .17s linear backwards; }
+.mug.out .x path + path { animation-delay: .2s; }
+@keyframes draw { from { stroke-dashoffset: 1; } }
+.mug.out > :not(.x) { filter: grayscale(1); opacity: .55; }
+.mug.out { background: #a59d89; }
+.mug.out .mark { outline: 0; }
+.mug.gone { visibility: hidden; }
+.mug:focus-visible { outline: 3px solid var(--mustard); outline-offset: 3px; }
+.choosing .mug:not(.out) { outline: 5px solid #c4211a; animation: ask 1s ease-in-out infinite alternate; }
+.choosing #say { background: #a3271b; color: var(--type); font-size: 17px; }
+.choosing #clues { opacity: .45; }
+@keyframes ask { to { transform: scale(1.035); } }
+/* clues: sealed envelopes, then slips of paper */
+#clues { display: grid; grid-template-columns: repeat(var(--n), 1fr); gap: 7px; }
+.clue { position: relative; min-width: 0; min-height: 58px; padding: 5px 3px 4px; display: grid; justify-items: center; align-content: center; gap: 2px; border: 0; background: linear-gradient(168deg, rgb(255 255 255 / .3) 0 34%, rgb(70 40 0 / .28) 35%, transparent 42%), var(--kraft); color: var(--ink); box-shadow: var(--drop); text-align: center; cursor: pointer; }
+.clue b { font: 700 13px/1.1 var(--plain); letter-spacing: -.07em; }
+.clue u { position: absolute; top: -6px; right: -4px; width: 22px; height: 22px; border-radius: 50%; background: radial-gradient(circle at 50% 50%, #7c1c12 0 5px, #c2402f 6px, #a02a1c 8px, #8f2519); box-shadow: 0 1px 2px #000; }   /* wax seal */
+#clues.first .clue { outline: 3px solid var(--mustard); }
+#clues.first u { animation: seal .7s ease-in-out infinite alternate; }
+@keyframes seal { to { scale: 1.3; } }
+.clue.open { background: var(--sheet); --hole: #dfd2b2; }
+.clue .fact { width: 54px; } .clue .fact i { display: none; }
+.clue em { font-size: 13px; padding-inline: 2px; white-space: normal; }
+.clue.struck::after { content: ''; position: absolute; inset: 0; background: linear-gradient(to top right, transparent 47%, #c4211a 48% 52%, transparent 53%), linear-gradient(to bottom right, transparent 47%, #c4211a 48% 52%, transparent 53%); }
+.clue:disabled { filter: brightness(.62); cursor: default; }
+.clue:focus-visible { outline: 3px solid var(--mustard); }
+@media (min-height: 700px) { .clue { min-height: 76px; } #board { gap: 13px; } .of4 ~ #clues b { font-size: 15px; } .clue em { font-size: 14px; } }
+#say { z-index: 4; flex: none; display: grid; align-items: center; min-height: 44px; margin: 0 var(--pad); padding: 6px 10px 5px; translate: 0 -4px; background: var(--sheet); color: var(--ink); box-shadow: var(--drop); font: 400 15px/1.2 var(--typed); }
+#tools { z-index: 4; flex: none; display: grid; padding: 2px var(--pad) calc(var(--safe-b) - 2px); }
+#pencil { position: absolute; z-index: 9; left: 0; top: 0; width: 15px; height: 92px; margin: -92px 0 0 -7px; transform-origin: 50% 100%; pointer-events: none; opacity: 0; background: linear-gradient(90deg, rgb(255 255 255 / .35), transparent 40%, rgb(0 0 0 / .35)), linear-gradient(#d9a59a 0 9%, #b9bec2 9% 15%, #b8271c 15% 82%, #e2c08f 82%); clip-path: polygon(0 0, 100% 0, 100% 82%, 50% 100%, 0 82%); }
+/* a clue under the glass */
+.card.look { width: calc(100% - 20px); max-width: 372px; padding: 14px; overflow: hidden; }
+.card.look > * { margin-bottom: 10px; }
+.card.look > :last-child { margin: 0; }
+#doc { position: relative; height: 236px; touch-action: none; cursor: grab; user-select: none; -webkit-user-select: none; }
+.sheet { position: absolute; inset: 0; overflow: hidden; background: #f3ecd8; color: #2a2417; box-shadow: 0 1px 5px rgb(0 0 0 / .6); font: 400 15px/1.4 var(--typed); animation: pull .35s cubic-bezier(.2, 1.3, .5, 1) backwards; }
+@keyframes pull { from { transform: translateY(70px) rotate(5deg); opacity: 0; } }
+.glass .sheet { animation: none; }
+.tiny { font: 700 12px/1 var(--plain); filter: blur(2.1px); opacity: .62; white-space: nowrap; }
+.glass .tiny { filter: none; opacity: 1; }
+.sheet > .tiny { position: absolute; }
+.lens { position: absolute; z-index: 3; left: 0; top: 0; width: 132px; height: 132px; margin: -66px 0 0 -66px; pointer-events: none; }
+.lens::before { content: ''; position: absolute; left: 50%; top: 50%; width: 17px; height: 76px; margin-left: -8px; transform-origin: 50% 0; transform: rotate(-38deg) translateY(62px); border-radius: 3px 3px 9px 9px; background: linear-gradient(90deg, #6b4526, #2c1a0c 75%); box-shadow: 4px 6px 8px rgb(0 0 0 / .45); }
+.lens::before { transition: transform .3s; }
+.lens.up::before { transform: rotate(-142deg) translateY(62px); }
+.glass { position: absolute; inset: 0; overflow: hidden; border-radius: 50%; background: #111; box-shadow: 0 8px 16px rgb(0 0 0 / .5); }
+.glass > div { position: absolute; left: 0; top: 0; height: 236px; transform-origin: 0 0; }
+.lens::after { content: ''; position: absolute; inset: 0; border-radius: 50%; border: 8px solid #b98d3e; border-color: #e6c67a #8c6526 #5d4116 #c99d4a; box-shadow: inset 0 0 14px rgb(0 0 0 / .55), inset 10px 12px 18px rgb(255 255 255 / .35); }
+.lens.got::after { animation: hit .35s; }
+@keyframes hit { 40% { scale: 1.1; } }
+.ring { position: absolute; overflow: visible; pointer-events: none; }
+.ring ellipse { fill: none; stroke: #c4211a; stroke-width: 3; stroke-linecap: round; stroke-dasharray: 1.1; animation: draw1 .4s linear backwards; }
+@keyframes draw1 { from { stroke-dasharray: 0 1.1; } }
+.found { min-height: 46px; font: 400 17px/1.3 var(--typed); }
+.doc-phone ul { margin: 0; padding: 0 12px; list-style: none; }
+.card .doc-phone li { display: grid; grid-template-columns: 52px 1fr auto; min-height: 40px; border-bottom: 1px dashed #b5a67e; font: 400 15px/1 var(--typed); }
+.doc h3 { margin: 0; padding: 12px 12px 8px; font: 700 18px/1 var(--stencil); text-transform: uppercase; }
+.doc-car, .doc-owes { background: linear-gradient(90deg, rgb(0 0 0 / .06), transparent 12% 88%, rgb(0 0 0 / .08)), #f6f3ea; text-align: center; font-family: var(--plain); }
+.doc-car big { display: block; margin: 4px 0; font: 700 34px/1.1 var(--plain); }
+.doc-car .bar0 { display: block; width: 170px; height: 34px; margin: 10px auto 0; background: repeating-linear-gradient(90deg, #222 0 2px, transparent 2px 5px, #222 5px 9px, transparent 9px 11px, #222 11px 12px, transparent 12px 17px); }
+.doc-left { background: repeating-linear-gradient(transparent 0 31px, rgb(50 80 130 / .3) 31px 32px), #f0e6c8; clip-path: polygon(0 0, 100% 0, 100% 88%, 93% 94%, 86% 88%, 76% 97%, 66% 90%, 55% 98%, 43% 91%, 31% 99%, 22% 91%, 11% 97%, 0 90%); }
+.doc-left p { padding: 26px 20px 0 28px; rotate: -3deg; font: 400 24px/1.36 var(--marker); color: #22305c; }
+.doc-left .smear { text-shadow: 7px 1px 3px rgb(34 48 92 / .55), 16px 2px 6px rgb(34 48 92 / .4), 28px 3px 9px rgb(34 48 92 / .3); }
+.doc-smokes { background: radial-gradient(circle at 30% 20%, #6d4a2a, #3a2412); color: #f1e6c6; }
+.doc-smokes svg, .doc-glasses svg { position: absolute; inset: 0; width: 100%; height: 100%; }
+.doc-hat p { width: 52%; padding: 0 4px 0 12px; }
+.doc-hat svg { position: absolute; right: 4px; top: 20px; width: 150px; height: 196px; }
+.doc-owes big { display: block; margin: 26px 0 4px; font: 400 40px/1.1 var(--marker); color: #22305c; }
+.doc-owes .stamp { margin-top: 12px; font-size: 26px; }
+.doc-glasses { background: #20272a; color: #dfe9e6; }
+.doc-glasses::after { content: ''; position: absolute; inset: 0; background: repeating-linear-gradient(rgb(0 0 0 / .34) 0 2px, transparent 2px 4px), radial-gradient(transparent 50%, rgb(0 0 0 / .6)); }
+/* the big moment */
+#scene { position: absolute; inset: 0; z-index: 20; display: grid; place-items: center; align-content: center; gap: 20px; overflow: hidden; background: radial-gradient(ellipse at 50% 45%, transparent, #060504 75%), repeating-linear-gradient(transparent 0 25px, #0a0705 25px 28px), repeating-linear-gradient(90deg, transparent 0 61px, #0a0705 61px 64px), #33221a; color: var(--type); animation: fade .35s; }
+@keyframes fade { from { opacity: 0; } }
+#scene::before { content: ''; position: absolute; left: 50%; top: 54px; width: 620px; height: 720px; margin-left: -310px; transform-origin: 50% -54px; background: linear-gradient(rgb(255 228 158 / .75), rgb(255 214 130 / .28) 55%, transparent 92%); clip-path: polygon(43% 0, 57% 0, 96% 100%, 4% 100%); animation: swing 2.6s ease-in-out infinite alternate; }
+#scene::after { content: ''; position: absolute; left: 50%; top: -6px; width: 120px; height: 66px; margin-left: -60px; transform-origin: 50% 0; background: radial-gradient(ellipse 30px 9px at 50% 62px, #fffbe6 80%, transparent), linear-gradient(#0c0c0c, #0c0c0c) 50% 0 / 3px 30px no-repeat, linear-gradient(90deg, #1d3a30, #47806a 45%, #122720) 0 28px / 100% 34px no-repeat; clip-path: polygon(48% 0, 52% 0, 52% 42%, 62% 42%, 100% 92%, 78% 100%, 22% 100%, 0 92%, 38% 42%, 48% 42%); animation: swing 2.6s ease-in-out infinite alternate; }
+@keyframes swing { from { transform: rotate(-5deg); } to { transform: rotate(5deg); } }
+.suspect { position: relative; width: 236px; padding: 10px 10px 0; background: #efe7d2; color: var(--ink); box-shadow: 0 16px 40px #000; text-align: center; font: 400 26px/1.7 var(--marker); animation: come 1.1s cubic-bezier(.2, .7, .3, 1) backwards; }
+@keyframes come { from { transform: scale(.5) rotate(-7deg); } }
+.suspect img { display: block; width: 216px; height: 226px; object-fit: cover; }
+.suspect .stamp { position: absolute; left: 50%; top: 38%; translate: -50% 0; margin: 0; padding: 8px 14px 4px; border-width: 6px; background: rgb(239 231 210 / .78); font-size: 46px; rotate: -12deg; animation: slam .2s cubic-bezier(.5, 0, 1, .6) backwards; white-space: nowrap; }
+.suspect .stamp:not(.bad) { font-size: 34px; }
+@keyframes slam { from { transform: scale(3.4); opacity: 0; } }
+.suspect.walk { transform: translateX(150%) rotate(14deg); transition: transform 1s cubic-bezier(.6, 0, .9, .5); }
+.jolt { animation: jolt .32s; }
+@keyframes jolt { 20% { translate: -9px 6px; } 45% { translate: 8px -5px; } 70% { translate: -4px 3px; } }
+.line { position: relative; min-height: 56px; width: min(330px, 90%); text-align: center; font: 400 20px/1.35 var(--typed); text-shadow: 0 2px 4px #000; }
+#scene.bus { display: block; background: #0d1018; }
+#scene.bus::before, #scene.bus::after { display: none; }
+.world { position: absolute; left: 0; top: 0; width: 640px; height: 1180px; transform-origin: 0 0; transition: transform 1.5s cubic-bezier(.5, 0, .2, 1); background: url(art/rat-street.webp) 0 0 / 640px 1180px; }
+.world > img { position: absolute; left: 0; top: 0; width: 640px; height: 1180px; }
+.ride { position: absolute; left: -48px; top: 271px; width: 704px; height: 528px; }
+.ride.idle { animation: idle .17s linear infinite alternate; }
+@keyframes idle { to { translate: 0 .5px; } }
+.ride > img { display: block; width: 100%; height: 100%; }
+.ride > .near { position: absolute; left: 285px; top: 130px; width: 140px; height: 280px; }
+.ride.off { transform: translate(-760px, -380px); transition: transform 1.9s cubic-bezier(.6, 0, .9, .6); }
+.seat { position: absolute; left: 328.2px; top: 237.1px; width: 53.6px; height: 38.3px; overflow: hidden; transform-origin: 0 0; transform: skewY(26.57deg); background: #121b30; }
+.seat img { display: block; width: 54px; height: 54px; margin-top: -5px; filter: brightness(1.18); }
+.seat::after { content: ''; position: absolute; inset: 0; background: linear-gradient(115deg, rgb(255 255 255 / .28) 12%, transparent 13% 24%, rgb(255 255 255 / .15) 25% 31%, transparent 32%), linear-gradient(transparent 70%, rgb(10 30 36 / .6)); }
+#rain { position: absolute; inset: 0; width: 100%; height: 100%; }
+#scene.bus .line { position: absolute; left: 50%; top: 0; translate: -50% 0; width: 100%; padding: 46px 28px 50px; background: linear-gradient(rgb(6 8 13 / .92) 45%, transparent); font-size: 22px; }
+#scene.bus .stamp { position: absolute; left: 50%; bottom: 12%; margin: 0; translate: -50% 0; padding: 8px 14px 5px; background: rgb(239 231 210 / .9); font-size: 30px; white-space: nowrap; animation: slam .2s cubic-bezier(.5, 0, 1, .6) backwards; }
+.skip { position: absolute; z-index: 2; left: 0; right: 0; bottom: 12px; text-align: center; font: 700 14px/1 var(--plain); opacity: .75; text-shadow: 0 1px 3px #000; }
+.shades { position: relative; display: flex; justify-content: center; align-items: end; width: 100%; }
+.shades svg { flex: none; width: 38%; max-width: 170px; margin-inline: -8.5%; filter: drop-shadow(0 0 2px rgb(255 224 150 / .5)); animation: fade .6s var(--d) backwards; }
+.shades svg:nth-child(3) { width: 44%; max-width: 196px; }
+.grin { animation: grin 2.4s 1.3s backwards; filter: drop-shadow(0 0 4px #ffb000); }
+@keyframes grin { 0% { opacity: 0; } 30% { opacity: 1; } 42% { opacity: .15; } 50% { opacity: 1; } }
+.card li { padding: 5px 0; }
+@media (max-height: 640px) {
+  .phone { --pad: 8px; } .top h1 { font-size: 20px; } .top { padding-block: 5px 4px; }
+  #board { gap: 6px; padding-top: 5px; } #head { grid-template-columns: 1fr 64px 1fr; } #crowe { width: 64px; padding-bottom: 0; } #crowe img { width: 56px; height: 42px; } #head .slip { padding: 5px 6px 3px; font-size: 12px; } #head .slip b { font-size: 15px; }
+  #six { gap: 8px 7px; } .mug { padding: 3px 3px 2px; } .mug > b { padding: 1px 0; font-size: 14px; } .of4 .fact svg { height: 22px; } .fact i { letter-spacing: -.11em; }
+  .of5 .fact svg, .of6 .fact svg { width: 18px; height: 18px; } .of5 .facts, .of6 .facts { gap: 2px; } .of5 .mugshot em, .of6 .mugshot em { font-size: 12px; padding: 2px 3px 0; border-width: 1.5px; }
+  /* the night stamps leave the face free: beside it when the photo is wide, under it when it is narrow */
+  .mugshot { display: flex; flex-direction: column; } .mugshot img { position: static; flex: 1; min-width: 0; min-height: 0; height: 0; object-position: 50% 50%; } .nights { position: static; gap: 1px; } .nights em { box-shadow: none; }
+  .of4 .mugshot { flex-direction: row-reverse; align-items: center; } .of4 .mugshot img { height: 100%; object-position: 50% 45%; } .of4 .nights em { white-space: normal; width: min-content; margin: 0 4px 0 2px; padding: 2px 3px 0; font-size: 13px; }
+  #clues { gap: 5px; } .clue b { font-size: 12px; } .clue > svg { height: 22px; } .clue em { font-size: 12px; } .clue .fact { width: 44px; padding: 1px 0; } .clue .fact svg { height: 20px; }
+  #say { min-height: 40px; font-size: 14px; line-height: 1.15; }
+  .suspect { width: 196px; } .suspect img { width: 176px; height: 176px; } .card .photo { width: 112px; height: 112px; } .card { padding: 14px; }
+}
+#exit { flex: none; width: 48px; padding: 0; }
+</style></head>
+<body><main class="stage"><div class="phone">
+  <div class="top"><h1>The Rat</h1><span class="tape" id="purse" role="status"></span><button class="btn" id="exit" type="button" aria-label="Back to the block" hidden>X</button></div>
+  <div id="board">
+    <div id="head"><div class="slip"><b id="caseNo"></b><span id="caught"></span></div><div id="crowe"><img src="../../map/art/face-cop.webp" alt="Lieutenant Crowe">Crowe</div><div class="slip"><b>3 bad jobs</b>Mon, Wed, Fri</div></div>
+    <div id="six"></div>
+    <div id="clues"></div>
+    <canvas id="strings"></canvas>
+  </div>
+  <p id="say" role="status"></p>
+  <div id="tools"><button class="btn go" id="accuse" type="button">Accuse</button></div>
+  <div id="pencil"></div>
+</div></main>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+<symbol id="i-car" viewBox="0 0 24 24"><path fill-rule="evenodd" d="M1 16.500v-4l3.500-1.300L7.500 6H15l4.500 5 3.500 1.300v4.200zM8.500 7.700 6.400 11.200h4.400V7.700zm3.900 0v3.500h4.900l-3.100-3.500z"/><g stroke="var(--hole, #c9a56b)" stroke-width="1.600"><circle cx="6.500" cy="16.500" r="3"/><circle cx="17.500" cy="16.500" r="3"/></g></symbol>
+<symbol id="i-smokes" viewBox="0 0 24 24"><path d="M1 15h14v4.500H1zM16.200 15H19v4.500h-2.800zM20.200 15H23v4.500h-2.800z"/><path d="M21 12.500c0-4-5-2.500-5-6 0-2 1.500-2.500 1.500-4.500M17 12.500c0-2.500-4.500-1.500-4.500-5" fill="none" stroke="currentColor" stroke-width="1.800" stroke-linecap="round"/></symbol>
+<symbol id="i-left" viewBox="0 0 24 24"><path d="M9 12V4.500M12.600 11V2.800M16.200 12V4M19.600 13V7M8.500 16 4 11.500" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round"/><path d="M7.500 11h13.600v4.500c0 4-2.600 7-6.600 7s-5.500-2-7-4.500z"/><path d="M12.300 13v5.500h4" fill="none" stroke="var(--hole, #c9a56b)" stroke-width="2"/></symbol>
+<symbol id="i-owes" viewBox="0 0 24 24"><path d="M4 1h16v22l-2.700-2-2.600 2-2.700-2-2.700 2-2.600-2L4 23z"/><path d="M15.500 7.500c-.8-1.300-6.800-1.800-6.800 1.400 0 3.300 6.800 1.700 6.800 5 0 3.200-6.200 2.700-7 1.200M12 4.300v14" fill="none" stroke="var(--hole, #c9a56b)" stroke-width="1.900"/></symbol>
+<symbol id="i-hat" viewBox="0 0 24 24"><path d="M5.500 13.500C6 7 7.500 4 9.500 4c1 0 1.500.7 2.500.7S13.500 4 14.500 4c2 0 3.500 3 4 9.500z"/><path d="M1 16.200c2.500-.2 3.500-.9 4.300-1.600h13.400c.8.700 1.800 1.400 4.300 1.600-1.500 2.600-6 3.800-11 3.800s-9.500-1.200-11-3.800z"/></symbol>
+<symbol id="i-glasses" viewBox="0 0 24 24"><path d="M1.300 8.500 4 7M22.700 8.500 20 7M10 12.500c1-1.300 3-1.300 4 0" fill="none" stroke="currentColor" stroke-width="2"/><g fill="none" stroke="currentColor" stroke-width="2.400"><circle cx="6.200" cy="13" r="4.200"/><circle cx="17.800" cy="13" r="4.200"/></g></symbol>
+<symbol id="i-phone" viewBox="0 0 24 24"><path d="M6.500 2 10 7.500 7.800 10c1 2.500 3.200 4.900 6.200 6.200l2.500-2.200L22 17.500C21.500 20.500 19 22 17 22 9 22 2 15 2 7c0-2 1.500-4.500 4.500-5z"/></symbol><filter id="rough"><feTurbulence type="fractalNoise" baseFrequency=".09" numOctaves="2"/><feDisplacementMap in="SourceGraphic" scale="5"/></filter></svg>
+<script src="kit.js?v=1798904575"></script>
+<script>
+// ---- the rules, apart from the drawing
+// hat and glasses are what the picture shows. Everything else about a person is new in every case.
+const PEOPLE = {
+  brass: { name: 'Mika Brass', short: 'Mika', art: 'capo-brass', hat: false, glasses: false },
+  fingers: { name: 'Sal Fingers', short: 'Sal', art: 'capo-fingers', hat: true, glasses: true },
+  echo: { name: 'Echo', short: 'Echo', art: 'capo-echo', hat: false, glasses: false },
+  toolbox: { name: 'Toolbox Manny', short: 'Manny', art: 'hand-toolbox', hat: true, glasses: false },
+  suds: { name: 'Auntie Suds', short: 'Suds', art: 'hand-suds', hat: true, glasses: true },
+  coach: { name: 'Coach Ito', short: 'Ito', art: 'hand-coach', hat: false, glasses: false },
+  cherry: { name: 'Miss Cherry', short: 'Cherry', art: 'face-cherry', hat: false, glasses: false },
+  slick: { name: 'Slick Fontaine', short: 'Slick', art: 'face-slick', hat: true, glasses: true },
+  bishop: { name: 'Tiny Bishop', short: 'Bishop', art: 'soldier-bishop', hat: false, glasses: false },
+  pockets: { name: 'Pockets Lin', short: 'Lin', art: 'soldier-pockets', hat: false, glasses: false },
+  skates: { name: 'Skates Marlow', short: 'Skates', art: 'soldier-skates', hat: true, glasses: false },
+  stitch: { name: 'Stitch Amara', short: 'Stitch', art: 'soldier-stitch', hat: false, glasses: true },
+  choir: { name: 'Choirboy', short: 'Choirboy', art: 'soldier-choir', hat: false, glasses: false },
+  anvil: { name: 'Anvil Kosta', short: 'Anvil', art: 'soldier-anvil', hat: false, glasses: false },
+};
+const AROUND = GAME?.people ?? ['brass', 'fingers', 'echo', 'toolbox', 'suds', 'coach', 'cherry', 'slick'];   // in the game: everybody who works for the player, four or more
+const NIGHTS = ['Mon', 'Wed', 'Fri'], TRAITS = ['car', 'smokes', 'left', 'owes', 'hat', 'glasses'];
+const coin = (p = 0.5) => Math.random() < p;
+// Case 1: four people, three facts, no plant. Then five, then six people, four facts, and one clue may be planted. A plant always carries the wrong night.
+const level = (n) => (n === 1 ? { people: 4, facts: 3, favours: 3, plant: 0, may: false } : { people: n === 2 ? 5 : 6, facts: 4, favours: 4, plant: n === 2 ? 1 : 0.7, may: true });
+
+// Can this person be the rat, if these clues are all we have? The photos show only the nights that a clue has named (seen); on any other night a person may have been alone.
+// One night must fit: alone that night, every clue of that night matches, at most one clue is from another night.
+const fits = (who, clues, may, seen) => NIGHTS.some((_, n) => {
+  if (seen.has(n) && !who.alone[n]) return false;
+  let odd = 0;
+  for (const c of clues) {
+    if (c.kind === 'phone') { if (c.night !== n) return false; }   // the phone company does not lie
+    else if (c.night !== n) odd++;
+    else if (who[c.kind] !== c.value) return false;
+  }
+  return odd <= (may ? 1 : 0);
+});
+const named = (open) => new Set(open.map((k) => k.night));
+const left = (c, open, seen = named(open)) => c.six.filter((who) => fits(who, open, c.may, seen));
+
+// A player who thinks: looks only at the photos and the open clues, and pays for the clue that should leave the fewest people.
+function bestClue(c, open) {
+  const now = left(c, open);
+  const score = (kind) => {
+    if (kind !== 'phone') { const yes = now.filter((w) => w[kind]).length, no = now.length - yes; return (yes * yes + no * no) / now.length; }
+    let sum = 0, n = 0;   // every night the bill could show
+    for (let night = 0; night < 3; night++) { const k = left(c, [...open, { kind, night }], named(open)).length; sum += k * k; n += k; }
+    return sum / n;
+  };
+  return c.clues.filter((k) => !open.includes(k) ).map((k) => [score(k.kind), k]).sort((a, b) => a[0] - b[0])[0]?.[1];
+}
+function think(c, choose = bestClue) {
+  const open = []; let purse = c.favours;
+  while (purse && left(c, open).length > 1) { open.push(choose(c, open)); purse--; }
+  return { open, purse, left: left(c, open) };
+}
+const anyClue = (c, open) => pick(c.clues.filter((k) => !open.includes(k)));
+function draft(n) {
+  const rule = level(n), six = shuffle([...AROUND]).slice(0, rule.people).map((id) => ({ id, ...PEOPLE[id], alone: NIGHTS.map(() => coin(0.5)), car: coin(), smokes: coin(), left: coin(), owes: coin() }));
+  const rat = pick(six), night = pick([0, 1, 2]);
+  rat.alone[night] = true;
+  const some = shuffle(TRAITS).slice(0, rule.facts), traits = TRAITS.filter((t) => some.includes(t)), clues = traits.map((kind) => ({ kind, night, value: rat[kind] })), plant = coin(rule.plant) ? pick(clues) : null;
+  if (plant) { plant.fake = true; plant.night = pick([0, 1, 2].filter((x) => x !== night)); plant.value = coin(0.8) ? !plant.value : plant.value; }
+  if (rule.may) clues.unshift({ kind: 'phone', night });   // the bill proves the night and nothing else, so it only has a use when papers can lie
+  return { n, traits, six, rat, night, clues, plant, favours: rule.favours, may: rule.may };
+}
+// Only cases that thinking solves, for sure and within the favours, that need more than one clue (case 1) or more than two, and where every fact tells people apart.
+// From case 2 opening blindly must often fall short.
+function newCase(n) {
+  for (;;) {
+    const c = draft(n), t = think(c);
+    if (t.left.length !== 1 || t.left[0] !== c.rat || c.favours - t.purse < (n === 1 ? 2 : 3)) continue;
+    if (c.traits.some((k) => new Set(c.six.map((w) => w[k])).size < 2)) continue;
+    if (n === 2 && !t.open.includes(c.plant)) continue;   // the first plant lies where a good player will meet it
+    let blind = 0; for (let i = 0; i < 40; i++) blind += think(c, anyClue).left.length === 1;
+    if (n === 1 || blind <= 24) return c;
+  }
+}
+
+// ---- words
+const SAYS = {   // accused, sent away, innocent
+  brass: ['Say that again. Slowly.', 'I hate buses.', 'You can move. I am moving. Out.'],
+  fingers: ['Me? I never told a thing. Things told me.', 'Nice bus. Nice watch you had.', 'I want an apology. I already took your lighter.'],
+  echo: ['...', '... fine.', '... wow.'],
+  toolbox: ['Measure twice, boss. Ask again.', 'Crowe had a really nice toolbox.', 'I built that door. Watch me use it.'],
+  suds: ['Careful, dear.', 'The station had better coffee.', 'Wash your own socks from now on.'],
+  coach: ['Again?', 'Every champion loses once.', 'Fifty push-ups. You, not me.'],
+  cherry: ['They talk, I listen. Who would I tell?', 'I will write. No, I will not.', 'Now I know something about you, honey.'],
+  bishop: ['I knock once. I do not talk.', 'They will need a bigger bus.', 'Carry your own piano.'],
+  pockets: ['Look in my pockets. Go on.', 'I left you one glove.', 'Your keys are in my coat. Good luck.'],
+  skates: ['I was never there. I am never anywhere.', 'This thing is so slow.', 'Try to catch me next time.'],
+  stitch: ['Hold still and say that again.', 'I needed the quiet.', 'Next time, sew yourself up.'],
+  choir: ['I only confess on Sunday.', 'Forgive me. Or do not.', 'I will pray for you. Loudly.'],
+  anvil: ['Hit me first. Then ask.', 'The lieutenant hits like a feather.', 'I bend bars. I do not bend.'],
+  slick: ['I only introduce people.', 'I introduced myself to the wrong person.', 'Nobody talks to this suit like that.'],
+};
+const CLUES = {   // the paper, the word by the icon, yes, no
+  phone: ['Phone bill', 'Night'], car: ['Receipt', 'Car', 'has a car', 'no car'], smokes: ['Ashtray', 'Smoke', 'smokes', 'does not smoke'], left: ['Torn note', 'Left', 'left hand', 'right hand'],
+  owes: ['Debt slip', 'Debt', 'has debts', 'no debts'], hat: ['Witness', 'Hat', 'hat', 'no hat'], glasses: ['Camera', 'Glasses', 'glasses', 'no glasses'],
+};
+const icon = (kind, no) => `<svg viewBox="0 0 24 24" aria-hidden="true"><use href="#i-${kind}"/>${no ? '<path class="slash" d="M3 21 21 3"/>' : ''}</svg>`;
+// The same tile lies on the photos and on the clues, so a match can be seen: dark is yes, pale and struck through is no.
+const fact = (kind, yes) => `<span class="fact ${yes ? 'yes' : 'no'}" data-k="${kind}">${icon(kind, !yes)}<i>${yes ? CLUES[kind][1] : 'No'}</i></span>`;
+const nightStamp = (n, alone) => `<em class="${alone ? 'alone' : 'seen'}" data-n="${n}">${NIGHTS[n]} ${alone ? 'alone' : 'seen'}</em>`;
+const PROVES = {   // what the paper proves, yes and no
+  car: ['Paid for parking by the station. The rat has a car.', 'A bus ticket from the station. The rat has no car.'], smokes: ['Two brands, and Crowe does not smoke. The rat smokes.', 'One cup of tea, no ash. The rat does not smoke.'],
+  left: ['The ink is smeared. The rat writes with the left hand.', 'Clean lines, no smear. The rat writes with the right hand.'], owes: ['Crowe paid off a debt. The rat owed money.', 'Crowe offered cash. The rat has no debts.'],
+  hat: ['The rat has a hat or a cap on.', 'Nothing on the head. The rat wears no hat.'], glasses: ['Two bright spots. The rat wears glasses.', 'No shine on the eyes. The rat wears no glasses.'],
+};
+const word = (kind, yes) => CLUES[kind][yes ? 2 : 3], PLACES = ['Club', 'Gym', 'Deli', 'Bar'];
+const head = (hat, glasses, c = '#2d2a26') => `<path d="M20 196c0-44 24-52 42-56v-16h26v16c18 4 42 12 42 56z" fill="${c}"/><ellipse cx="75" cy="86" rx="31" ry="41" fill="${c}"/>${hat ? `<path d="M40 72c-4-34 12-46 35-46s39 12 35 46c-20-7-50-7-70 0z" fill="${c}" stroke="#8b7c5c" stroke-width="1.500"/>` : ''}${glasses ? '<g fill="#eafff8"><circle cx="62" cy="84" r="9"/><circle cx="88" cy="84" r="9"/><path d="M68 82h14v3H68z"/></g>' : ''}`;
+// The drawn papers. Every sheet has three spots with small print; the night hides in one of them.
+const DOCS = {
+  phone: (c, k) => `<h3>Night Line Phone Co.</h3><ul>${[0, 1, 2].map((n) => `<li><span class="tiny${n === k.night ? ' night' : ''}">${NIGHTS[n]}</span>${n === k.night ? 'Lt. Crowe<b>41 min</b>' : pick(['Pizza<b>2 min</b>', 'Mother<b>3 min</b>', 'Wrong number<b>1 min</b>'])}</li>`).join('')}</ul><p style="padding:12px">Total due: $3.10. Late fee: $40.</p>`,
+  car: (c, k) => (k.value ? '<h3>Pier Street Parking</h3><big>1 CAR</big>2 hours, paid in coins<span class="bar0"></span>' : '<h3>Night Bus</h3><big>1 RIDE</big>Station stop, last row<span class="bar0"></span>'),
+  smokes: (c, k) => `<svg viewBox="0 0 330 236">${k.value ? `<circle cx="165" cy="112" r="82" fill="#8fa6a3"/><circle cx="165" cy="112" r="64" fill="#46524f"/>${[[130, 90, 20], [168, 132, -35], [190, 86, 70], [140, 140, 110], [172, 100, 5]].map(([x, y, r], i) => `<g transform="translate(${x} ${y}) rotate(${r})"><rect x="-19" y="-5" width="26" height="10" rx="2" fill="#f2ead6"/><rect x="5" y="-5" width="14" height="10" rx="2" fill="${i % 2 ? '#c8792d' : '#a3271b'}"/><circle cx="-20" r="5" fill="#222"/></g>`).join('')}` : '<circle cx="165" cy="112" r="84" fill="#e9e2cd"/><circle cx="165" cy="112" r="56" fill="#cfc6ad"/><circle cx="165" cy="112" r="50" fill="#9a5a22"/><circle cx="150" cy="98" r="14" fill="#b9742f"/><path d="M219 96q42 0 42 20t-46 22" fill="none" stroke="#e9e2cd" stroke-width="13"/>'}</svg>`,
+  left: (c, k) => `<p class="${k.value ? 'smear' : ''}">Back door, same place. Come alone. Burn this.</p>`,
+  owes: (c, k) => (k.value ? '<big>I owe $3,000</big>signed with one letter<br><span class="stamp bad">Paid by L.T.C.</span>' : '<big>Keep it.</big>“I owe nobody. I do this for fun.”<br><span class="stamp">Returned</span>'),
+  hat: (c, k) => `<h3>Witness</h3><p>${k.value ? '“Something on the head. Hat or cap, I could not tell.”' : '“No hat. In that rain. I noticed that.”'}<br>The flower lady</p><svg viewBox="0 0 150 196">${head(k.value, false, '#4a443b')}</svg>`,
+  glasses: (c, k) => `<svg viewBox="-90 -10 330 236"><path d="M-90 190h330v40H-90z" fill="#343e41"/><path d="M150 20h60v170h-60z" fill="#11171a"/><g style="filter:blur(1.500px)">${head(false, k.value, '#0b0f11')}</g></svg>`,
+};
+const SPOTS = { car: [[8, 76], [70, 76], [6, 24]], smokes: [[5, 10], [72, 12], [6, 76]], left: [[66, 6], [10, 76], [64, 72]], owes: [[6, 6], [66, 7], [4, 60]], hat: [[9, 75], [52, 6], [36, 72]], glasses: [[5, 8], [68, 76], [6, 76]] };
+
+// A picture that does not load becomes a dark head, or nothing. The game goes on.
+document.addEventListener('error', (e) => { const i = e.target; if (i.tagName !== 'IMG') return; if (i.src.includes('map/art/') && !i.src.startsWith('data:')) i.src = 'data:image/svg+xml,' + encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 150 196"><path fill="#2d3438" d="M0 0h150v196H0z"/>${head(false, false, '#0f1214')}</svg>`); else i.style.visibility = 'hidden'; }, true);
+for (const i of document.images) if (i.complete && !i.naturalWidth) i.dispatchEvent(new Event('error'));   // broken before this script ran
+// A card that ignores its buttons for the first 0.4 s, so the second half of a double tap presses nothing.
+function ask(what) { const answer = card(what), t = performance.now(); document.body.lastElementChild.addEventListener('click', (e) => { if (performance.now() - t < 400) { e.stopPropagation(); e.preventDefault(); } }, true); return answer; }
+
+// ---- the board
+let game, last, choosing = false, busy = false, seen = { caught: GAME?.n ?? 0, loyal: {} }, round = GAME?.n ?? 0;
+const phone = document.querySelector('.phone'), board = $('board'), six = $('six'), open = () => game.clues.filter((k) => k.open);
+const say = (text) => { if ($('say').textContent !== text) $('say').textContent = text; };
+const SOUND = {
+  pin: () => { tone(900, 0.05, { to: 200, loud: 0.12 }); noise(0.05, { bright: 1500, loud: 0.12 }); }, paper: () => noise(0.16, { bright: 3800, loud: 0.09 }),
+  scratch: () => { noise(0.15, { bright: 7000, loud: 0.13 }); noise(0.15, { bright: 6000, loud: 0.13, at: 0.2 }); }, pluck: (i) => tone(150 + i * 26, 0.35, { to: 146 + i * 26, loud: 0.06 }),
+  snap: () => { tone(620, 0.09, { to: 90, wave: 'sawtooth', loud: 0.07 }); noise(0.05, { bright: 5000, loud: 0.1 }); }, heart: () => { tone(62, 0.16, { to: 40, wave: 'sine', loud: 0.5 }); tone(56, 0.2, { to: 36, wave: 'sine', loud: 0.4, at: 0.2 }); },
+  slam: () => { noise(0.3, { bright: 900, loud: 0.45 }); tone(110, 0.35, { to: 36, wave: 'square', loud: 0.16 }); },
+};
+const inn = () => game.six.filter((w) => !w.out);
+function hint() {
+  const o = open(), n = inn().length, nights = named(o), k = o[0], night = k && NIGHTS[k.night].toUpperCase();
+  // names the icon of the paper that was opened last
+  const named1 = last && o.length > 1 && last.kind !== 'phone' ? `${CLUES[last.kind][1]}: ${word(last.kind, last.value)}. ` : '';
+  say(choosing ? 'Who talks? Tap that photo.' : named1 + (!k ? 'Break a seal. Cross off everyone who does not fit.' : n === 1 ? 'One string left. Accuse that one.' : n === 0 ? 'You crossed off everybody. Somebody did it.'
+    : nights.size > 1 ? (o.some((x) => x.kind === 'phone') ? 'The phone bill never lies. The other night is a plant.' : game.n === 2 && o.length > 2 ? 'The odd night out is the plant. Ignore that paper.' : 'Two different nights? One of these papers is a plant.')
+    : o.length === 1 ? (k.kind === 'phone' ? `${night} is the real night. Cross off everyone who was SEEN.` : `Look for ${night} ALONE and “${word(k.kind, k.value)}”. ${game.may ? 'But it may be a plant.' : 'Cross off the others.'}`)
+    : !game.purse ? 'No favours left. Cross off, then accuse.' : 'Still more than one? Break another seal.'));
+  $('accuse').classList.toggle('go', !choosing && !!k && (n === 1 || !game.purse)); $('accuse').disabled = !k;
+  $('clues').classList.toggle('first', !k);
+}
+function paint() {
+  $('purse').innerHTML = 'Favours ' + Array.from({ length: game.favours }, (_, i) => `<i class="${i < game.purse ? '' : 'spent'}"></i>`).join(''); $('purse').ariaLabel = `${game.purse} of ${game.favours} favours left`;
+  $('caseNo').textContent = `Case ${game.n}`; $('caught').textContent = `${GAME ? 'Closed' : 'Caught'}: ${seen.caught}`; keep();
+  const nights = named(open());
+  for (const w of game.six) {
+    w.el.classList.toggle('out', !!w.out); w.el.setAttribute('aria-pressed', !!w.out);
+    for (const e of w.el.querySelectorAll('[data-n]')) e.hidden = !nights.has(+e.dataset.n);   // only the nights a clue has named
+    w.el.ariaLabel = `${w.name}${w.out ? ', crossed off' : ''}. ${[...[...nights].map((i) => `${NIGHTS[i]} ${w.alone[i] ? 'alone' : 'seen'}`), ...game.traits.map((t) => word(t, w[t]))].join(', ')}`;
+  }
+  for (const k of game.clues) {
+    const [name, short] = CLUES[k.kind], bill = k.kind === 'phone';
+    k.el.className = `clue${k.open ? ' open' : ''}${k.struck ? ' struck' : ''}`;
+    k.el.innerHTML = k.open ? (bill ? icon(k.kind) : fact(k.kind, k.value)) + nightStamp(k.night, true) : `${icon(k.kind)}<b>${short}?</b><u></u>`;
+    k.el.disabled = !k.open && !game.purse;
+    k.el.ariaLabel = k.open ? `${name}: ${NIGHTS[k.night]} alone${bill ? '' : `, ${word(k.kind, k.value)}`}${k.struck ? ', crossed out' : ''}` : `${name}. ${short}? Costs 1 favour.`;
+  }
+  phone.classList.toggle('choosing', choosing); $('accuse').textContent = choosing ? 'Cancel' : 'Accuse';
+  hint();
+}
+// What to compare: the fact and the night of this clue, on every photo still in. It flashes once and stays outlined. It does not say who fits.
+function mark(k) {
+  for (const w of game.six) for (const e of w.el.querySelectorAll('[data-k], [data-n]')) {
+    const on = e.dataset.k === k.kind || e.dataset.n === String(k.night); e.classList.toggle('mark', on);
+    if (on && !w.out && !still) e.animate([{ boxShadow: '0 0 0 0 #ffc93c', scale: 1 }, { boxShadow: '0 0 0 5px #ffc93c, 0 0 16px 8px #ffc93c', scale: 1.22, offset: 0.35 }, { boxShadow: '0 0 0 0 #ffc93c00', scale: 1 }], { duration: 850, delay: 120, easing: 'ease-out' });
+  }
+}
+// The open case in the save: who, where, and what the player did with it.
+const FACTS = ['id', 'alone', 'where', 'car', 'smokes', 'left', 'owes', 'out'], PAPER = ['kind', 'night', 'value', 'fake', 'open', 'struck', 'found'], only = (o, keys) => Object.fromEntries(keys.filter((k) => o[k] !== undefined).map((k) => [k, o[k]]));
+function keep() { GAME?.keep({ ...only(game, ['n', 'traits', 'favours', 'purse', 'night', 'may']), rat: game.rat.id, six: game.six.map((w) => only(w, FACTS)), clues: game.clues.map((k) => only(k, PAPER)) }); }
+function reopen(f) { const c = structuredClone(f); c.six = c.six.map((w) => ({ ...PEOPLE[w.id], ...w })); c.rat = c.six.find((w) => w.id === f.rat); c.plant = c.clues.find((k) => k.fake) ?? null; return c; }
+async function start() {
+  const n = ++round, old = GAME?.file; game = old ? reopen(old) : newCase(n); if (!old) game.purse = game.favours; choosing = false; last = null; busy = true;
+  six.className = `of${game.six.length}`; $('clues').style.setProperty('--n', game.clues.length);
+  six.innerHTML = $('clues').innerHTML = ''; ropes = [];
+  game.six.forEach((w, i) => {
+    w.where ??= w.alone.map((a) => (a ? '' : pick(PLACES))); w.el = document.createElement('button'); w.el.type = 'button'; w.el.className = 'mug'; w.el.style.setProperty('--tilt', `${[-1.6, 0.8, 1.7, 1.4, -1.2, -0.6][i]}deg`);
+    w.el.innerHTML = `<span class="mugshot"><img src="${ART}${w.art}.webp" alt=""><span class="nights">${w.alone.map((a, j) => nightStamp(j, a)).join('')}</span></span><b>${w.short}</b><span class="facts">${game.traits.map((t) => fact(t, w[t])).join('')}</span><svg class="x" viewBox="0 0 100 140" preserveAspectRatio="none"><path pathLength="1" d="M12 16C34 48 60 86 90 126"/><path pathLength="1" d="M88 14C66 52 38 88 10 124"/></svg>`;
+    w.el.onclick = () => tapPhoto(w); six.append(w.el);
+  });
+  for (const k of game.clues) { k.el = document.createElement('button'); k.el.type = 'button'; k.el.dataset.k = k.kind; k.el.onclick = () => tapClue(k); $('clues').append(k.el); }
+  paint(); last = open().at(-1) ?? null;
+  if (!old) await ask({ title: n === 1 ? 'Somebody talks' : `Case ${n}`, bad: true, art: ART + 'face-cop.webp', yes: 'Open the file', text: n === 1 ? 'Lieutenant Crowe knew about your last jobs. One of these four met Crowe, alone. Find the rat.' : n === 2 ? 'Crowe got smart. One paper may be a plant now, with the wrong night on it. Only the phone bill never lies.' : 'New week, new rat. One paper may be a plant, with the wrong night on it.' });
+  for (const w of game.six) { if (!still) w.el.animate([{ transform: 'translateY(-60px) scale(1.5) rotate(9deg)', opacity: 0 }, { transform: 'none', opacity: 1 }], { duration: 170, easing: 'cubic-bezier(.5,0,1,.7)' }); if (!w.out) string(w); SOUND.pin(); await wait(110); }
+  busy = false; hint();
+}
+function tapPhoto(w) {
+  if (busy) return;
+  if (choosing) return w.out ? say(`${w.short} is crossed off. Cancel and tap the photo to rub it out.`) : accuse(w);
+  if (!open().length) return say('Break a seal first. Then you know who does not fit.');
+  cross(w);
+}
+function cross(w) {
+  w.out = !w.out;
+  if (w.out) { SOUND.scratch(); scribble(w.el); setTimeout(() => { if (w.out) { cut(w); SOUND.snap(); } }, still ? 0 : 330); } else { noise(0.25, { bright: 1400, loud: 0.1 }); string(w); SOUND.pin(); }
+  paint();
+}
+function scribble(el) {   // the pencil follows the two strokes
+  if (still) return;
+  const p = phone.getBoundingClientRect(), b = el.getBoundingClientRect(), to = (x, y, o = 1) => ({ opacity: o, transform: `translate(${b.x - p.x + b.width * x}px, ${b.y - p.y + b.height * y}px) rotate(${28 + x * 10}deg)` });
+  $('pencil').animate([{ ...to(0.3, 0, 0), offset: 0 }, { ...to(0.12, 0.11), offset: 0.1 }, { ...to(0.9, 0.9), offset: 0.38 }, { ...to(0.88, 0.1), offset: 0.48 }, { ...to(0.1, 0.89), offset: 0.76 }, { ...to(0.3, 1.1, 0), offset: 1 }], { duration: 500 });
+}
+async function tapClue(k) {
+  if (busy || choosing) return;
+  if (k.open) { mark(k); last = k; paint(); SOUND.paper(); if (await look(k)) { k.struck = !k.struck; SOUND.scratch(); paint(); } return; }
+  if (!game.purse) return;
+  game.purse--; SOUND.pin(); SOUND.paper();
+  await look(k); k.open = true; last = k; SOUND.pin(); paint(); mark(k);
+}
+// One paper under the magnifying glass. The night is in the small print. Dragging finds it, the button finds it too.
+function look(k) {
+  const d = document.createElement('dialog'), [name] = CLUES[k.kind]; d.className = 'card look';
+  d.innerHTML = `<span class="stamp">${name}</span><div id="doc"><div class="sheet doc doc-${k.kind}">${DOCS[k.kind](game, k)}</div><div class="lens"><div class="glass"><div></div></div></div></div><p class="found" role="status">Drag the glass over the small print. Which night was it?</p>${k.open && game.may ? `<button class="btn" type="button">${k.struck ? 'Rub it out' : 'Cross this paper out'}</button>` : ''}<button class="btn" type="button">Look for me</button>`;
+  const doc = d.querySelector('#doc'), sheet = doc.firstChild, lens = doc.lastChild, inner = lens.querySelector('.glass > div'), btn = d.lastChild, p = d.querySelector('.found');
+  if (SPOTS[k.kind]) shuffle(SPOTS[k.kind]).forEach(([x, y], i) => { const s = document.createElement('span'); s.className = 'tiny' + (i ? '' : ' night'); s.style.cssText = `left:${x}%;top:${y}%`; s.textContent = i ? pick(['No. 4471', 'Page 2', 'Copy', 'Form 9-B', 'Keep dry']) : `${NIGHTS[k.night]} 11pm`; sheet.append(s); });
+  phone.append(d); d.showModal();
+  inner.append(sheet.cloneNode(true)); inner.style.width = doc.clientWidth + 'px';
+  const W = doc.clientWidth, H = doc.clientHeight, night = sheet.querySelector('.night'), b = night.getBoundingClientRect(), o = doc.getBoundingClientRect();
+  const target = { x: night.offsetLeft + night.offsetWidth / 2, y: night.offsetTop + night.offsetHeight / 2 };
+  let x = W * 0.5, y = H + 40, to = { x: W * 0.52, y: H * 0.56 }, near = 0, done = false, live = true, auto = false;
+  const put = () => { lens.classList.toggle('up', y > H * 0.52); lens.style.transform = `translate(${x}px, ${y}px)`; inner.style.transform = `translate(${66 - x * 2}px, ${66 - y * 2}px) scale(2)`; };
+  function found() {
+    done = true; k.found = true; tone(880, 0.12, { loud: 0.09 }); tone(1320, 0.25, { loud: 0.09, at: 0.1 }); noise(0.3, { bright: 6000, loud: 0.07 }); lens.classList.add('got'); to = { x: target.x, y: Math.min(target.y, H - 60) }; from = null;
+    for (const s of [sheet, inner.firstChild]) s.insertAdjacentHTML('beforeend', `<svg class="ring" style="left:${target.x - 48}px;top:${target.y - 17}px" width="96" height="34"><ellipse pathLength="1" cx="48" cy="17" rx="45" ry="14" transform="rotate(-4 48 17)"/></svg>`);
+    p.textContent = k.kind === 'phone' ? `A long talk with Crowe. ${NIGHTS[k.night]} is the real night, for sure. A phone bill is never a plant.` : `${PROVES[k.kind][k.value ? 0 : 1]} Night: ${NIGHTS[k.night]}.`;
+    btn.textContent = k.open ? 'Back' : 'Pin it up'; btn.classList.add('go');
+  }
+  const frame = () => { if (!live) return; const e = still ? 1 : auto ? 0.09 : 0.24; x += (to.x - x) * e; y += (to.y - y) * e; put(); if (!done) { near = Math.hypot(x - target.x, y - target.y) < 36 ? near + 1 : 0; if (near > (still ? 1 : 10)) found(); } requestAnimationFrame(frame); };
+  let from = null;
+  doc.onpointerdown = (e) => { doc.setPointerCapture(e.pointerId); auto = false; const r = doc.getBoundingClientRect(), px = e.clientX - r.x, py = e.clientY - r.y; if (Math.hypot(px - x, py - y) > 95) to = { x: px, y: py }; from = { px: e.clientX - to.x, py: e.clientY - to.y }; };
+  doc.onpointermove = (e) => { if (from) to = { x: Math.min(W, Math.max(0, e.clientX - from.px)), y: Math.min(H, Math.max(0, e.clientY - from.py)) }; };
+  doc.onpointerup = doc.onpointercancel = () => { from = null; };
+  if (k.found) { found(); } else noise(0.1, { bright: 2500, loud: 0.05 });
+  frame();
+  return new Promise((end) => { if (k.open && game.may) btn.previousElementSibling.onclick = () => { live = false; d.close(); d.remove(); end(true); }; btn.onclick = () => { if (!done) { auto = true; to = { ...target }; return; } live = false; d.close(); d.remove(); end(); }; d.oncancel = (e) => { e.preventDefault(); btn.click(); }; });
+}
+
+// ---- red string: small chains of points that hang, swing and fall
+let ropes = []; const ink = $('strings').getContext('2d');
+const pinOf = (el) => ({ x: el.offsetLeft + el.offsetWidth * 0.5, y: el.offsetTop + (el.id ? el.offsetHeight * 0.6 : 7) });   // the strings come from behind Crowe's photo
+function string(w) { const a = pinOf($('crowe')); ropes = ropes.filter((r) => r.w !== w || r.cut); ropes.push({ w, t: 0, pts: Array.from({ length: 13 }, () => ({ ...a, px: a.x, py: a.y })) }); }
+function cut(w) { const r = ropes.find((q) => q.w === w && !q.cut); if (r) { r.cut = 1; r.pts.forEach((p, i) => { p.px = p.x - (Math.random() - 0.5) * 7; p.py = p.y + (12 - i) * 0.5; }); } }
+function pluck(w, by) { const r = ropes.find((q) => q.w === w); if (r) { r.pts.forEach((p, i) => { p.px -= Math.sin(i / 12 * Math.PI) * by; }); SOUND.pluck(game.six.indexOf(w)); } }
+function swing() {
+  requestAnimationFrame(swing);
+  if (!game) return;
+  const c = $('strings'), W = board.clientWidth, H = board.clientHeight, D = devicePixelRatio || 1;
+  if (c.width !== Math.round(W * D) || c.height !== Math.round(H * D)) { c.width = Math.round(W * D); c.height = Math.round(H * D); }
+  ink.setTransform(D, 0, 0, D, 0, 0); ink.clearRect(0, 0, W, H); ink.lineCap = ink.lineJoin = 'round';
+  const a = pinOf($('crowe')), alone = ropes.filter((r) => !r.cut).length === 1;
+  ropes = ropes.filter((r) => !r.cut || (!still && r.pts.some((p) => p.y < H + 40)));
+  for (const r of ropes) {
+    const b = pinOf(r.w.el), P = r.pts, last = P.length - 1, far = Math.hypot(b.x - a.x, b.y - a.y), part = far * (alone ? 0.99 : 1.035) / last;
+    r.t = Math.min(1, r.t + (still ? 1 : 0.07)); if (r.cut) r.cut++;
+    if (still) P.forEach((p, i) => { const q = i / last; p.x = a.x + (b.x - a.x) * q; p.y = a.y + (b.y - a.y) * q + Math.sin(q * Math.PI) * 5; });
+    else {
+      for (const p of P) { const vx = (p.x - p.px) * 0.97, vy = (p.y - p.py) * 0.97; p.px = p.x; p.py = p.y; p.x += vx; p.y += vy + 0.32; }
+      const e = 1 - (1 - r.t) ** 3, hold = { x: a.x + (b.x - a.x) * e, y: a.y + (b.y - a.y) * e };
+      for (let n = 0; n < 9; n++) {
+        for (let i = 0; i < last; i++) { const p = P[i], q = P[i + 1], dx = q.x - p.x, dy = q.y - p.y, l = Math.hypot(dx, dy) || 1, f = (l - part) / l / 2; if (l > part || r.cut) { p.x += dx * f; p.y += dy * f; q.x -= dx * f; q.y -= dy * f; } }
+        if (!r.cut) { P[0].x = a.x; P[0].y = a.y; } if (!r.cut || r.cut < 16) { P[last].x = hold.x; P[last].y = hold.y; }
+      }
+    }
+    const line = (dx, dy) => { ink.beginPath(); ink.moveTo(P[0].x + dx, P[0].y + dy); for (let i = 1; i < last; i++) ink.quadraticCurveTo(P[i].x + dx, P[i].y + dy, (P[i].x + P[i + 1].x) / 2 + dx, (P[i].y + P[i + 1].y) / 2 + dy); ink.lineTo(P[last].x + dx, P[last].y + dy); ink.stroke(); };
+    ink.globalAlpha = alone ? 1 : 0.75;
+    ink.strokeStyle = 'rgb(0 0 0 / .38)'; ink.lineWidth = 3; line(3, 5); ink.strokeStyle = alone && !r.cut ? '#e0261a' : '#b3211a'; ink.lineWidth = alone && !r.cut ? 3.4 : 2.3; line(0, 0);
+    ink.strokeStyle = 'rgb(255 190 170 / .5)'; ink.lineWidth = 0.8; ink.setLineDash([2, 4]); line(-0.5, -0.5); ink.setLineDash([]);
+  }
+  ink.globalAlpha = 1;
+  for (const [q, col] of game.six.filter((w) => !w.el.classList.contains('gone')).map((w) => [pinOf(w.el), w.out ? '#6a6458' : '#c8281d'])) {
+    ink.fillStyle = 'rgb(0 0 0 / .4)'; ink.beginPath(); ink.ellipse(q.x + 4, q.y + 6, 7, 5, 0.6, 0, 7); ink.fill();
+    const g = ink.createRadialGradient(q.x - 2, q.y - 3, 1, q.x, q.y, 8); g.addColorStop(0, '#fff'); g.addColorStop(0.3, col); g.addColorStop(1, '#1a0805'); ink.fillStyle = g; ink.beginPath(); ink.arc(q.x, q.y, 7, 0, 7); ink.fill();
+  }
+}
+
+// ---- the accusation
+async function accuse(w) {
+  choosing = false; paint();
+  if (!await ask({ title: `Is it ${w.short}?`, bad: true, art: `${ART}${w.art}.webp`, text: 'You say a name once. If you are wrong, an innocent walks out and the rat stays.', yes: 'Say it', no: 'Wait' })) return;
+  busy = true;
+  const right = w === game.rat, still6 = left(game, open()); await reveal(w, right); await result(w, right, still6); if (GAME) { GAME.close(); return; } busy = false; start();
+}
+// The big moment. Every pause goes through nap, and a tap makes the next nap throw, so the scene jumps to its last picture.
+let run = null;
+const nap = (ms) => new Promise((done, stop) => { const r = run; if (r.cut) return stop(r); const t = setTimeout(done, ms); r.tap = () => { clearTimeout(t); stop(r); }; }), beat = (ms) => nap(still ? Math.min(ms, 60) : ms);   // beat is for movement, nap for reading
+// Typed by the clock, so a long line takes no longer than `ms`.
+async function type(el, text, ms = text.length * 30) { const t = performance.now(); for (let n = 0; n < text.length;) { const m = still ? text.length : Math.min(text.length, Math.ceil((performance.now() - t + 20) / ms * text.length)); if (m > n) { n = m; el.textContent = text.slice(0, n); noise(0.02, { bright: 3000, loud: 0.06 }); } if (n < text.length) await nap(30); } }
+function scene(html, kind = '') { $('scene')?.remove(); const s = document.createElement('div'); s.id = 'scene'; s.className = kind; s.innerHTML = html + '<span class="skip">Tap to skip</span>'; phone.append(s); return s; }
+const cutShort = () => { if (run && !run.cut && performance.now() - run.at > 400) { run.cut = true; run.tap?.(); } };
+document.addEventListener('pointerdown', cutShort); document.addEventListener('keydown', cutShort);
+const night = (w) => scene(`<div class="world"><div class="ride"><img src="art/rat-bus.webp" alt=""><img class="near" src="art/rat-window.webp" alt=""><div class="seat"><img src="${ART}${w.art}.webp" alt="${w.name} at the window"></div></div><img src="art/rat-front.webp" alt=""></div><canvas id="rain"></canvas><p class="line" role="status"></p>`, 'bus');
+// Puts a point of the street in the middle of the screen, this much bigger.
+function look2(s, x, y, size, high = 0.5) { s.querySelector('.world').style.transform = `translate(${phone.clientWidth / 2 - x * size}px, ${phone.clientHeight * high - y * size}px) scale(${size})`; }
+const wide = (s) => look2(s, 306, 560, Math.max(phone.clientWidth / 440, phone.clientHeight / 1080), 0.5);
+const shades = () => scene(`<div class="shades">${[3, 1, 0, 2, 4].map((q, i) => `<svg viewBox="0 0 150 196" style="--d:${q * 0.1}s;z-index:${5 - q}">${head(i % 2, false, ['#0b0907', '#080605', '#050403', '#080605', '#0b0907'][i])}${i === 3 ? '<g class="grin"><path d="M57 84q6-7 12 0zM81 84q6-7 12 0z" fill="#ffd24a"/><path d="M55 101q20 19 40 0q-20 9-40 0z" fill="#f8f0dc"/></g>' : ''}</svg>`).join('')}</div><p class="line" role="status"></p>`);
+const SLAMS = 'The door slams. Somebody in this room is still smiling.';
+async function reveal(w, right) {
+  run = { at: performance.now() };
+  try { await play(w, right); } catch (e) {
+    if (e !== run) throw e;
+    if (right) { const s = night(w); s.querySelector('.world').style.transition = 'none'; wide(s); rain(s); s.querySelector('.line').textContent = `“${SAYS[w.id][1]}”`; s.insertAdjacentHTML('beforeend', `<b class="stamp">${GAME ? 'The long way home' : 'One way ticket'}</b>`); } else shades().querySelector('.line').textContent = SLAMS;
+    SOUND.slam(); await hold(700);
+  }
+  run = null; $('scene').querySelector('.skip')?.remove();
+  if (!right) { w.el.classList.add('gone'); ropes = ropes.filter((r) => r.w !== w); }
+}
+const hold = (ms) => new Promise((done) => setTimeout(done, ms));
+async function play(w, right) {
+  const s = scene(`<div class="suspect"><img src="${ART}${w.art}.webp" alt="">${w.name}</div><p class="line" role="status"></p>`), photo = s.firstChild, line = s.querySelector('.line'), [a, gone, hurt] = SAYS[w.id];
+  // From "Say it" to the stamp 1.7 s, to the bus 2.7 s.
+  SOUND.heart(); await type(line, `“${a}”`, 650); await nap(350); SOUND.heart(); await beat(450);
+  photo.insertAdjacentHTML('beforeend', `<b class="stamp ${right ? 'bad' : ''}">${right ? 'The rat' : 'Innocent'}</b>`); await beat(150); SOUND.slam(); s.classList.add('jolt');
+  if (right) {
+    await nap(950);
+    const b = night(w); look2(b, 308, 541, still ? 1.6 : Math.min(3.5, phone.clientHeight / 260), 0.5); rain(b);      // close to the window first
+    noise(3.4, { bright: 420, loud: 0.13 }); tone(52, 3.2, { to: 56, wave: 'sawtooth', loud: 0.05 });
+    await beat(700); await type(b.querySelector('.line'), `“${gone}”`); await nap(1000);
+    wide(b); b.querySelector('.ride').classList.add('idle'); noise(0.5, { bright: 7000, loud: 0.06 }); await beat(1500);      // the doors hiss
+    b.insertAdjacentHTML('beforeend', `<b class="stamp">${GAME ? 'The long way home' : 'One way ticket'}</b>`); await beat(150); SOUND.slam(); await nap(600);
+    tone(58, 2, { to: 128, wave: 'sawtooth', loud: 0.07 }); noise(2, { bright: 900, loud: 0.16 }); if (!still) b.querySelector('.ride').classList.add('off'); await nap(1900);
+  } else {
+    await beat(500); await type(line, `“${hurt}”`); await nap(900); photo.classList.add('walk'); noise(0.5, { bright: 900, loud: 0.06 }); await beat(950); SOUND.slam();
+    const d = shades(); await beat(900); tone(220, 0.9, { to: 196, wave: 'sine', loud: 0.12 }); await type(d.querySelector('.line'), SLAMS); await nap(1100);
+  }
+}
+// Rain, the rings it makes on the road, and steam from the exhaust. Without motion it is one still picture.
+function rain(s) {
+  const c = s.querySelector('#rain'), W = phone.clientWidth, H = phone.clientHeight, D = Math.min(2, devicePixelRatio || 1), g = c.getContext('2d'), world = s.querySelector('.world'), ride = s.querySelector('.ride'), any = (n) => Math.random() * n;
+  c.width = W * D; c.height = H * D; g.scale(D, D);
+  const drops = Array.from({ length: 130 }, () => ({ x: any(W + 80), y: any(H), z: 0.5 + any(1) })), rings = [], puffs = [];
+  const frame = () => {
+    if (!c.isConnected) return;
+    const m = new DOMMatrix(getComputedStyle(world).transform), r = new DOMMatrix(getComputedStyle(ride).transform), put = (x, y) => [x * m.a + m.e, y * m.a + m.f];
+    g.clearRect(0, 0, W, H);
+    while (rings.length < 46) rings.push({ u: any(6) - 3, d: 1.1 + any(2.4), t: still ? any(1) : -any(1) });
+    for (const q of rings) { q.t += 0.045; if (q.t > 1) { rings.splice(rings.indexOf(q), 1); continue; } if (q.t < 0) continue; const [x, y] = put(490 + 128 * (q.u - q.d), 440 + 64 * (q.u + q.d)); g.strokeStyle = `rgb(200 220 240 / ${0.38 * (1 - q.t)})`; g.lineWidth = 1; g.beginPath(); g.ellipse(x, y, 7 * q.t * m.a, 3.5 * q.t * m.a, 0, 0, 7); g.stroke(); }
+    if (still ? puffs.length < 9 : any(1) < 0.3) puffs.push({ x: 524 - 48 + r.e, y: 360 + 271 + r.f, t: still ? any(0.8) : 0, s: any(1) });
+    for (const q of puffs) { q.t += 0.014; if (q.t > 1) { puffs.splice(puffs.indexOf(q), 1); continue; } const [x, y] = put(q.x + q.t * (30 + 26 * q.s), q.y + 6 * q.t - 52 * q.t * q.t * (0.6 + q.s)), R = (4 + 26 * q.t) * m.a, k = g.createRadialGradient(x, y, 0, x, y, R); k.addColorStop(0, `rgb(232 196 190 / ${0.3 * (1 - q.t)})`); k.addColorStop(1, 'rgb(232 196 190 / 0)'); g.fillStyle = k; g.fillRect(x - R, y - R, 2 * R, 2 * R); }
+    for (const q of drops) { g.strokeStyle = `rgb(190 210 235 / ${0.16 * q.z})`; g.lineWidth = q.z; g.beginPath(); g.moveTo(q.x, q.y); g.lineTo(q.x - 5 * q.z, q.y + 24 * q.z); g.stroke(); q.x -= 3.4 * q.z; q.y += 17 * q.z; if (q.y > H) { q.y = -30; q.x = any(W + 80); } }
+    if (!still) requestAnimationFrame(frame);
+  };
+  frame();
+}
+// Why an accused person could not have been the rat, going by the clues that were open.
+function whyNot(w) {
+  for (const k of open()) {
+    if (k.fake) continue;
+    if (!w.alone[k.night]) return `Crowe met the rat on ${NIGHTS[k.night]}. ${w.short} was seen at the ${w.where[k.night]} that night.`;
+    if (k.kind !== 'phone' && w[k.kind] !== k.value) return `The ${CLUES[k.kind][0].toLowerCase()} said “${word(k.kind, k.value)}”. ${w.short}: “${word(k.kind, w[k.kind])}”.`;
+  }
+}
+async function result(w, right, fit) {
+  const kept = fit.length > 1 ? 0 : game.purse;      // a lucky guess earns nothing extra
+  const r = game.rat, plant = game.plant ? `The ${CLUES[game.plant.kind][0].toLowerCase()} (${CLUES[game.plant.kind][1].toLowerCase()}) was a plant. It said ${NIGHTS[game.plant.night]}, the real night was ${NIGHTS[game.night]}.` : '', cop = ART + 'face-cop.webp';
+  const got = GAME?.end(w.id, kept);
+  if (GAME) {
+    if (right) { tone(523, 0.15); tone(659, 0.15, { at: 0.12 }); tone(784, 0.35, { at: 0.24 }); }
+    const hurt = (got?.hurt ?? []).map(([id, by]) => ['crew', `${PEOPLE[id].short}: loyalty −${by}`]);
+    if (right) await ask({ title: 'Rat caught', art: `${ART}${w.art}.webp`, text: `${fit.length > 1 ? `Lucky. ${fit.length} people still fitted your clues.` : 'Every clue pointed one way, and you saw it.'} ${plant} ${w.short} rides to the last stop, walks home and never talks again.`, lines: [[cop, `No police for ${got?.hours ?? 0} hours`], ...(got?.got ? [['clean', `${cash(got.got)} from the rat’s locker`]] : []), ...(kept ? [['respect', `${kept} ${kept > 1 ? 'favours' : 'favour'} kept: paid extra`]] : [])], yes: 'Back to the block' });
+    else await ask({ title: 'Wrong one', bad: true, art: `${ART}${r.art}.webp`, text: `${fit.includes(w) ? `That was a guess. ${fit.length} people still fitted your clues.` : `Your own clues said no. ${whyNot(w) ?? ''}`} It was ${r.short}, on ${NIGHTS[game.night]}. ${plant}`, lines: [...hurt, [cop, 'The police keep coming']], yes: 'Back to the block' });
+    $('scene')?.remove(); return;
+  }
+  if (right) {
+    seen.caught++; tone(523, 0.15); tone(659, 0.15, { at: 0.12 }); tone(784, 0.35, { at: 0.24 });
+    await ask({ title: 'Rat gone', art: `${ART}${w.art}.webp`, text: `${fit.length > 1 ? `Lucky. ${fit.length} people still fitted your clues.` : 'Every clue pointed one way, and you saw it.'} ${plant}`, lines: [[cop, `No police raids for ${24 + 6 * kept} hours`], ['clean', `${cash(1500 + 500 * kept)} from the rat’s locker`], ...(kept ? [['respect', `${kept} ${kept > 1 ? 'favours' : 'favour'} kept: paid extra`]] : [])], yes: 'Next case' });
+  } else {
+    const from = seen.loyal[w.id] ?? 70; seen.loyal[w.id] = Math.max(0, from - 25);
+    const why = fit.includes(w) ? `That was a guess. ${fit.length} people still fitted your clues.` : `Your own clues said no. ${whyNot(w) ?? ''}`;
+    if (!await ask({ title: 'Wrong one', bad: true, text: why, lines: [['crew', `${w.short}: loyalty ${from} to ${seen.loyal[w.id]}`], [cop, 'The next police raid is still coming']], yes: 'Next case', no: 'Who was it?' }))
+      await ask({ title: `It was ${r.short}`, bad: true, art: `${ART}${r.art}.webp`, text: `Met Crowe on ${NIGHTS[game.night]}, alone. ${game.traits.map((t) => word(t, r[t])).join(', ').replace(/^./, (c) => c.toUpperCase())}. ${plant}`, yes: 'Next case' });
+  }
+  $('scene')?.remove();
+}
+
+$('accuse').onclick = () => { if (busy) return; if (inn().length === 1) return accuse(inn()[0]); choosing = !choosing; paint(); };
+if (GAME) { $('exit').hidden = false; $('exit').onclick = () => window.leave(); }
+window.leave = () => { if (!busy && !document.querySelector('dialog')) GAME.close(); };   // the case stays open
+start(); swing();
+</script></body></html>

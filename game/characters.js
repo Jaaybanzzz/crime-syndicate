@@ -151,3 +151,11 @@ export const SOLDIERS = {
   choir: { name: 'Choirboy', trait: ['respect', 0.2], respect: 100, cost: 10000, line: 'Forgive me. Or don’t.', story: 'Choirboy sang every Sunday until the collection plate came up short. The voice still opens doors, and everybody tells the story afterwards.' },
   anvil: { name: 'Anvil Kosta', trait: ['attack', 0.12], respect: 200, cost: 25000, line: 'Hit me first. Go on.', story: 'Kosta shod horses, then bent bars for strongman shows, then got tired of clapping. Nothing that swings has ever moved her.' },
 };
+// What each gang writes on a wall: the word, the kind of letters, and the colours of the fill, the line and what is behind it (side/tag.html, world.js).
+export const TAGS = {
+  quiet: ['QUIET', 'sharp', '#d9d3c4', '#14131a', '#8e7cc3'],   velvet: ['VELVET', 'sharp', '#8a4fd6', '#14131a', '#e8c46a'], dock: ['DOCK KINGS', 'sharp', '#3f7fb5', '#14131a', '#e9e2cc'],
+  ninth: ['NINTH', 'bubble', '#4f9a6b', '#14131a', '#f6f3ea'],  glass: ['GLASS', 'sharp', '#58d8e4', '#1b3a5a', '#f6f3ea'],   mercer: ['ST MERCER', 'sharp', '#c9ccd4', '#14131a', '#a3271b'],
+  night: ['3 AM', 'bubble', '#4a55d8', '#14131a', '#ffc21a'],   eastline: ['EASTLINE', 'hand', '#ff9a4d', '#14131a', '#f6f3ea'], copper: ['COPPER', 'bubble', '#d6893a', '#14131a', '#f6f3ea'],
+  rust: ['RUST', 'sharp', '#c9502f', '#14131a', '#e9e2cc'],     lantern: ['WICK', 'hand', '#ffc21a', '#14131a', '#e0281f'],   low: ['LOW TIDE', 'hand', '#a9e6d6', '#14131a', '#f6f3ea'],
+  corner: ['2 FOR 1', 'bubble', '#a8d63a', '#14131a', '#f6f3ea'], stoop: ['STOOP', 'bubble', '#9a5cff', '#14131a', '#ffc21a'], bus: ['LAST BUS', 'sharp', '#2fb8c9', '#14131a', '#e9e2cc'],
+};

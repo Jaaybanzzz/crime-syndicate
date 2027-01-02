@@ -1,0 +1,809 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Pink Slips</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Courier+Prime:wght@400;700&family=Permanent+Marker&family=Special+Elite&family=Stardos+Stencil:wght@700&display=swap" media="print" onload="this.media='all'">
+<link rel="stylesheet" href="../style.css?v=1798904575">
+<link rel="stylesheet" href="kit.css?v=1798904575">
+<style>
+.phone { user-select: none; -webkit-user-select: none; touch-action: manipulation; }
+#road { position: absolute; inset: 0; width: 100%; height: 100%; display: block; touch-action: none; }
+.top { pointer-events: none; padding-top: max(10px, env(safe-area-inset-top)); }
+.top h1 { white-space: nowrap; }
+
+/* home: your block on top, the file with tonight's drivers under it */
+#home { position: relative; z-index: 2; display: flex; flex-direction: column; flex: 1; min-height: 0; pointer-events: none; }
+#gains { display: flex; flex-wrap: wrap; align-content: end; gap: 6px; flex: 1 1 43%; min-height: 96px; padding: 0 10px 12px; }
+#exit { flex: none; width: 48px; padding: 0; pointer-events: auto; }
+.driver:disabled { opacity: .75; }
+#gains .tape { font-size: 13px; padding: 0 8px; }
+#gains .tape.new { animation: drop .5s cubic-bezier(.2, 1.5, .4, 1) 1.7s both; }
+@keyframes drop { from { opacity: 0; scale: 2; rotate: -12deg; } }
+#file { flex: 0 1 auto; min-height: 0; overflow: auto; margin: 0 8px; padding: 12px 12px max(14px, env(safe-area-inset-bottom)) 16px; pointer-events: auto; }
+#file h2 { margin: 0 0 4px; font: 700 20px/1.1 var(--stencil); text-transform: uppercase; }
+#file > p { margin-bottom: 6px; }
+.driver { display: grid; grid-template-columns: 66px 1fr auto; align-items: center; gap: 10px; width: 100%; min-height: 84px; padding: 6px 0; border: 0; border-top: 2px dotted #a3946d; background: none; color: var(--ink); text-align: left; font: 400 14px/1.25 var(--plain); cursor: pointer; }
+.driver .photo { width: 62px; height: 68px; border-width: 4px; border-bottom-width: 9px; rotate: -2deg; }
+.driver:nth-child(even) .photo { rotate: 2deg; }
+.driver b { display: block; font: 400 18px/1.15 var(--typed); }
+.driver i { display: block; color: var(--faded); font-style: normal; }
+.driver .btn { display: grid; place-items: center; min-width: 76px; }
+.driver .stamp { font-size: 17px; }
+.driver:focus-visible { outline: 3px solid var(--blue); }
+
+/* the pink slip */
+#slip { position: absolute; z-index: 5; inset: 0; overflow: auto; display: grid; align-items: center; padding: 10px; background: rgb(8 7 5 / .62); }
+#slip form { position: relative; padding: 14px 14px 14px 18px; rotate: -.5deg; background: linear-gradient(90deg, transparent 8px, rgb(163 39 27 / .4) 8px 9px, transparent 9px), linear-gradient(#f0a4b3cc, #e890a2cc), var(--sheet); color: var(--ink); box-shadow: var(--stack); animation: lay .3s ease-out; }
+@keyframes lay { from { translate: 30px 90px; rotate: 7deg; opacity: 0; } }
+#slip h2 { margin: 0; font: 700 30px/1 var(--stencil); text-transform: uppercase; }
+#slip .no { position: absolute; top: 8px; right: 8px; width: 48px; }
+.deal { display: grid; grid-template-columns: 108px 1fr; gap: 12px; margin: 10px 0; }
+.deal .photo { width: 108px; height: 122px; rotate: -2deg; }
+.deal b { display: block; font: 400 20px/1.1 var(--typed); }
+.deal q { display: block; margin-top: 8px; font: 400 17px/1.25 var(--typed); }
+.cars { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-bottom: 10px; }
+.cars button { padding: 0; border: 0; background: none; color: var(--ink); font: inherit; text-align: left; }
+.cars button:enabled { background: rgb(255 250 235 / .5); cursor: pointer; }
+.cars button:focus-visible { outline: 3px solid var(--blue); }
+.cars em { display: block; padding: 4px 0; color: var(--blue); font: 700 14px/1.2 var(--plain); text-align: center; text-decoration: underline; }
+.cars > * { border-bottom: 2px solid var(--ink); font-size: 14px; line-height: 1.2; }
+.cars span { display: block; height: 62px; background: center 77% / 168px no-repeat; }
+.tell { margin: 0 0 10px; padding: 8px 10px; background: rgb(255 250 235 / .5); font-size: 15px; }
+fieldset { display: grid; gap: 6px; margin: 0 0 12px; padding: 0; border: 0; }
+legend { padding: 0 0 4px; font: 700 17px/1 var(--stencil); text-transform: uppercase; }
+fieldset label { display: grid; grid-template-columns: 24px 1fr; gap: 0 8px; align-items: center; min-height: 52px; padding: 6px 10px; border: 2px solid rgb(27 21 9 / .35); font-size: 14px; line-height: 1.2; cursor: pointer; }
+fieldset label:has(:checked) { border-color: var(--ink); background: #fff6e0; }
+fieldset input { appearance: none; width: 22px; height: 22px; margin: 0; border: 2px solid var(--ink); }
+fieldset input:checked { background: radial-gradient(circle, var(--blue) 0 6px, transparent 7px); }
+fieldset em { display: block; color: var(--blue); font-style: normal; font-weight: 700; }
+fieldset b { font: 400 17px/1.1 var(--typed); }
+#slip .go { position: sticky; bottom: 0; width: 100%; }   /* on a small phone the button stays in reach while the slip scrolls */
+
+/* the race */
+#race { position: absolute; z-index: 2; inset: 0; display: flex; flex-direction: column; pointer-events: none; }
+#strip { position: relative; display: grid; grid-template-columns: 50px 1fr; align-items: center; gap: 10px; margin: max(10px, env(safe-area-inset-top)) 10px 0; }
+#strip .photo { width: 50px; height: 56px; border-width: 3px; border-bottom-width: 8px; rotate: -3deg; }
+#way { position: relative; height: 12px; margin: 8px 12px 0 8px; background: repeating-linear-gradient(90deg, #f8f0dc 0 10px, transparent 10px 18px) center / 100% 2px no-repeat, #17191b; box-shadow: var(--drop); }
+#way::after { content: ''; position: absolute; right: -6px; top: -7px; width: 12px; height: 26px; background: conic-gradient(#111 25%, #f8f0dc 0 50%, #111 0 75%, #f8f0dc 0) 0 0 / 8px 8px; }
+#way i { position: absolute; left: 0; top: -5px; width: 22px; height: 22px; margin-left: -11px; border-radius: 50%; border: 3px solid #17191b; will-change: transform; }
+#his { background: var(--c); } #mine { background: #e2513f; }
+#say { position: absolute; top: 104px; left: 0; right: 0; text-align: center; }
+#say span { display: inline-block; padding: 8px 14px 5px; background: var(--sheet); rotate: -3deg; font-size: 25px; box-shadow: var(--drop); animation: thump .9s both; }
+@keyframes thump { 0% { scale: 1.9; opacity: 0; } 12% { scale: .95; opacity: 1; } 20% { scale: 1; } 75% { opacity: 1; } 100% { opacity: 0; } }
+#lights { position: absolute; top: 88px; left: 50%; translate: -50% 0; display: grid; justify-items: center; gap: 8px; }
+#lights div { display: flex; gap: 10px; padding: 10px 12px; border-radius: 3px; background: var(--emboss), #17191b; box-shadow: var(--drop); }
+#lights .tape.bad { background: var(--red); }
+#lights i { width: 44px; height: 44px; border-radius: 50%; background: #2b2420; box-shadow: inset 0 3px 8px #000; }
+#lights i.red { background: #e2402c; box-shadow: 0 0 26px #e2402c, inset 0 -6px 10px #7c150b; }
+#lights i.green { background: #6fe05a; box-shadow: 0 0 34px #6fe05a, inset 0 -6px 10px #1f6a14; }
+#dash { display: grid; grid-template: "lane dial gas" 1fr "lane nitro gas" auto / 1fr 148px 1fr; gap: 8px; margin-top: auto; padding: 8px 10px max(14px, env(safe-area-inset-bottom)); background: linear-gradient(transparent, #0b0b0a 26%); }
+#dash .btn { pointer-events: auto; touch-action: none; padding: 6px 4px; }
+#dial { grid-area: dial; width: 148px; height: 128px; display: block; }
+#lane { grid-area: lane; } #gas { grid-area: gas; } #nitro { grid-area: nitro; min-height: 46px; }
+#lane, #gas { min-height: 128px; align-self: end; height: 100%; max-height: 184px; font-size: 19px; }
+#lane svg { display: block; width: 46px; margin: 0 auto 6px; }
+#gas.hot { background: #8ff07a; box-shadow: 0 0 26px #6fe05a; }
+#nitro:enabled { background: var(--emboss), #1f4f8a; }
+.snap #road { inset: 12% 5% auto; width: 90%; height: 62%; border: 10px solid #efe7d2; border-bottom-width: 58px; rotate: -2.5deg; box-shadow: 0 12px 40px #000; object-fit: cover; object-position: 50% 32%; background: #efe7d2; }
+.phone.snap { background: var(--kraft); }
+.snap #dash, .snap #say { visibility: hidden; }
+#written { position: absolute; z-index: 3; left: 9%; right: 9%; top: calc(74% - 50px); rotate: -2.5deg; text-align: center; color: var(--ink); font: 400 21px/1.1 var(--marker); }
+#tip { position: absolute; bottom: 222px; width: 176px; padding: 10px 12px 8px; background: var(--sheet); color: var(--ink); box-shadow: var(--drop); font: 400 17px/1.25 var(--typed); rotate: -1deg; }
+#tip::after { content: ''; position: absolute; top: 100%; border: 12px solid transparent; border-top-color: #dfd2b2; }
+#tip.gas { right: 10px; } #tip.gas::after { right: 36px; } #tip.lane { left: 10px; } #tip.lane::after { left: 36px; }
+#flash { position: absolute; z-index: 6; inset: 0; background: #fff; opacity: 0; pointer-events: none; }
+#flash.on { animation: pop .7s ease-out; }
+@keyframes pop { from { opacity: 1; } }
+.card li img[src*="street-car"] { width: 104px; height: 64px; margin: 0 -14px 0 -18px; object-fit: cover; }
+.card .photo { height: 168px; }
+@media (max-height: 640px) {
+  #dash { grid-template-columns: 1fr 126px 1fr; } #dial { width: 126px; height: 109px; } #lane, #gas { min-height: 109px; }
+  #tip { bottom: 196px; }
+  #slip { align-items: start; } .deal .photo { width: 84px; height: 94px; } .deal { grid-template-columns: 84px 1fr; margin: 6px 0; } .cars span { height: 50px; }
+  #lights { top: 73px; gap: 3px; } #lights div { padding: 7px 10px; } #lights i { width: 26px; height: 26px; } #lights .tape { min-height: 23px; font-size: 13px; } #tip.lane { left: 76px; } #tip.lane::after { left: 0; }
+  .driver { min-height: 76px; }
+}
+@media (prefers-reduced-motion: reduce) { #say span { opacity: 1; } }
+</style>
+</head>
+<body>
+<main class="stage"><div class="phone" id="phone">
+  <canvas id="road" aria-hidden="true"></canvas>
+
+  <section id="home">
+    <header class="top"><h1>Pink Slips</h1><span class="tape" id="count"></span><button class="btn" id="exit" type="button" aria-label="Back to the block" hidden>X</button></header>
+    <div id="gains"></div>
+    <div class="paper" id="file">
+      <h2>Tonight on your street</h2>
+      <p class="note" id="rules">Simulated gangs. The winner takes the other car.</p>
+      <div id="drivers"></div>
+    </div>
+  </section>
+
+  <section id="slip" hidden><form>
+    <h2>Pink slip</h2>
+    <button class="btn no" type="button" aria-label="Back">X</button>
+    <div class="deal"><img class="photo" alt=""><div><b></b><span></span><q></q></div></div>
+    <div class="cars"><button type="button"><span></span><p></p><em>Swap car</em></button><div><span></span><p></p></div></div>
+    <p class="tell"></p>
+    <fieldset><legend>Set up your car</legend></fieldset>
+    <button class="btn go" type="submit">Winner takes both. Race.</button>
+  </form></section>
+
+  <section id="race" hidden>
+    <div id="strip"><img class="photo" alt=""><div><span class="tape"></span><div id="way"><i id="his"></i><i id="mine"></i></div></div></div>
+    <div id="say" role="status"></div>
+    <div id="lights"><div><i></i><i></i><i></i></div><span class="tape">Tap Gas on green. Not before.</span></div>
+    <div id="dash">
+      <button class="btn" id="lane" type="button"><svg viewBox="0 0 46 34" fill="none" stroke="currentColor" stroke-width="4"><path d="M16 4 5 15l11 11M5 15h20M30 8l11 11-11 11M41 19H21"/></svg>Lane</button>
+      <canvas id="dial" aria-hidden="true"></canvas>
+      <button class="btn go" id="gas" type="button">Gas</button>
+      <button class="btn" id="nitro" type="button">Nitro</button>
+    </div>
+  </section>
+  <p id="tip" role="status" hidden></p>
+  <p id="written" hidden></p>
+  <div id="flash"></div>
+</div></main>
+<script src="kit.js?v=1798904575"></script>
+<script>
+// ================= THE RULES. No drawing in here, so a race can also be run a thousand times without a screen. =================
+const LONG = 900;   // metres
+// from, top: the speeds (m/s) between which the needle runs in this gear. green: how much of the dial is green.
+const GEARS = [
+  { from: 0, top: 16, pull: 3.9, green: 0.09 }, { from: 10, top: 28, pull: 3.3, green: 0.072 }, { from: 20, top: 41, pull: 2.9, green: 0.06 },
+  { from: 30, top: 54, pull: 2.4, green: 0.05 }, { from: 40, top: 66, pull: 2, green: 0 },
+];
+const GREEN = 0.86;   // where the green part starts
+// start: seconds more for a perfect launch. low, high: pull in gears 1 to 3, and in 4 and 5. hit: how much a hit costs.
+const SETUPS = {
+  grip:   { name: 'Grip tyres', text: 'Easy launch. Hits cost less.', hint: 'Good against a cheat.', start: 0.2, low: 0.97, high: 0.92, green: 1, hit: 0.6, top: 0 },
+  engine: { name: 'Big engine', text: 'Fast at the end. The green part is smaller.', hint: 'Good against a late sprint.', start: 0, low: 0.92, high: 1.56, green: 0.74, hit: 1, top: 3 },
+  light:  { name: 'Stripped down', text: 'Quick off the line. Hits cost more.', hint: 'Good against a roadblock.', start: 0.05, low: 1.5, high: 1, green: 1, hit: 1.15, top: 0 },
+};
+// pull, top: how he drives. warn: seconds between the photo in your lane and the thing itself. pair: how often two things come right after each other. room: how much street lies between the things.
+// Your own cars. Each drives a little different, on top of the set-up.
+const CARS = {
+  red: { word: 'red', c: '#e2513f', feel: 'Good at everything.' },
+  purple: { word: 'purple', c: '#b45ae0', feel: 'Sharp off the line.', start: 0.08, low: 1.04, high: 0.98 },
+  blue: { word: 'blue', c: '#4f9be0', feel: 'Heavy. Hits cost less.', low: 0.96, high: 0.97, hit: 0.85 },
+  sand: { word: 'champagne', c: '#e6cf9c', feel: 'Fast in top gear.', low: 0.97, high: 1.06, top: 1.5 },
+  grey: { word: 'grey', c: '#a3a9b5', feel: 'A loaner. It runs.' },
+  sky: { word: 'sky blue', c: '#8fc4ea', feel: 'Never misses a start.', start: 0.1, high: 0.98 },
+  lime: { word: 'lime', c: '#a8d63a', feel: 'Jumpy. Quick in the low gears.', low: 1.05, high: 0.96 },
+  pink: { word: 'pink', c: '#e86fae', feel: 'Light. Hits cost more.', low: 1.04, high: 1.02, hit: 1.15 },
+  teal: { word: 'teal', c: '#2fb0b8', feel: 'Calm. Hits cost less.', low: 0.98, hit: 0.88 },
+  yellow: { word: 'yellow', c: '#f0bf35', feel: 'Burns off the line.', start: 0.05, low: 1.05, high: 0.96 },
+  brown: { word: 'brown', c: '#8a5a44', feel: 'Built like a shed. Hits cost less.', low: 0.97, high: 0.98, hit: 0.8 },
+  copper: { word: 'copper', c: '#d6805a', feel: 'Every part counted. Fast in top gear.', low: 0.98, high: 1.03, top: 0.8 },
+  green: { word: 'green', c: '#3c9a62', feel: 'Old and strong.', low: 1.02, high: 1.01 },
+  navy: { word: 'navy', c: '#4a66b8', feel: 'Quiet. Pulls late.', low: 0.97, high: 1.05, top: 0.8 },
+  wine: { word: 'wine red', c: '#a04a72', feel: 'Smooth in every gear.', low: 1.02, high: 1.02 },
+  orange: { word: 'orange', c: '#ee8a34', feel: 'A work truck in a party dress. Hits cost less.', low: 1.02, hit: 0.85 },
+  white: { word: 'white', c: '#e8e6df', feel: 'The best on the street.', start: 0.05, low: 1.03, high: 1.04, top: 1 },
+};
+// Who may be raced, and what a car gives, comes from the game; on its own the page has the three with a gain.
+const RIVALS = {
+  bus: { name: 'Transfer', gang: 'Bus Stop Bandits', car: 'sky', model: 'Sky blue sedan', c: '#8fc4ea', style: 'Slow start, no tricks', he: 'They', his: 'Their', him: 'them',
+    tell: 'A bus driver. Late off the line, then steady. Hit your greens and you are gone.', before: 'Doors are closing.', won: 'Last stop. Everybody out. Me too.', lost: 'You missed it. There is another one tomorrow.',
+    early: -0.5, pull: 4.3, top: 55, warn: 1.6, pair: 0.05, room: 1.6 },
+  stoop: { name: 'Lil Banister', gang: 'The Stoop', car: 'lime', model: 'Lime sedan', c: '#a8d63a', style: 'Quick start, short breath', he: 'They', his: 'Their', him: 'them',
+    tell: 'Jumps off the line and then runs out of road. Stay calm and go past in fourth.', before: 'First step: you lose.', won: 'Back down one step. I know the way up.', lost: 'Look how high I am already.',
+    early: -0.05, pull: 5.6, top: 53.5, warn: 1.5, pair: 0.1, room: 1.5 },
+  corner: { name: 'Two-for-One', gang: 'Corner Store Cartel', car: 'pink', model: 'Pink sedan', c: '#e86fae', style: 'Trouble comes in twos', he: 'She', his: 'Her', him: 'her',
+    tell: 'On her street everything comes twice. Swap, and swap right back.', before: 'Race me once, lose twice.', won: 'One car. No, there is no second one.', lost: 'Two for one: I keep mine and yours.',
+    early: -0.3, pull: 4.6, top: 58.5, warn: 1.45, pair: 0.6, room: 1.45 },
+  low: { name: 'Barnacle', gang: 'Low Tide', car: 'teal', model: 'Teal sedan', c: '#2fb0b8', style: 'Drifts into your lane', he: 'She', his: 'Her', him: 'her',
+    tell: 'She drifts into your lane when she is ahead. Get close, then swap and slip past.', before: 'I have one eye. It is on you.', won: 'The sea takes. So do you.', lost: 'You went under. I know the feeling.',
+    early: -0.35, pull: 4.7, top: 50.5, warn: 1.5, pair: 0.1, room: 1.5, block: true },
+  lantern: { name: 'Wick Tran', gang: 'Lantern Row', car: 'yellow', model: 'Yellow sedan', c: '#f0bf35', style: 'Burns everything early', he: 'They', his: 'Their', him: 'them',
+    tell: 'The nitro goes off early and then it is empty. Let it burn. Keep yours for the end.', before: 'Smell that? That is my start.', won: 'All smoke. Take the keys.', lost: 'You smell like second place.',
+    early: -0.2, pull: 4.4, top: 53.5, warn: 1.4, pair: 0.15, room: 1.4, late: 0.2 },
+  rust: { name: 'Uncle Hinge', gang: 'Rust Social Club', car: 'brown', model: 'Brown sedan', c: '#8a5a44', style: 'Junk all over the road', he: 'He', his: 'His', him: 'him',
+    tell: 'His street is a scrapyard. Forget the speed for a moment and stay out of the junk.', before: 'I have got socks faster than that.', won: 'She pulls to the left. You will see.', lost: 'Bring it back when it is older.',
+    early: -0.3, pull: 4.6, top: 58.5, warn: 1.45, pair: 0.2, room: 1.05 },
+  copper: { name: 'Penny Lowe', gang: 'Copper Hill Boys', car: 'copper', model: 'Copper sedan', c: '#d6805a', style: 'Makes no mistakes', he: 'She', his: 'Her', him: 'her',
+    tell: 'She shifts on the penny, every time. Make no mistakes yourself and you win.', before: 'I counted. You lose by eleven metres.', won: 'I was off by one car.', lost: 'Exactly as it says in the book.',
+    early: -0.1, pull: 4.8, top: 63, warn: 1.4, pair: 0.2, room: 1.35 },
+  eastline: { name: 'Tolls Marchetti', gang: 'Eastline Outfit', car: 'green', model: 'Green sedan', c: '#3c9a62', style: 'Makes you pay to pass', he: 'He', his: 'His', him: 'him',
+    tell: 'He parks himself in front of you. Sit close behind him, then swap and shoot past.', before: 'This road? Always been a toll road.', won: 'Keep the change.', lost: 'That was the toll.',
+    early: -0.3, pull: 5, top: 52, warn: 1.4, pair: 0.2, room: 1.4, block: true },
+  night: { name: 'Three A.M.', gang: 'The Night Shift', car: 'navy', model: 'Navy sedan', c: '#4a66b8', style: 'You see things late', he: 'She', his: 'Her', him: 'her',
+    tell: 'No lamps on her street. Things show up late, so keep a finger on Lane.', before: 'You are awake. That is unfortunate.', won: 'You saw nothing. Take it and go.', lost: 'Go back to sleep.',
+    early: -0.15, pull: 4.8, top: 63, warn: 1.08, pair: 0.15, room: 1.4 },
+  mercer: { name: 'Deacon Pike', gang: 'Saint Mercer Crew', car: 'wine', model: 'Wine red sedan', c: '#a04a72', style: 'Leaves before the amen', he: 'He', his: 'His', him: 'him',
+    tell: 'He goes a breath before green and asks forgiveness later. Wait for the light.', before: 'I already said a prayer for you.', won: 'The Lord gives. Tonight I do too.', lost: 'Put it in the collection plate.',
+    early: 0.25, pull: 4.8, top: 65, warn: 1.4, pair: 0.2, room: 1.35 },
+  ninth: { name: 'Big Delroy', gang: 'Ninth Street Union', car: 'orange', model: 'Orange sedan', c: '#ee8a34', style: 'His street is a building site', he: 'He', his: 'His', him: 'him',
+    tell: 'Everything is broken up, and it comes in pairs. Look ahead, swap early.', before: 'My people dug up this road. For you.', won: 'You want it to stay yours? Good luck.', lost: 'Mind the hole.',
+    early: -0.2, pull: 4.9, top: 63.5, warn: 1.3, pair: 0.4, room: 1.1 },
+  quiet: { name: 'Mother Vance', gang: 'The Quiet Table', car: 'white', model: 'White sedan', c: '#e8e6df', style: 'In no hurry, until she is', he: 'She', his: 'Her', him: 'her',
+    tell: 'She drives to church until halfway. Then she does not. Be far ahead by then.', before: 'Sit down, dear. This will only take a minute.', won: 'Well driven, dear. Wipe your feet before you get in.', lost: 'There, there. It was only a car.',
+    early: -0.1, pull: 4.5, top: 57.5, warn: 1.2, pair: 0.35, room: 1.25, late: 0.5 },
+  velvet: { name: 'Silk Okafor', gang: 'The Velvet Ledger', car: 'purple', model: 'Purple sedan', c: '#b45ae0', gain: 'Loot +5%', style: 'Cheats at the lights', he: 'He', his: 'His', him: 'him',
+    tell: 'He leaves before green. Do not follow him. Wait for the light.', before: 'Green is only a suggestion, friend.', won: 'Take it. The radio only plays my songs.', lost: 'You watched the light. I watched the road.',
+    early: 0.5, pull: 4.9, top: 67, warn: 1.5, pair: 0.1, room: 1.5 },
+  dock: { name: 'Anchor Ruiz', gang: 'Dockside Kings', car: 'blue', model: 'Blue sedan', c: '#4f9be0', gain: 'Crew back 5% sooner', style: 'Blocks your lane', he: 'He', his: 'His', him: 'him',
+    tell: 'When he is ahead, he sits in your lane. Get close, then swap and slip past.', before: 'This street has one lane. Mine.', won: 'Huh. So it does move.', lost: 'What ship? That one. It left without you.',
+    early: -0.2, pull: 5.2, top: 53, warn: 1.35, pair: 0.3, room: 1.35, block: true },
+  glass: { name: 'Chandelier', gang: 'Glass Avenue', car: 'sand', model: 'Champagne sedan', c: '#e6cf9c', gain: 'Respect +5%', style: 'Fast at the end', he: 'She', his: 'Her', him: 'her',
+    tell: 'She saves it all for the last stretch. Build a lead, and keep your nitro.', before: 'I will let you lead, darling. It looks good on you.', won: 'Keep it. You already had your eyes on it.', lost: 'You gave it to me, darling. Do you not remember?',
+    early: -0.25, pull: 4.5, top: 62, warn: 1.2, pair: 0.45, room: 1.2, late: 0.62 },
+};
+const COST = { trash: 0.17, cart: 0.17, tires: 0.17, puddle: 0.12, taxi: 0.24 };   // the part of your speed that a hit takes
+const CLOSE = 15;   // metres: a win by less than this is a close one
+const TAXI = 11, EASE = 0.08, PUSH = 0.45;   // he eases off by 8% when he is 40 m ahead, and pushes up to 45% harder when he is 60 m behind
+
+function newRace(id, setup, own = 'red', dice = Math.random) {
+  const him = RIVALS[id], things = [], s = SETUPS[setup], a = CARS[own], kit = { ...s, start: s.start + (a.start ?? 0), low: s.low * (a.low ?? 1), high: s.high * (a.high ?? 1), hit: s.hit * (a.hit ?? 1), top: s.top + (a.top ?? 0) };
+  for (let d = 105 + dice() * 30, last = false; d < LONG - 50;) {
+    const pace = 12 + 42 * (d / LONG) ** 0.6, twin = !last && dice() < him.pair;
+    things.push({ d, kind: pick(['trash', 'cart', 'tires', 'puddle', 'puddle', 'taxi']), lane: null, twin: last });
+    d += pace * (twin ? 1.15 : (2.1 + dice() * 1.1) * him.room); last = twin;
+  }
+  return { id, him, kit, dice, things, news: [], t: -(2.3 + dice() * 1.5), over: null, form: 0.985 + dice() * 0.03, swapped: -9, perfect: 0, taps: 0, hits: 0,
+    me: { d: 0, v: 0, y: 1, lane: 1, gear: 0, at: 0, cut: 0, nitro: 0, tank: 1, gone: false, limit: false },
+    he: { d: 0, v: 0, y: -1, lane: -1, nitro: 0, think: 0.8, gone: false } };
+}
+const dial = (me) => { const g = GEARS[me.gear]; return (me.v - g.from) / (g.top - g.from); };
+const greenOf = (r) => GEARS[r.me.gear].green * r.kit.green;
+const inGreen = (r) => { const q = dial(r.me); return r.me.gone && r.me.gear < 4 && q >= GREEN && q <= GREEN + greenOf(r); };
+
+function gas(r) {   // the big button: first the launch, then the gears
+  const { me, kit, t } = r;
+  if (r.over) return;
+  if (!me.gone) {
+    me.gone = true; r.taps++;
+    if (t < 0) { r.false = true; me.cut = 1.1 - t; r.news.push('early'); return; }
+    const good = t < 0.3 + kit.start ? 2 : t < 0.55 + kit.start ? 1 : 0;
+    me.v = [3.5, 6, 9][good]; r.perfect += good === 2;
+    r.news.push(['slow', 'launch', 'perfectLaunch'][good]);
+    return;
+  }
+  if (me.gear > 3) { if (t > me.at + 0.7) nitro(r); return; }   // in top gear the big button is the nitro. Not at once: a second tap by accident must not waste it
+  if (me.v < 1) return;
+  const q = dial(me), on = inGreen(r);
+  me.gear++; me.at = t; r.taps++;
+  if (on) { me.v += 1.3; r.perfect++; r.news.push('perfect'); }
+  else if (q > GREEN - 0.09) { me.cut = 0.15; r.news.push('shift'); }
+  else { me.cut = 0.5; r.news.push('soon'); }
+}
+function swap(r) { if (r.over || !r.me.gone) return; r.me.lane = 1 - r.me.lane; r.swapped = r.t; if (r.behind > r.t - 0.15) { r.me.v += 2.5; r.news.push('sling'); } else r.news.push('swap'); }
+function nitro(r) { if (r.over || !r.me.tank || r.me.v < 1) return; r.me.tank = 0; r.me.nitro = 2.2; r.news.push('nitro'); }
+
+function step(r, dt) {
+  const { me, he, him, kit, dice } = r; r.t += dt;
+  // you
+  if (me.gone) {
+    const g = GEARS[me.gear], top = g.top + (me.gear === 4 ? kit.top + (me.nitro > 0 ? 9 : 0) : 0), q = dial(me);
+    me.cut -= dt; me.nitro -= dt;
+    if (me.cut <= 0) {
+      const pull = g.pull * (me.gear < 3 ? kit.low : kit.high) * (q < 0 ? 0.3 : Math.min(1, 0.65 + q)) * (me.gear === 4 ? Math.max(0, 1 - Math.max(0, me.v - 50) / (top - 46)) : 1);
+      me.v = Math.max(me.v, Math.min(top, me.v + (pull + (me.nitro > 0 ? 6 : 0)) * dt));
+    }
+    if (me.v > top) me.v -= 6 * dt;
+    me.limit = me.gear < 4 && me.v >= g.top - 0.05;
+  }
+  const side = Math.sign(me.lane - me.y); me.y = side ? me.y + side * Math.min(Math.abs(me.lane - me.y), dt / 0.2) : me.y;
+  // the other one. A small pull back keeps it close: far ahead he eases off a little, far behind he pushes a little.
+  const lead = he.d - me.d;
+  if (r.t > -him.early) {
+    if (!he.gone) { he.gone = true; he.v = 7; r.news.push('hisStart'); }
+    if (him.late && !he.nitro && he.d > LONG * him.late) { he.nitro = 4.5; r.news.push('hisNitro'); }
+    if (he.nitro > 0) he.nitro -= dt;
+    const top = (him.top + (he.nitro > 0 ? 17 : 0)) * r.form * (1 + (lead > 0 ? -Math.min(40, lead) / 40 * EASE : Math.min(60, -lead) / 60 * PUSH));
+    he.v += (him.pull * (1 - he.v / (top + 8)) * (lead < 0 ? 1.15 + Math.min(60, -lead) / 60 * 0.6 : 1) + (he.nitro > 0 ? 2.5 : 0)) * dt * (he.v < top ? 1 : -1);
+  }
+  if (him.block) {
+    he.think -= dt;
+    if (lead < 4.2 || lead > 45) { if (he.lane >= 0 && lead < 4.2) he.lane = -1; }
+    else if (he.think < 0 && he.d > 40) { he.lane = me.lane; he.think = 0.45 + dice() * 0.6; }
+    const s = Math.sign(he.lane - he.y); if (s) he.y += s * Math.min(Math.abs(he.lane - he.y), dt / 0.26);
+    if (lead > 0 && lead < 5.2 && Math.abs(he.y - me.y) < 0.6 && me.v > he.v - 0.3) { me.v = Math.max(0, he.v - 0.3); if (!(r.behind > r.t - 0.6)) r.news.push('stuck'); r.behind = r.t; }
+  }
+  he.d += he.v * dt; me.d += me.v * dt;
+  // things on the road
+  for (let i = 0; i < r.things.length; i++) {
+    const o = r.things[i];
+    if (o.done) continue;
+    const taxi = o.kind === 'taxi', away = o.d - me.d;
+    if (o.lane === null) { if (away / Math.max(9, me.v - (taxi ? TAXI : 0)) < him.warn && me.gone && me.v > 0) { const near = r.things[i - 1]; o.lane = o.twin && near?.lane != null ? 1 - near.lane : dice() < 0.75 ? me.lane : 1 - me.lane; r.news.push('warn'); } else continue; }
+    if (taxi) o.d += TAXI * dt;
+    if (him.block && !taxi && !o.hit && Math.abs(o.d - he.d) < 2.5 && Math.abs(he.y - o.lane) < 0.5) { o.hit = r.t; o.done = o.kind !== 'puddle'; he.v *= 0.97; r.news.push('hisHit'); continue; }
+    if (away < 3 && away > -3 && Math.abs(me.y - o.lane) < 0.6 && !o.hitMe) {
+      o.hitMe = true; o.hit = r.t; r.hits++; r.last = o;
+      me.v *= 1 - COST[o.kind] * kit.hit;
+      while (me.gear && dial(me) < 0) me.gear--;
+      if (taxi) { me.lane = 1 - o.lane; o.lane += o.lane ? 0.25 : -0.25; }
+      r.news.push(o.kind === 'puddle' ? 'splash' : taxi ? 'taxi' : 'bin');
+    }
+    if (away < -3.2) { o.done = true; if (!o.hitMe && r.t - r.swapped < 0.5 && Math.round(me.lane) !== Math.round(o.lane)) { me.v += 1; r.close = (r.close ?? 0) + 1; r.news.push('close'); } }
+  }
+  if (me.d >= LONG || he.d >= LONG) { r.over = { won: me.d >= he.d, by: Math.abs(me.d - he.d), time: r.t }; r.news.push('finish'); }
+}
+
+// ================= THE PICTURE. s runs along the street in the way the cars drive (down and to the left), o runs across it, away from the shops. In tiles of the map. =================
+const cv = $('road'), c = cv.getContext('2d', { alpha: false }), SLANT = [-0.894, 0.447];
+const LANES = 0.86, KERB = 1.36, FRONT = 2.2, PER_M = still ? 0.07 : 0.27;   // tiles to a metre: with reduced motion the street moves four times slower
+const SMEAR = still ? [0] : [0, 26, 64, 130];
+let W = 1, H = 1, U = 64, cx = 0, cy = 0, dpr = 1, now = 0;
+const P = (s, o, z = 0) => [cx + (o - s) * U, cy + (s + o) * U / 2 - z * U];
+const sheet = (w, h) => { const e = document.createElement('canvas'); e.width = Math.ceil(w); e.height = Math.ceil(h); return [e, e.getContext('2d')]; };
+const load = (name) => new Promise((done) => { const i = new Image(); i.src = `${ART}${name}.webp`; i.decode().catch(() => {}).then(() => done(i)); });   // decoded here, not in the middle of a race
+// One picture, and the same picture smeared along the street in three strengths. That is the motion blur: made once, free afterwards.
+function bake(img, ax, ay, { cut, dark = 0, soft = false } = {}) {
+  if (!img.naturalWidth) return [{ e: sheet(1, 1)[0], x: 0, y: 0, w: 1, h: 1 }];   // it did not load: leave it out, the race goes on
+  const [sx, sy, sw, sh] = cut ?? [0, 0, img.naturalWidth, img.naturalHeight];
+  return SMEAR.map((len) => {
+    const q = len || soft ? 0.5 : 1, px = len * 0.45 + 2, py = len * 0.225 + 2, [e, g] = sheet((sw + 2 * px) * q, (sh + 2 * py) * q), n = len ? Math.ceil(len / 7) : 1;
+    g.scale(q, q); g.globalCompositeOperation = 'lighter'; g.globalAlpha = 1 / n;
+    for (let i = 0; i < n; i++) { const k = n > 1 ? i / (n - 1) - 0.5 : 0; g.drawImage(img, sx, sy, sw, sh, px + k * len * SLANT[0], py + k * len * SLANT[1], sw, sh); }
+    if (dark) { g.globalCompositeOperation = 'source-atop'; g.globalAlpha = dark; g.fillStyle = '#090b12'; g.fillRect(0, 0, sw + 2 * px, sh + 2 * py); }
+    return { e, x: ax + px, y: ay + py, w: sw + 2 * px, h: sh + 2 * py };
+  });
+}
+function put(art, s, o, { size = 1, level = 0, z = 0, turn = 0 } = {}) {
+  const b = art[Math.min(level, art.length - 1)], k = U / 128 * size, [x, y] = P(s, o, z);
+  if (x + b.w * k < -20 || x - b.w * k > W + 20 || y - b.y * k > H || y + (b.h - b.y) * k < 0) return;
+  if (turn) { c.save(); c.translate(x, y); c.rotate(turn); c.drawImage(b.e, -b.x * k, -b.y * k, b.w * k, b.h * k); c.restore(); }
+  else c.drawImage(b.e, x - b.x * k, y - b.y * k, b.w * k, b.h * k);
+}
+const spots = {};
+function spot(colour) { return spots[colour] ??= (() => { const [e, g] = sheet(128, 128), r = g.createRadialGradient(64, 64, 0, 64, 64, 64); r.addColorStop(0, colour); r.addColorStop(0.35, colour + '66'); r.addColorStop(1, colour + '00'); g.fillStyle = r; g.fillRect(0, 0, 128, 128); return e; })(); }
+function glow(colour, x, y, w, h, a) { if (a <= 0 || (x + w < 0 || x - w > W || y + h < 0 || y - h > H)) return; c.globalAlpha = Math.min(1, a); c.drawImage(spot(colour), x - w / 2, y - h / 2, w, h); c.globalAlpha = 1; }
+const seen = (s, o, w, h) => cx + (o + h - s) * U > -9 && cx + (o - s - w) * U < W + 9 && cy + (s + w + o + h) * U / 2 > -9 && cy + (s + o) * U / 2 < H * 0.84;   // is that piece of ground in the picture? The bottom is under the buttons
+const onGround = (draw) => { c.save(); c.transform(-U, U / 2, U, U / 2, cx, cy); draw(); c.restore(); };   // inside it one unit is one tile, x along the street, y across
+
+const HOUSES = [['trap-7', 3, '#ff7a5c'], ['garage-7', 2, '#ff5b45'], ['club-7', 2, '#b46bff'], ['deli-6', 2, '#ffa24d'], ['motel-8', 2, '#ff5f9a'], ['workshop-6', 2, '#ff9a4d'], ['barber-7', 2, '#ff6fae'], ['clinic-6', 2, '#6fffb0'], ['front-6', 2, '#58c8ff']];
+const art = {}, street = { front: [], far: 24, long: 0, road: [], dirt: null, folks: [] };
+const ROAD_LONG = 10;
+
+function smear(e) {   // the same for flat ground that joins up with itself
+  const w = e.width; return SMEAR.map((len) => { if (!len) return e; const [b, k] = sheet(w / 2, e.height / 2), n = 24; k.scale(0.5, 0.5); k.globalCompositeOperation = 'lighter'; k.globalAlpha = 1 / n; for (let i = 0; i < n; i++) { const x = (i / n) * len * 1.6; k.drawImage(e, x, 0); k.drawImage(e, x - w, 0); } return b; });
+}
+function makeRoad() {   // the wet street, flat, seen from above; 128 pixels to a tile, ten tiles long, and it joins up with itself
+  const px = 128, w = ROAD_LONG * px, half = FRONT * px, [e, g] = sheet(w, half * 2), mid = half, dice = (n) => { const x = Math.sin(n * 91.7) * 4375.5; return x - Math.floor(x); };
+  g.fillStyle = '#454953'; g.fillRect(0, 0, w, half * 2);
+  for (const top of [0, mid + KERB * px]) for (let x = 0; x < w; x += 64) for (let j = 0; j < 2; j++) { const d = dice(x + j * 7 + top); g.fillStyle = `rgb(${52 + d * 26} ${55 + d * 24} ${64 + d * 22})`; g.fillRect(x + 1, top + j * 54 + 1, 62, 52); }
+  g.fillStyle = '#20232c'; g.fillRect(0, mid - KERB * px, w, KERB * 2 * px);
+  for (let i = 0; i < 2600; i++) { g.fillStyle = dice(i) > 0.5 ? '#ffffff0b' : '#00000026'; g.fillRect(dice(i + 0.3) * w, mid + (dice(i + 0.6) * 2 - 1) * KERB * px, 2 + dice(i + 0.1) * 9, 1.5); }
+  const both = (x, draw) => { for (const d of [-w, 0, w]) { g.save(); g.translate(x + d, 0); draw(); g.restore(); } };
+  for (let i = 0; i < 16; i++) { const y = mid + (dice(i * 3.1) * 2 - 1) * 150, r = 40 + dice(i * 5.3) * 110; both(dice(i * 7.7) * w, () => { g.save(); g.translate(0, y); g.scale(1, 0.4); const f = g.createRadialGradient(0, 0, 0, 0, 0, r); f.addColorStop(0, i % 3 ? '#0a0e18b0' : '#566a9040'); f.addColorStop(1, '#0a0e1800'); g.fillStyle = f; g.fillRect(-r, -r, 2 * r, 2 * r); g.restore(); }); }
+  g.strokeStyle = '#0c0d12'; g.lineWidth = 2;
+  for (let i = 0; i < 9; i++) both(dice(i * 2.3) * w, () => { g.beginPath(); let y = mid + (dice(i * 4.9) * 2 - 1) * 150, x = 0; g.moveTo(x, y); for (let j = 0; j < 7; j++) { x += dice(i * 9 + j) * 30; y += (dice(i * 11 + j) - 0.5) * 26; g.lineTo(x, y); } g.stroke(); });
+  for (const [x, y] of [[300, 90], [900, -60]]) { g.fillStyle = '#14161c'; g.beginPath(); g.arc(x, mid + y, 26, 0, 7); g.fill(); g.strokeStyle = '#3a3e48'; g.lineWidth = 3; for (const r of [24, 15, 7]) { g.beginPath(); g.arc(x, mid + y, r, 0, 7); g.stroke(); } }
+  g.fillStyle = '#101218'; g.fillRect(560, mid + 30, 130, 88);
+  for (let x = 0; x < w; x += 160) { g.fillStyle = '#c29a3bd0'; g.fillRect(x + 30, mid - LANES * px / 2 - 5, 84, 9); g.fillStyle = '#c9c6b890'; g.fillRect(x + 30, mid + LANES * px / 2 - 4, 84, 7); }   // yellow: his side. White: between your two lanes
+  for (const y of [-KERB, KERB]) { g.fillStyle = '#7f8794'; g.fillRect(0, mid + y * px - 6, w, 8); g.fillStyle = '#0a0b0f'; g.fillRect(0, mid + y * px + (y < 0 ? 2 : -10), w, 6); }
+  g.globalCompositeOperation = 'lighter';
+  for (const x of [2.5, 7.5]) both(x * px, () => { g.save(); g.translate(0, mid - 120); g.scale(1, 0.85); const f = g.createRadialGradient(0, 0, 0, 0, 0, 290); f.addColorStop(0, '#c98a4488'); f.addColorStop(0.5, '#a8703a33'); f.addColorStop(1, '#a8703a00'); g.fillStyle = f; g.fillRect(-290, -290, 580, 580); g.restore(); });
+  return smear(e);
+}
+function mirror(img) {   // the house upside down in the wet road: smeared downwards, and gone before the far lane
+  if (!img.naturalWidth) return sheet(1, 1)[0];
+  const w = img.naturalWidth, h = img.naturalHeight, [e, g] = sheet(w / 2, 200), low = h - 64;
+  g.scale(0.5, 0.5); g.globalCompositeOperation = 'lighter'; g.globalAlpha = 1 / 7;
+  g.beginPath(); g.rect(w / 2, 0, w / 2, 400); g.clip();
+  for (let i = 0; i < 7; i++) { g.save(); g.transform(1, -1, 0, -1, 0, 0); g.translate(0, -(low + w / 2 + 150) - i * 9); g.drawImage(img, 0, 0); g.restore(); }   // along the front the kerb goes down by half a pixel for every pixel to the left
+  g.globalCompositeOperation = 'destination-in'; g.globalAlpha = 1; const f = g.createLinearGradient(w / 2, 150, w / 2 + 110, 370); f.addColorStop(0, '#000'); f.addColorStop(1, '#0000'); g.fillStyle = f; g.fillRect(0, 0, w, 400);
+  return e;
+}
+async function makeStreet() {
+  const paint = [...new Set(['red', 'grey', 'sand', 'gold', 'black', ...won, ...LIST.map((id) => RIVALS[id].car)])];
+  const names = [...LIST.map((id) => `boss-${id}`), ...HOUSES.map((h) => h[0]), 'street-lamp-x', 'street-junk-trash', 'street-hood-cart', 'street-junk-tires', 'street-hood-fire', 'street-hood-hydrant', 'street-hood-phone', 'street-hood-dumpster', 'street-hood-box', 'street-tag-x-1', 'street-tag-x-2', 'street-tag-x-3', 'street-wall-x-1', 'street-fence-x-1', 'street-fence-x-2', 'street-fence-x-3', 'street-junk-car', 'street-junk-weeds', 'street-hood-couch', 'street-hood-hoop', 'yard', 'crew-1', 'crew-2', 'crew-3', 'crew-4', 'crew-9', ...paint.map((k) => `street-car-${k}-x`)];
+  const img = Object.fromEntries(await Promise.all(names.map(async (n) => [n, await load(n)])));
+  for (const k of paint) art[k] = bake(img[`street-car-${k}-x`], 144, 152);
+  let s = 0;
+  for (const [name, n, colour] of HOUSES) {
+    const i = img[name], w = i.naturalWidth, h = i.naturalHeight;
+    street.front.push({ s: s + n, n, colour, art: bake(i, w / 2, h - 64), dim: bake(i, w / 2, h - 64, { dark: 0.55, soft: true }), dusk: bake(i, w / 2, h - 64, { dark: 0.8, soft: true }) });
+    street.front.at(-1).wet = mirror(i);
+    s += n + 0.35;
+  }
+  street.long = s;
+  const junk = (n, x, y) => (art[n.replace(/street-(junk|hood)-/, '')] = bake(img[n], x, y));
+  junk('street-junk-trash', 144, 134); junk('street-junk-tires', 144, 134); junk('street-junk-weeds', 144, 134); junk('street-junk-car', 144, 134);
+  for (const n of ['cart', 'fire', 'hydrant', 'phone', 'dumpster', 'box', 'couch', 'hoop']) junk(`street-hood-${n}`, 144, 224);
+  for (const n of ['street-tag-x-1', 'street-tag-x-2', 'street-tag-x-3']) art[n] = bake(img[n], 288, 288);
+  for (const n of ['street-wall-x-1', 'street-fence-x-1', 'street-fence-x-2', 'street-fence-x-3']) art[n] = bake(img[n], 160, img[n].naturalHeight - 64);
+  art.lamp = bake(img['street-lamp-x'], 128, 224);
+  for (const n of [1, 2, 3, 4, 9]) for (const [row, side] of [[3, 'far'], [2, 'near']]) street.folks.push({ side, looks: [2, 6, 3].map((col) => bake(img[`crew-${n}`], 56, 92, { cut: [col * 112, row * 112, 112, 112] })) });
+  street.road = makeRoad();
+  const [dirt, g] = sheet(640, 640); g.fillStyle = '#14161c'; g.fillRect(0, 0, 640, 640); g.globalAlpha = 0.35; if (img.yard.naturalWidth) g.drawImage(img.yard, 0, 0, 640, 640); street.dirt = smear(dirt);
+  const [lot, l] = sheet(640, 640); l.fillStyle = '#23252b'; l.fillRect(0, 0, 640, 640); if (img.yard.naturalWidth) { l.drawImage(img.yard, 0, 0, 640, 640); l.globalCompositeOperation = 'lighter'; l.globalAlpha = 0.45; l.drawImage(img.yard, 0, 0, 640, 640); } street.lot = smear(lot);
+  // the cone of a headlight, flat on the ground
+  const [cone, k] = sheet(512, 256), f = k.createLinearGradient(0, 0, 512, 0); f.addColorStop(0, '#fff0c8ee'); f.addColorStop(0.25, '#ffe2a077'); f.addColorStop(1, '#ffe2a000'); k.filter = 'blur(10px)'; k.fillStyle = f; for (const y of [104, 152]) { k.beginPath(); k.moveTo(6, y - 8); k.lineTo(512, y - 88); k.lineTo(512, y + 88); k.lineTo(6, y + 8); k.fill(); } art.cone = cone;
+  for (const a of [...Object.values(art), ...street.front.flatMap((h) => [h.art, h.dim, h.dusk, h.wet]), ...street.folks.flatMap((f) => f.looks), street.road, street.dirt, street.lot].flat()) c.drawImage(a.e ?? a, 0, 0, 1, 1);   // once to the screen, so the first race does not stutter
+}
+
+// small things that fly: one list, used again and again
+const BITS = Array.from({ length: 150 }, () => ({ life: 0 })); let bitNo = 0;
+function bit(kind, x, y, vx, vy, life, size, colour) { if (still) return; const b = BITS[bitNo = (bitNo + 1) % BITS.length]; b.kind = kind; b.x = x; b.y = y; b.vx = vx; b.vy = vy; b.life = b.full = life; b.size = size; b.colour = colour; }
+const near = (a) => (Math.random() - 0.5) * 2 * a;
+function sparks(s, o, n, colour = '#ffd27a') { const [x, y] = P(s, o, 0.08); for (let i = 0; i < n; i++) bit('spark', x + near(8), y + near(4), 120 + Math.random() * 320, -60 - Math.random() * 220, 0.25 + Math.random() * 0.35, 1.5 + Math.random(), colour); }
+function smoke(s, o, n, colour = '#b9bcc8') { const [x, y] = P(s, o, 0.05); for (let i = 0; i < n; i++) bit('puff', x + near(10), y + near(5), near(24), -14 - Math.random() * 26, 0.7 + Math.random() * 0.7, 16 + Math.random() * 20, colour); }
+const DROPS = Array.from({ length: 90 }, () => [Math.random(), Math.random(), 0.6 + Math.random() * 0.7]), LINES = Array.from({ length: 12 }, () => [Math.random(), Math.random(), Math.random()]);
+
+const view = { mode: 'home', at: 0, zoom: 1, shake: 0, lean: 0, cam: 0, near: 0 };   // at: how far along the street, in tiles
+let race = null, mine = 'red', slow = 1, roll = null, passer = null, passIn = 3;
+if (GAME) for (const id in GAME.gains) RIVALS[id].gain = GAME.gains[id];
+const LIST = GAME ? GAME.racers : ['velvet', 'dock', 'glass'];   // who races tonight, the easiest first
+const won = [...(GAME?.won ?? [])], held = { ...GAME?.held };   // won: the cars you took. held: a car of yours that you lost, and who has it
+let free = GAME?.free ?? true;   // in the game: one race a night
+const garage = () => { const list = ['red', ...won].filter((k) => !held[k]); return list.length ? list : ['grey']; };
+const lotOf = (i) => 1.9 - i * 1.5;   // where the cars stand on your block
+
+function fit() {
+  const b = cv.getBoundingClientRect(), d = Math.min(2, devicePixelRatio || 1);
+  if ($('phone').classList.contains('snap')) return;
+  W = cv.clientWidth; H = cv.clientHeight;
+  if (cv.width !== Math.round(W * d) || cv.height !== Math.round(H * d)) { cv.width = Math.round(W * d); cv.height = Math.round(H * d); }
+  dpr = d;
+}
+function car(colour, s, o, { lights = 1, flame = 0, turn = 0, lift = 0, size = 1.44 } = {}) {
+  const [x, y] = P(s, o);
+  c.globalCompositeOperation = 'lighter';
+  if (lights) { onGround(() => { c.globalAlpha = 0.62 * lights; c.drawImage(art.cone, s + 0.5, o - 1, 4, 2); c.globalAlpha = 1; }); glow('#ff3020', ...P(s - 0.75, o, 0.12), U * 1.3, U * 0.6, 0.55 * lights); }
+  c.globalCompositeOperation = 'source-over';
+  put(art[colour], s, o, { size, turn, z: lift });
+  c.globalCompositeOperation = 'lighter';
+  if (lights) for (const side of [-0.17, 0.17]) glow('#fff2cf', ...P(s + 0.56, o + side, 0.16 + lift), U * 0.55, U * 0.45, 0.8 * lights);
+  if (flame > 0) for (let i = 0; i < 6; i++) { const j = still ? 0.5 : Math.random(); glow(i < 2 ? '#dff3ff' : '#3f8dff', ...P(s - 0.68 - i * 0.17 * (0.7 + j * 0.5), o + near(0.03), 0.13), U * (0.62 - i * 0.07), U * (0.42 - i * 0.05), 0.95 - i * 0.12); }
+  c.globalCompositeOperation = 'source-over';
+  return [x, y];
+}
+function banner(s, word) {   // a cloth over the street, from kerb to kerb
+  const a = P(s, -KERB - 0.1), b = P(s, KERB + 0.1); if (a[0] > W + 60 || b[0] < -60) return;
+  c.strokeStyle = '#2b2e36'; c.lineWidth = 4; for (const [x, y] of [a, b]) { c.beginPath(); c.moveTo(x, y); c.lineTo(x, y - U * 1.75); c.stroke(); }
+  c.save(); c.transform(U / 64, U / 128, 0, U / 64, a[0], a[1] - U * 1.72); const w = (KERB + 0.1) * 128;
+  c.fillStyle = '#a3271b'; c.fillRect(0, 0, w, 34); c.fillStyle = '#f8f0dc'; c.font = '700 27px "Stardos Stencil", serif'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText(word, w / 2, 19); c.restore();
+}
+function chequer(s) { onGround(() => { for (let i = 0; i < 3; i++) for (let j = 0; j < 16; j++) { c.fillStyle = (i + j) % 2 ? '#e9e4d6' : '#15171c'; c.fillRect(s + i * 0.17, -KERB + 0.05 + j * 0.164, 0.17, 0.164); } }); }
+
+function draw(dt) {
+  const playing = view.mode === 'race' && race, r = race, v = playing ? r.me.v : 0, rush = Math.min(1, v / 62), at = view.at;
+  // camera
+  const wide = Math.min(W, 460) / 390 * 64, want = playing && !still ? 1.3 - rush * 0.22 - (r.me.nitro > 0 ? 0.07 : 0) : 0.86, hero = playing && !still && r.me.d > LONG - 2 && slow < 0.2;
+  view.near += ((hero ? 1 : 0) - view.near) * Math.min(1, dt * (hero ? 7 : 20));
+  view.zoom += (want - view.zoom) * Math.min(1, dt * 3); U = wide * (view.zoom + view.near * 0.45);
+  let gap = 0;
+  if (playing) { const g = (r.he.d - r.me.d) * 0.27, room = g > 0 ? 2.9 : 2.3; gap = Math.abs(g) < 1.3 ? g : Math.sign(g) * (1.3 + (room - 1.3) * (1 - Math.exp(-(Math.abs(g) - 1.3) / (room - 1.3)))); }   // he never drives out of the picture: a big gap is drawn smaller than it is
+  view.cam += (Math.max(-0.4, Math.min(0.45, gap * 0.2)) - view.cam) * Math.min(1, dt * 2);
+  cx = W * (playing ? 0.68 - view.near * 0.14 : 0.62) + view.cam * U * 0.9; cy = H * (playing ? 0.38 : 0.4) - view.cam * U * 0.45;
+  view.shake = Math.max(0, view.shake - dt * 2.6);
+  const rattle = still ? 0 : view.shake * 9 + (playing && r.me.nitro > 0 ? 2.2 : 0) + (rush > 0.75 ? (rush - 0.75) * 4 : 0);
+  c.setTransform(dpr, 0, 0, dpr, 0, 0); c.globalAlpha = 1; c.globalCompositeOperation = 'source-over';
+  c.fillStyle = '#0d0f15'; c.fillRect(0, 0, W, H);
+  c.translate(near(rattle), near(rattle * 0.7));
+  let level = still ? 0 : v < 7 ? 0 : v < 20 ? 1 : v < 38 ? 2 : 3;
+  const sees = (o) => [o - (W - cx + 330) / U, o + (cx + 330) / U];   // from where to where you can see the street at that distance from the middle
+
+  // ground
+  onGround(() => {
+    const [a, b] = sees(0);
+    for (let i = Math.floor((a + at - 6) / 5); i * 5 - at < b + 6; i++) for (const o of [-7.2, -2.2, FRONT, FRONT + 5]) if (seen(i * 5 - at, o, 5, 5)) c.drawImage((o < 0 ? street.dirt : street.lot)[level], i * 5 - at, o, 5.01, 5.01);
+    for (let i = Math.floor((a + at - 3) / ROAD_LONG); i * ROAD_LONG - at < b + 3; i++) c.drawImage(street.road[level], i * ROAD_LONG - at, -FRONT, ROAD_LONG + 0.01, FRONT * 2);
+  });
+  const houses = (o, each, shift = 0) => { const [a, b] = sees(o); for (let n = Math.floor((a + at - shift - 4) / street.long); n * street.long + shift - at < b + 3; n++) for (const h of street.front) { const s = h.s + n * street.long + shift - at; if (s > a && s - h.n < b) each(h, s); } };
+  // light on the wet road
+  c.globalCompositeOperation = 'lighter';
+  houses(-FRONT, (h, s) => {
+    const k = U / 128, [mx, my] = P(s, -FRONT), [x, y] = P(s - h.n / 2, -KERB + 0.35), ww = h.art[0].w;
+    if (x < -U * 2.5 || x > W + U * 2.5) return;
+    c.globalAlpha = level > 1 ? 0.35 : 0.6; c.drawImage(h.wet, mx - (ww - 4) / 2 * k, my - 150 * k, (ww - 4) * k, 400 * k); c.globalAlpha = 1;
+    glow(h.colour, x, y + U * 0.35, U * 1.5, U * 2.3, 0.34 + (still ? 0 : 0.05 * Math.sin(now * 7 + h.s)));
+  });
+  for (let i = Math.floor((at - 9) / 5); i * 5 + 2.5 - at < 9; i++) { const [x, y] = P(i * 5 + 2.5 - at, -0.5); glow('#ffb45e', x, y + U * 0.3, U * 0.42, U * 2.1, 0.5); }
+  c.globalCompositeOperation = 'source-over';
+  if (playing && at < 9) { const [x, y] = P(1.9 - at, 0); c.save(); c.transform(U / 64, U / 128, -U / 64, U / 128, x, y); c.globalAlpha = 0.6; c.fillStyle = '#e9e4d6'; c.font = '700 60px "Stardos Stencil", serif'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText('START', 0, 0); c.restore(); }
+  if (playing) { chequer(0.62 - at); chequer(LONG * PER_M - at); }
+
+  // the shops, three rows deep
+  houses(-FRONT - 6.4, (h, s) => put(h.dusk, s, -FRONT - 6.4, { level }), 5);
+  houses(-FRONT - 3.2, (h, s) => put(h.dim, s, -FRONT - 3.2, { level }), 11);
+  houses(-FRONT, (h, s) => {
+    put(h.art, s, -FRONT, { level });
+    c.globalCompositeOperation = 'lighter'; const [x, y] = P(s - h.n / 2, -FRONT, 0.5); glow(h.colour, x, y, U * 2.6, U * 1.7, 0.2); if (level > 1) { c.save(); c.translate(x, y); c.rotate(-0.4636); glow(h.colour, 0, 0, U * (2.4 + level), U * 0.34, 0.75); glow('#fff4e0', 0, U * 0.3, U * (1.5 + level), U * 0.14, 0.5); c.restore(); } c.globalCompositeOperation = 'source-over';
+  });
+  const line = (o, every, off, each) => { const [a, b] = sees(o); for (let i = Math.floor((a + at - off) / every); i * every + off - at < b; i++) each(i * every + off - at, Math.abs(i)); };
+  const someone = (s, o, i, side) => { const f = street.folks.filter((q) => q.side === side)[i % 5], beat = still ? 0 : Math.floor(now * 5 + i * 1.7); put(f.looks[beat % 3], s, o, { level: Math.min(level, 2), z: still ? 0 : Math.abs(Math.sin(now * 6 + i * 2)) * (playing ? 0.07 : 0.015) }); };
+  line(-1.86, 1.7, 0.5, (s, i) => { if (i % 3) someone(s + (i * 7 % 5) * 0.1, -1.9 + (i % 2) * 0.16, i, 'far'); });
+  if (playing) for (const d of [0, LONG * PER_M]) for (let i = 0; i < 9; i++) { const s = d - at - 2.2 + i * 0.5; if (Math.abs(s) < 9) someone(s, -1.62 - (i * 5 % 3) * 0.14, i, 'far'); }
+  line(-1.5, 10, 6, (s) => put(art.hydrant, s, -1.6, { level }));
+  line(-1.5, 15, 9.2, (s) => put(art.fire, s, -1.7, { level }));
+  line(-1.5, 5, 2.5, (s) => {
+    put(art.lamp, s, -1.5, { level }); c.globalCompositeOperation = 'lighter'; const [x, y] = P(s, -1.24, 1.13); glow('#ffdf9e', x, y, U * 1.1, U * 0.9, 0.75); glow('#ffb45e', x, y + U * 0.6, U * 1.9, U * 2, 0.2);
+    if (level > 1) { c.globalAlpha = 0.5; c.strokeStyle = '#ffe2a8'; c.lineWidth = 2.5; c.beginPath(); const l = level * 17; c.moveTo(x - l * SLANT[0], y - l * SLANT[1]); c.lineTo(x + l * SLANT[0], y + l * SLANT[1]); c.stroke(); c.globalAlpha = 1; }
+    c.globalCompositeOperation = 'source-over';
+  });
+
+  if (playing) drawRace(r, at, gap, level, v, dt); else drawBlock(dt);
+
+  // this side of the street
+  const fire = (s, o, i) => { put(art.fire, s, o, { level: Math.min(level, 2) }); c.globalCompositeOperation = 'lighter'; const [x, y] = P(s, o, 0.3), q = still ? 1 : 0.85 + 0.15 * Math.sin(now * 13 + i * 2); glow('#ff8a35', x, y + U * 0.2, U * 3.4, U * 1.9, 0.42 * q); if (level > 1) { c.save(); c.translate(x, y); c.rotate(-0.4636); glow('#ffb765', 0, 0, U * (1.6 + level * 0.9), U * 0.3, 0.9 * q); glow('#fff0d0', 0, 0, U * (0.8 + level * 0.6), U * 0.14, 0.9 * q); c.restore(); } else glow('#ffd08a', x, y, U * 0.9, U * 0.5, 0.55 * q); c.globalCompositeOperation = 'source-over'; if (playing && level < 2 && Math.random() < 0.03) bit('spark', x, y, near(30), -90, 0.6, 1.5, '#ffb45e'); };
+  const full = level; level = Math.min(level, 2);   // the near side is closer, so a little less smear keeps it readable
+  line(1.75, 1.15, 0.5, (s, i) => { if (i % 5 === 4) put(art[['phone', 'hydrant', 'cart'][(i - 4) / 5 % 3]], s, 1.85, { level }); else if (i % 5 !== 2) someone(s, 1.7 + (i % 3) * 0.13, i, 'near'); });
+  if (playing) for (const d of [0, LONG * PER_M]) for (let i = 0; i < 10; i++) { const s = d - at - 2 + i * 0.47; if (Math.abs(s) < 9) someone(s, 1.66 + (i * 5 % 3) * 0.16, i + 1, 'near'); }
+  line(2.5, 2.05, 0, (s, i) => { const k = ['street-tag-x-1', '', 'street-wall-x-1', 'street-fence-x-3', '', 'street-tag-x-3', 'street-fence-x-1', '', 'street-tag-x-2'][i % 9]; if (k) put(art[k], s, 2.5, { level }); else put(art.weeds, s - 0.8, 2.55, { level }); });
+  line(3.3, 3.4, 1.4, (s, i) => { if (i % 2) { fire(s, 3.2, i); for (const [a, b] of [[-0.55, 3.05], [0.5, 3.1], [0.1, 3.6]]) someone(s + a, b, i + Math.round(a * 4) + 3, 'near'); } else { put(art[['car', 'dumpster', 'couch'][i / 2 % 3]], s, 3.3, { level, size: i / 2 % 3 ? 1 : 1.3 }); someone(s - 1.05, 3, i, 'near'); } });
+  line(4.3, 2.7, 0.6, (s, i) => put(art[['weeds', 'tires', 'weeds', 'box', 'trash', 'hoop'][i % 6]], s, 4.3 + (i % 2) * 0.35, { level }));
+  line(5.5, 2.05, 1, (s, i) => put(art[['street-fence-x-1', 'street-fence-x-2', 'street-fence-x-3'][i % 3]], s, 5.5, { level }));
+  level = full;
+
+  // smoke, sparks, splashes
+  const slide = playing ? v * PER_M * dt * slow * U : 0;
+  for (const b of BITS) {
+    if (b.life <= 0) continue;
+    b.life -= dt; b.x += b.vx * dt + slide; b.y += b.vy * dt - slide / 2; const k = Math.max(0, b.life / b.full);
+    if (b.kind === 'puff') { c.globalAlpha = k * 0.5; const z = b.size * (2.1 - k) * U / 64; c.drawImage(spot(b.colour), b.x - z, b.y - z * 0.8, z * 2, z * 1.6); }
+    else { b.vy += 900 * dt; c.globalCompositeOperation = b.kind === 'spark' ? 'lighter' : 'source-over'; c.globalAlpha = k; c.strokeStyle = b.colour; c.lineWidth = b.size; c.beginPath(); c.moveTo(b.x, b.y); c.lineTo(b.x - (b.vx + slide / Math.max(dt, 0.001)) * 0.03, b.y - b.vy * 0.03); c.stroke(); c.globalCompositeOperation = 'source-over'; }
+  }
+  c.globalAlpha = 1;
+  // night on the edges
+  if (!draw.dark || draw.size !== W + H) { draw.size = W + H; draw.dark = c.createLinearGradient(0, 0, 0, H); draw.dark.addColorStop(0, '#080a12f0'); draw.dark.addColorStop(0.13, '#080a1240'); draw.dark.addColorStop(0.26, '#080a1200'); draw.dark.addColorStop(0.66, '#080a1200'); draw.dark.addColorStop(0.79, '#080a12c0'); draw.dark.addColorStop(1, '#080a12'); }
+  c.fillStyle = draw.dark; c.fillRect(-20, -20, W + 40, H + 40);
+  if (!still) {   // rain: it leans with your speed. And at speed, light stretches into lines
+    const lean = 60 + rush * 620, fall = 950 - rush * 300, tail = 0.016 + rush * 0.012; c.strokeStyle = '#b7c9e8'; c.lineWidth = 1; c.globalAlpha = 0.3; c.beginPath();
+    for (const p of DROPS) { p[0] = (p[0] + lean * p[2] * dt * slow / W) % 1; p[1] = (p[1] + fall * p[2] * dt * slow / H) % 1; const x = p[0] * W, y = p[1] * H; c.moveTo(x, y); c.lineTo(x - lean * tail * p[2], y - fall * tail * p[2]); }
+    c.stroke();
+    if (rush > 0.55) { c.globalCompositeOperation = 'lighter'; c.strokeStyle = r.me.nitro > 0 ? '#8fc6ff' : '#ffe6bd'; for (const p of LINES) { p[2] += dt * slow * (2.4 + p[0]); if (p[2] > 1) { p[2] = 0; p[0] = Math.random(); p[1] = Math.random(); } const x = -140 + p[2] * (W + 280), y = H * (0.18 + p[1] * 0.75) - x / 2 + W * 0.25; c.globalAlpha = (rush - 0.5) * (r.me.nitro > 0 ? 0.9 : 0.4); c.lineWidth = 1 + p[0] * 1.6; c.beginPath(); c.moveTo(x, y); c.lineTo(x - 130, y + 65); c.stroke(); } c.globalCompositeOperation = 'source-over'; }
+    c.globalAlpha = 1;
+  }
+}
+
+function drawRace(r, at, gap, level, v, dt) {
+  const { me, he } = r, y = me.y * LANES, [edge] = [(cx - 40) / U];
+  // what is coming: the lane lights up red, with a photo of the thing at the end of it
+  const coming = r.things.filter((o) => o.lane !== null && !o.done && !o.hit && o.d > me.d + 2).sort((a, b) => a.d - b.d).slice(0, 2);
+  for (const o of coming) {
+    const lane = Math.round(o.lane) * LANES, hot = Math.abs(lane - y) < 0.5, far = Math.min(edge + lane, (o.d - me.d) * PER_M);
+    onGround(() => { c.fillStyle = '#ff3b25'; for (let s = 0.9, i = 0; s < far; s += 0.42, i++) { c.globalAlpha = (hot ? 0.62 : 0.24) * (still ? 1 : 0.55 + 0.45 * Math.sin(now * 16 + i * 0.9)); c.beginPath(); c.moveTo(s, lane - 0.3); c.lineTo(s + 0.16, lane - 0.3); c.lineTo(s, lane); c.lineTo(s + 0.16, lane + 0.3); c.lineTo(s, lane + 0.3); c.lineTo(s - 0.16, lane); c.fill(); } c.globalAlpha = 1; });
+  }
+  const all = [];
+  for (const o of r.things) {
+    if (o.lane === null || o.gone) continue;
+    const s = (o.d - me.d) * PER_M; if (s < -7) { o.gone = true; continue; } if (s > 7) continue;
+    all.push([s + o.lane * LANES, () => thing(r, o, s, level)]);
+  }
+  const lean = Math.sign(me.lane - me.y) * 0.07 - (me.v > 1 && me.v < 14 && me.cut <= 0 ? 0.035 : 0), bounce = still ? 0 : Math.abs(Math.sin(now * 31)) * 0.008 * Math.min(1, v / 20);
+  view.lean += (lean - view.lean) * Math.min(1, dt * 14);
+  const swing = r.last && r.t - r.last.hit < 0.5 && !still ? Math.sin((r.t - r.last.hit) * 26) * 0.13 * (0.5 - r.t + r.last.hit) * 2 : 0;
+  all.push([gap + he.y * LANES, () => { car(r.hadIt ? 'black' : r.him.car, gap, he.y * LANES, { flame: he.nitro }); }]);
+  all.push([y + 0.01, () => {
+    car(mine, 0, y, { flame: me.nitro, turn: still ? 0 : view.lean + swing, lift: bounce });
+    if (me.gone && me.gear < 4) {   // the shift light over the roof, so you can keep your eyes on the street
+      const q = dial(me), g = inGreen(r), [px, top] = P(0, y, 0.98), x = Math.min(W - 34, px);
+      for (let i = 0; i < 5; i++) { const on = q > 0.3 + i * 0.13, hue = me.limit ? '#ff4a32' : g ? '#7dff62' : '#f8e6b8'; c.fillStyle = on || g ? hue : '#00000090'; c.beginPath(); c.arc(x + (i - 2) * 12, top, 4.5, 0, 7); c.fill(); if (g || (me.limit && on)) { c.globalCompositeOperation = 'lighter'; glow(hue, x + (i - 2) * 12, top, 30, 30, 0.7); c.globalCompositeOperation = 'source-over'; } }
+    }
+  }]);
+  if (Math.abs(LONG * PER_M - at) < 12) all.push([LONG * PER_M - at, () => banner(LONG * PER_M + 0.2 - at, 'FINISH')]);
+  all.sort((a, b) => a[0] - b[0]).forEach((q) => q[1]());
+  for (const [i, o] of coming.entries()) {
+    const lane = Math.round(o.lane) * LANES, [x, py] = P(Math.min(edge + lane, (o.d - me.d) * PER_M), lane), a = art[o.kind === 'taxi' ? 'gold' : o.kind]?.[0], size = (i ? 46 : 58) * (still ? 1 : 1 + 0.08 * Math.sin(now * 18));
+    if ((o.d - me.d) * PER_M < edge + lane - 0.3) continue;
+    c.save(); c.translate(x, py - 12); c.rotate(-0.08); c.fillStyle = '#efe7d2'; c.fillRect(-size / 2 - 4, -size / 2 - 4, size + 8, size + 12); c.fillStyle = '#39424a'; c.fillRect(-size / 2, -size / 2, size, size);
+    if (a) c.drawImage(a.e, a.x - 76, a.y - 88, 152, 152, -size / 2, -size / 2, size, size); else puddle(0, 4, size * 0.4);
+    c.fillStyle = '#c22a1a'; c.beginPath(); c.arc(size / 2, -size / 2, 11, 0, 7); c.fill(); c.fillStyle = '#fff'; c.font = '700 17px "Courier Prime", monospace'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText('!', size / 2, -size / 2 + 1); c.restore();
+  }
+}
+function puddle(x, y, w) { c.save(); c.translate(x, y); c.scale(1, 0.5); c.beginPath(); for (let i = 0; i <= 24; i++) { const a = i / 24 * 6.283, q = w * (0.82 + 0.12 * Math.sin(a * 3 + 1) + 0.08 * Math.sin(a * 5)); c.lineTo(Math.cos(a) * q, Math.sin(a) * q); } c.fillStyle = '#0a1322'; c.fill(); c.strokeStyle = '#9fc4ef'; c.lineWidth = 2.5; c.stroke(); c.restore(); c.globalCompositeOperation = 'lighter'; glow('#5f93d8', x + w * 0.15, y - w * 0.06, w * 1.2, w * 0.5, 0.6); glow('#ff8ac0', x - w * 0.3, y + w * 0.05, w * 0.7, w * 0.3, 0.5); c.globalCompositeOperation = 'source-over'; }
+function thing(r, o, s, level) {
+  const at = o.lane * LANES, age = o.hit ? r.t - o.hit : 0;
+  if (o.kind === 'puddle') { const [x, y] = P(s, at); puddle(x, y, U * 0.62); return; }
+  if (o.kind === 'taxi') { car('gold', s, at, { lights: 0.7, turn: o.hitMe && !still ? Math.sin(age * 22) * 0.1 * Math.max(0, 1 - age * 1.5) : 0 }); const [x, y] = P(s - 0.08, at, 0.62); c.fillStyle = '#fff3c4'; c.fillRect(x - 17, y - 7, 34, 13); c.fillStyle = '#17130a'; c.font = '700 12px "Courier Prime", monospace'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText('TAXI', x, y + 0.5); return; }
+  if (o.hit && still) return;
+  put(art[o.kind], s + age * 3, at + age * (o.lane ? 1.6 : 1), { size: 0.85, level: o.hit ? 0 : Math.min(level, 1), z: o.hit ? Math.max(0, age * 3.4 - age * age * 4.5) : 0, turn: age * 9 });
+}
+function drawBlock(dt) {
+  const cars = garage().slice(-6);   // the newest six: there is no room for more in the picture
+  if (!passer) { if ((passIn -= dt) < 0 && !still) { passer = { s: -8, k: pick(['grey', 'gold', 'sand']), o: pick([0, 1]) * LANES }; } }
+  else { passer.s += dt * 5; if (passer.s > 9) { passer = null; passIn = 2 + Math.random() * 4; } }
+  if (roll) { roll.t += dt; if (roll.t > 1.7 && !roll.done) { roll.done = true; tone(330, 0.16, { wave: 'square', loud: 0.05 }); tone(415, 0.3, { wave: 'square', loud: 0.05, at: 0.2 }); } }
+  for (let i = cars.length - 1; i >= 0; i--) {
+    const fresh = roll?.car === cars[i] && roll.t < 1.9 && !still, k = fresh ? 1 - (1 - Math.min(1, roll.t / 1.7)) ** 3 : 1;
+    car(cars[i], lotOf(i) - (1 - k) * 8, -0.9 + (fresh ? Math.sin(Math.min(1, k) * 3.14) * 0.35 : 0), { lights: fresh ? 1 : roll?.car === cars[i] ? 0.5 : 0 });
+  }
+  if (passer) car(passer.k, passer.s, passer.o);
+  if (!still && Math.random() < dt * 3) { const [x, y] = P(-2.6, -0.4); bit('puff', x, y, 8, -26, 1.8, 14, '#9aa2b8'); }
+}
+function drawDial(r) {
+  const e = $('dial'), g = e.getContext('2d'), w = e.clientWidth, h = e.clientHeight, d = Math.min(2, devicePixelRatio || 1);
+  if (e.width !== w * d) { e.width = w * d; e.height = h * d; }
+  g.setTransform(d, 0, 0, d, 0, 0); g.clearRect(0, 0, w, h);
+  const x = w / 2, y = w * 0.47, R = w * 0.44, A = 2.45, Z = 7, q = Math.max(-0.02, Math.min(1.03, r.me.gear > 3 ? 0.3 + r.me.v / 90 : dial(r.me))) + (r.me.limit && !still ? near(0.015) : 0), a = (k) => A + (Z - A) * (k * 0.94 + 0.02), ring = (from, to, colour, t) => { g.strokeStyle = colour; g.lineWidth = t; g.beginPath(); g.arc(x, y, R - t / 2, a(from), a(to)); g.stroke(); };
+  g.fillStyle = '#101113'; g.beginPath(); g.arc(x, y, R + 4, 0, 7); g.fill(); g.strokeStyle = '#4a4f55'; g.lineWidth = 2; g.stroke();
+  ring(0, 1, '#33373c', 13);
+  if (r.me.gear < 4) { const n = greenOf(r); ring(GREEN, GREEN + n, '#6fe05a', 19); ring(GREEN + n + 0.01, 1.02, '#a3271b', 13); }
+  g.strokeStyle = '#f8f0dc'; g.lineWidth = 2; for (let i = 0; i <= 8; i++) { const k = a(i / 8); g.beginPath(); g.moveTo(x + Math.cos(k) * (R - 14), y + Math.sin(k) * (R - 14)); g.lineTo(x + Math.cos(k) * (R - 20), y + Math.sin(k) * (R - 20)); g.stroke(); }
+  g.fillStyle = '#f8f0dc'; g.textAlign = 'center'; g.font = '700 34px "Stardos Stencil", serif'; g.fillText(r.me.gear + 1, x, y + w * 0.23); g.font = '700 15px "Courier Prime", monospace'; g.fillText(`${Math.round(r.me.v * 2.24)} mph`, x, y + w * 0.34);
+  const k = a(q); g.strokeStyle = '#ff5a3c'; g.lineWidth = 4; g.lineCap = 'round'; g.beginPath(); g.moveTo(x - Math.cos(k) * 9, y - Math.sin(k) * 9); g.lineTo(x + Math.cos(k) * (R - 5), y + Math.sin(k) * (R - 5)); g.stroke(); g.fillStyle = '#f8f0dc'; g.beginPath(); g.arc(x, y, 6, 0, 7); g.fill();
+}
+
+// ================= SOUND: one engine that follows the needle =================
+let engine = null;
+function startEngine() {
+  if (engine || !ready()) return;
+  const low = audio.createBiquadFilter(), out = audio.createGain(), a = audio.createOscillator(), b = audio.createOscillator(), half = audio.createGain();
+  a.type = 'sawtooth'; b.type = 'square'; half.gain.value = 0.5; low.type = 'lowpass'; low.Q.value = 3; out.gain.value = 0;
+  a.connect(low); b.connect(half).connect(low); low.connect(out).connect(audio.destination); a.start(); b.start(); engine = { a, b, low, out };
+}
+function hum(r) {
+  if (!engine) return;
+  const me = r.me, q = me.gone ? Math.max(0.05, Math.min(1, dial(me))) : 0.12 + 0.05 * Math.sin(now * 5), t = audio.currentTime, hz = 42 + q * 105 + me.gear * 7 + (me.limit ? near(8) : 0);
+  engine.a.frequency.setTargetAtTime(hz, t, 0.03); engine.b.frequency.setTargetAtTime(hz / 2, t, 0.03); engine.low.frequency.setTargetAtTime(260 + q * 1100 + (me.nitro > 0 ? 900 : 0), t, 0.05);
+  engine.out.gain.setTargetAtTime(document.hidden || r.over ? 0 : me.cut > 0 ? 0.02 : 0.045 + q * 0.03, t, 0.04);
+}
+function stopEngine() { if (!engine) return; const e = engine; engine = null; e.out.gain.setTargetAtTime(0, audio.currentTime, 0.08); e.a.stop(audio.currentTime + 0.5); e.b.stop(audio.currentTime + 0.5); }
+document.addEventListener('visibilitychange', () => { if (document.hidden && engine) engine.out.gain.setValueAtTime(0, audio.currentTime); });
+
+// ================= THE EVENING =================
+function say(text, bad) {
+  if (!$('lights').hidden) { const e = $('lights').querySelector('.tape'); e.textContent = text; e.classList.toggle('bad', !!bad); return; }   // while the lights hang there, the label under them does the talking
+  const e = document.createElement('span'); e.className = 'stamp' + (bad ? ' bad' : ''); e.textContent = text; $('say').replaceChildren(e); clearTimeout(say.t); say.t = setTimeout(() => e.remove(), 900); }
+const NEWS = {
+  early() { say('Too early', true); noise(0.5, { bright: 500 }); smoke(-0.5, race.me.y * LANES, 5); },
+  slow() { say('Asleep?', true); noise(0.3, { bright: 1200 }); },
+  launch() { say('Good start'); noise(0.5, { bright: 3000 }); smoke(-0.5, race.me.y * LANES, 9); },
+  perfectLaunch() { say('Perfect launch'); tone(1150, 0.5, { to: 820, wave: 'sawtooth', loud: 0.035 }); noise(0.7, { bright: 5000, loud: 0.14 }); smoke(-0.5, race.me.y * LANES, 20); view.shake = 0.6; buzz(40); },
+  hisStart() { noise(0.35, { bright: 2200, loud: 0.07 }); smoke(-0.5, -LANES, 10); if (race.t < 0) say(`${race.him.he} is cheating`, true); },
+  perfect() { say('Perfect'); tone(520, 0.09, { to: 880, wave: 'square', loud: 0.05 }); noise(0.12, { bright: 6000 }); sparks(-0.55, race.me.y * LANES, 22); view.shake = 0.35; buzz(20); },
+  shift() { noise(0.1, { bright: 1800 }); sparks(-0.55, race.me.y * LANES, 6); },
+  soon() { say('Too soon', true); tone(120, 0.3, { to: 70, wave: 'sawtooth', loud: 0.06 }); },
+  swap() { noise(0.14, { bright: 2600, loud: 0.05 }); smoke(-0.4, race.me.y * LANES, 2); },
+  sling() { say('Slipped past'); noise(0.3, { bright: 3000, loud: 0.1 }); },
+  nitro() { say('Nitro'); noise(2, { bright: 7000, loud: 0.1 }); tone(90, 0.6, { to: 240, wave: 'sawtooth', loud: 0.05 }); view.shake = 0.8; buzz(60); },
+  hisNitro() { say('She lights it up', true); noise(1.5, { bright: 3500, loud: 0.08 }); },
+  stuck() { say('Blocked', true); tone(160, 0.12, { wave: 'square', loud: 0.05 }); sparks(0.6, race.me.y * LANES, 9); view.shake = 0.25; },
+  warn() { tone(880, 0.07, { wave: 'square', loud: 0.035 }); tone(880, 0.07, { wave: 'square', loud: 0.035, at: 0.11 }); },
+  hisHit() { noise(0.25, { bright: 900, loud: 0.06 }); },
+  splash() { say('Splash', true); noise(0.6, { bright: 2400, loud: 0.16 }); const [x, y] = P(0.3, race.me.y * LANES); for (let i = 0; i < 34; i++) bit('drop', x + near(20), y + near(8), near(260), -120 - Math.random() * 260, 0.4 + Math.random() * 0.4, 2, '#a9cdf5'); view.shake = 0.5; buzz(50); },
+  bin() { say('Trash day', true); noise(0.35, { bright: 1100, loud: 0.2 }); tone(95, 0.2, { to: 50, wave: 'square', loud: 0.08 }); sparks(0.6, race.me.y * LANES, 14); view.shake = 1; buzz(80); },
+  taxi() { say('Hey! My taxi!', true); noise(0.25, { bright: 1500, loud: 0.18 }); for (const at of [0.1, 0.34]) { tone(415, 0.2, { wave: 'square', loud: 0.05, at }); tone(330, 0.2, { wave: 'square', loud: 0.05, at }); } sparks(0.6, race.me.y * LANES, 20); view.shake = 1; buzz(80); },
+  close() { say('Close one'); tone(700, 0.1, { to: 1000, loud: 0.06 }); },
+  finish() { finish(); },
+};
+const buzz = (ms) => { if (!still) navigator.vibrate?.(ms); };
+
+let last = performance.now(), owe = 0;
+function frame(t) {
+  const dt = Math.max(0, Math.min(0.05, (t - last) / 1000)); last = t; now += dt;
+  const live = view.mode === 'race' && race && !view.frozen && !sideways.matches;
+  if (live) {
+    const r = race; owe += dt * slow;
+    while (owe > 0) {   // after the line both cars just roll on
+      if (r.over) { r.me.d += r.me.v / 120; r.he.d += r.he.v / 120; } else step(r, 1 / 120);
+      owe -= 1 / 120;
+    }
+    teach(r);
+    const tight = !r.over && !still && r.me.d > LONG - 2 && r.me.d - r.he.d < CLOSE && r.me.d > r.he.d;   // a close win: the last two metres in slow motion
+    if (tight && slow === 1) { slow = 0.12; tone(58, 0.5, { to: 40, wave: 'sine', loud: 0.25 }); }
+    view.at = r.me.d * PER_M; hum(r);
+    lamps(r); for (const n of r.news.splice(0)) NEWS[n]();
+    if (r.me.limit && Math.random() < dt * 20) sparks(-0.6, r.me.y * LANES, 2, '#ff8a5a');
+    if (r.me.nitro > 0 && Math.random() < dt * 22) smoke(-0.8, r.me.y * LANES, 1, '#7fa8e8');
+    if (r.me.v > 15 && Math.random() < dt * 20) { const [x, y] = P(-0.5, r.me.y * LANES); bit('drop', x + near(10), y, 60 + Math.random() * 90, -30 - Math.random() * 60, 0.25, 1.2, '#8fa6c8'); }   // spray from the wheels
+    drawDial(r);
+    $('mine').style.transform = `translateX(${Math.min(1, r.me.d / LONG) * wayLong}px)`; $('his').style.transform = `translateX(${Math.min(1, r.he.d / LONG) * wayLong}px)`;
+    $('gas').classList.toggle('hot', inGreen(r) || (!r.me.gone && r.t >= 0));
+    const word = r.me.gone ? r.me.gear < 4 ? 'Shift' : r.me.tank ? 'Nitro' : 'Flat out' : 'Gas'; if ($('gas').textContent !== word) { $('gas').textContent = word; }
+    $('gas').disabled = r.me.gear > 3 && !r.me.tank; $('nitro').disabled = !r.me.tank || !r.me.gone;
+  }
+  if (!view.frozen) { fit(); draw(dt); }
+  requestAnimationFrame(frame);
+}
+// Two hints, each once, in the first race only. The street slows down until you do it, or for two seconds at most.
+const tips = { gas: 'Tap Shift when the needle is in the green.', lane: 'Something is in your lane. Tap Lane.' }, told = {};
+let tip = null, races = 0;
+function teach(r) {
+  if (tip) { if (r.over || now > tip.end || (tip.id === 'gas' ? r.me.gear !== tip.was : r.me.lane !== tip.was)) { tip = null; $('tip').hidden = true; slow = 1; } return; }
+  if (races > 1 || r.over) return;
+  const id = !told.gas && r.me.gear < 4 && r.me.cut <= 0 && dial(r.me) > 0.7 ? 'gas' : !told.lane && r.things.some((o) => o.lane === r.me.lane && !o.done && !o.hit && o.d > r.me.d) ? 'lane' : null;
+  if (!id) return;
+  told[id] = true; tip = { id, was: id === 'gas' ? r.me.gear : r.me.lane, end: now + 2 }; slow = 0.3;
+  $('tip').className = id; $('tip').textContent = tips[id]; $('tip').hidden = false;
+}
+let wayLong = 0, lit = -1;
+addEventListener('resize', () => { wayLong = $('way').clientWidth; });
+const sideways = matchMedia('(orientation: landscape) and (max-height: 500px)');   // kit.css covers the page then: the race waits
+sideways.onchange = () => { if (sideways.matches && engine) engine.out.gain.setValueAtTime(0, audio.currentTime); };
+function lamps(r) {
+  const n = r.t >= 0 ? 4 : Math.max(0, Math.min(3, Math.floor((r.t - r.from) / 0.6)));
+  if (n !== lit) { lit = n; $('lights').querySelector('.tape').classList.remove('bad'); [...$('lights').querySelectorAll('i')].forEach((e, i) => { e.className = n === 4 ? 'green' : i < n ? 'red' : ''; }); $('lights').querySelector('.tape').textContent = n === 4 ? 'Go!' : 'Tap Gas on green. Not before.'; if (n === 4) tone(880, 0.5, { loud: 0.12 }); else if (n) tone(440, 0.14, { loud: 0.09 }); }
+  $('lights').hidden = r.me.gone && r.t > (r.false ? 0.5 : 0);
+}
+
+const carPic = (k) => `${ART}street-car-${k}-x.webp`;
+let fresh = null;
+function goHome() {
+  race = null; if (!garage().includes(mine)) mine = garage()[0]; view.mode = 'home'; view.at = 1.2; view.cam = 0; view.zoom = 0.86; $('race').hidden = true; $('home').hidden = false; hold($('file')); $('written').hidden = true;
+  $('count').textContent = `Won ${won.length}/${GAME ? 15 : 3}`;
+  const mineNow = won.filter((k) => !held[k]), more = mineNow.length - 3;
+  $('gains').innerHTML = (more > 0 ? `<span class="tape">${more} more</span>` : '') + mineNow.slice(-3).map((k) => { const b = Object.values(RIVALS).find((q) => q.car === k); return `<span class="tape${k === fresh ? ' new' : ''}">${b.gain}</span>`; }).join('');
+  $('file').querySelector('h2').textContent = LIST.every((id) => won.includes(RIVALS[id].car)) ? 'The street is yours' : 'Tonight on your street';
+  const next = Object.values(held)[0] ?? LIST.find((id) => !won.includes(RIVALS[id].car)), last = (id) => (Object.values(held).includes(id) ? 0 : won.includes(RIVALS[id].car) ? 2 : 1);   // on top whoever has a car of yours, at the bottom who has nothing left to lose
+  if (!free) $('rules').textContent = `Simulated gangs. You raced tonight. The engines are hot for ${GAME.again}.`; else if (GAME) $('rules').textContent = `Simulated gangs. The winner takes the other car. One race a night.${LIST.length < 15 ? ' A better Garage brings more drivers.' : ''}`;
+  $('drivers').innerHTML = [...LIST].sort((a, b) => last(a) - last(b)).map((id) => [id, RIVALS[id]]).map(([id, b]) => `<button class="driver" type="button" data-id="${id}"${free ? '' : ' disabled'}><img class="photo" alt="" src="${ART}boss-${id}.webp"><span><b>${b.name}</b><i>${b.gang}</i>${b.style}${Object.keys(held).filter((k) => held[k] === id).map((k) => `. Has your ${CARS[k].word} car.`).join('')}</span>${won.includes(b.car) ? '<span class="stamp">Won</span>' : !free ? '' : `<span class="btn${id === next ? ' go' : ''}">Race</span>`}</button>`).join('');
+  for (const e of $('drivers').children) e.onclick = () => openSlip(e.dataset.id);
+  roll = fresh ? { car: fresh, t: 0 } : null; if (fresh) noise(1.5, { bright: 700, loud: 0.07 }); fresh = null;
+}
+const hold = (e) => { e.inert = true; setTimeout(() => { e.inert = false; }, 400); };   // a new sheet ignores the second half of a double tap
+let setup = 'grip';
+function openSlip(id) {
+  const b = RIVALS[id], f = $('slip').querySelector('form'), has = won.includes(b.car); tone(260, 0.06, { loud: 0.05 }); noise(0.15, { bright: 3000, loud: 0.05 });
+  f.querySelector('.photo').src = `${ART}boss-${id}.webp`; f.querySelector('.deal b').textContent = b.name; f.querySelector('.deal span').textContent = `${b.gang}, a simulated gang`; f.querySelector('q').textContent = b.before;
+  const [a, z] = f.querySelector('.cars').children; const show = () => { const many = garage().length > 1; a.disabled = !many; a.firstChild.style.backgroundImage = `url(${carPic(mine)})`; a.children[1].textContent = `Your ${CARS[mine].word} sedan. ${CARS[mine].feel}`; a.lastChild.hidden = !many; };
+  show(); a.onclick = () => { const g = garage(); mine = g[(g.indexOf(mine) + 1) % g.length]; show(); tone(300, 0.07, { to: 420, loud: 0.06 }); };
+  z.firstChild.style.backgroundImage = `url(${carPic(has ? 'black' : b.car)})`; z.lastChild.textContent = has ? `A borrowed black sedan. This one is for fun.` : `${b.model}. ${b.gain}.`;
+  f.querySelector('.tell').textContent = b.tell;
+  f.querySelectorAll('label').forEach((e) => e.remove());
+  for (const [k, s] of Object.entries(SETUPS)) { const e = document.createElement('label'); e.innerHTML = `<input type="radio" name="setup" value="${k}"${k === setup ? ' checked' : ''}><span><b>${s.name}</b><br>${s.text}<em>${s.hint}</em></span>`; f.querySelector('fieldset').append(e); }
+  f.querySelector('.go').textContent = has ? 'Race again' : 'Winner takes both. Race.';
+  f.querySelector('.no').onclick = () => { $('slip').hidden = true; };
+  f.onsubmit = (e) => { e.preventDefault(); setup = f.elements.setup.value; $('slip').hidden = true; go(id); };
+ 
+  $('slip').hidden = false; $('slip').scrollTop = 0; hold(f);
+}
+function go(id) {
+  if (GAME && !GAME.start(id, mine)) { free = false; goHome(); return; }
+  race = newRace(id, setup, mine); race.from = race.t; race.born = now; race.hadIt = won.includes(race.him.car); view.mode = 'race'; view.at = 0; view.cam = 0; slow = 1; owe = 0; lit = -1; view.frozen = false;
+  $('home').hidden = true; $('race').hidden = false; $('lights').hidden = false; $('say').replaceChildren();
+  $('strip').querySelector('.photo').src = `${ART}boss-${id}.webp`; $('strip').querySelector('.tape').textContent = `${race.him.name}, simulated`; $('way').style.setProperty('--c', race.hadIt ? '#8a8f98' : race.him.c); $('mine').style.background = CARS[mine].c; wayLong = $('way').clientWidth;
+  races++; tip = null; $('tip').hidden = true;
+  startEngine();
+}
+async function finish() {
+  const r = race, { won: yes, by } = r.over, b = r.him;
+  const tight = yes && by < CLOSE;
+  slow = still ? 0 : tight ? 0.06 : 0.25; stopEngine(); noise(tight ? 1.4 : 0.4, { bright: tight ? 2600 : 6000, loud: tight ? 0.2 : 0.12 });
+  if (tight) { say('Photo finish'); buzz([40, 60, 120]); }
+  await wait(tight ? 380 : 130); view.frozen = true;
+  $('flash').classList.remove('on'); void $('flash').offsetWidth; if (!still) $('flash').classList.add('on');
+  noise(0.08, { bright: 7000, loud: 0.2 }); noise(0.12, { bright: 2500, loud: 0.1, at: 0.12 });
+  $('phone').classList.add('snap'); $('written').textContent = `${tight ? 'So close! ' : yes ? 'Easy. ' : ''}${yes ? 'You' : b.name.split(' ')[0]} by ${by < 1 ? 'a nose' : Math.round(by) + (Math.round(by) === 1 ? ' metre' : ' metres')}`; $('written').hidden = false;
+  await new Promise((done) => setTimeout(done, 1700));
+  const facts = [['target', `Perfect taps: ${r.perfect} of ${r.taps}`], ['car', r.hits ? `${r.hits} ${r.hits > 1 ? 'things' : 'thing'} hit` : 'Not a scratch']];
+  let text, lines = facts, title, button; const got = GAME?.end(r.id, mine, yes); free = !GAME;
+  if (yes) {
+    for (const [i, n] of (tight ? [262, 330, 392, 523, 392, 523, 659, 784] : [262, 330, 392, 523]).entries()) tone(n, tight && i > 6 ? 0.9 : 0.3, { at: i * 0.1, loud: 0.09 });
+    title = r.hadIt ? 'You won again' : tight ? `${b.his} car, by ${by < 1 ? 'a nose' : 'a bumper'}` : `${b.his} car is yours`; text = `${b.name}, simulated: “${b.won}”`; button = r.hadIt ? 'Back to my block' : 'Park it on my block';
+    if (!r.hadIt) { lines = [[carPic(b.car), `${b.model}. ${b.gain}`], ...facts]; won.push(b.car); fresh = b.car; }
+    for (const k of Object.keys(held)) if (held[k] === r.id) { lines.unshift([carPic(k), `Your ${CARS[k].word} one is back`]); delete held[k]; if (mine === 'grey') mine = k; }
+  } else {
+    tone(200, 0.5, { to: 90, wave: 'sawtooth', loud: 0.06 });
+    title = r.hadIt ? 'You lost' : mine !== 'grey' ? 'Your car is gone' : 'You lost again'; text = `${b.name}, simulated: “${b.lost}”`; button = 'Rematch';
+    if (!r.hadIt && mine !== 'grey') { const k = mine; held[k] = r.id; mine = garage()[0]; lines = [[carPic(k), `Beat ${b.him} and the ${CARS[k].word} one comes home.${mine === 'grey' ? ' You get a loaner.' : ''}`], ...facts]; }
+    else if (!r.hadIt) lines = [['news', 'Nobody wants the grey one. Keep it.'], ...facts];
+  }
+  if (got?.respect) lines = [...lines, ['respect', `+${got.respect} respect`]]; if (GAME && !yes) button = 'My block';
+  const again = await card({ title, bad: !yes, art: `${ART}boss-${r.id}.webp`, text, lines, yes: button, no: yes || GAME ? undefined : 'My block' });
+  $('phone').classList.remove('snap'); view.frozen = false; slow = 1; goHome();
+  if (!yes && again && !GAME) openSlip(r.id);
+}
+
+// fingers and keys
+const doGas = () => race && now > race.born + 0.4 && gas(race),   // the second half of a double tap on the slip must not be the launch
+  doSwap = () => race && swap(race), doNitro = () => race && nitro(race);
+$('gas').onpointerdown = doGas; $('lane').onpointerdown = doSwap; $('nitro').onpointerdown = doNitro;
+cv.onpointerdown = () => { if (view.mode === 'race') doSwap(); };
+addEventListener('keydown', (e) => {
+  if (view.mode !== 'race' || sideways.matches || e.repeat || document.querySelector('dialog')) return;
+  const act = { ' ': doGas, Enter: doGas, ArrowUp: doSwap, ArrowDown: doSwap, ArrowLeft: doSwap, ArrowRight: doSwap, a: doSwap, d: doSwap, n: doNitro, Shift: doNitro }[e.key];
+  if (act) { e.preventDefault(); act(); }
+});
+if (GAME) { $('exit').hidden = false; $('exit').onclick = GAME.close; }
+window.leave = () => { if (document.querySelector('dialog') || race) return; if (!$('slip').hidden) $('slip').hidden = true; else GAME.close(); };   // the back key of the game
+goHome();
+makeStreet().then(async () => {
+  // the race screen is shown once, nearly invisible, so the browser has its letters, shadows and pictures ready before the first start
+  const e = $('race'); e.style.opacity = 0.01; e.inert = true; e.hidden = false; $('strip').querySelector('.photo').src = `${ART}boss-${LIST[0]}.webp`; $('lights').querySelectorAll('i').forEach((i, n) => { i.className = n ? 'red' : 'green'; }); say('Ready', true);
+  last = performance.now(); requestAnimationFrame(frame);
+  await new Promise((done) => setTimeout(done, 250));
+  if (view.mode === 'home') e.hidden = true; e.style.opacity = ''; e.inert = false;
+});
+</script>
+</body>
+</html>

@@ -1,5 +1,5 @@
 // Things are pictures, made by art/icons.py. Signs (arrows, close, the menu lines) and what is drawn on the map are flat shapes, 24 x 24.
-const PICTURES = ['clean', 'dirty', 'product', 'respect', 'rob', 'crew', 'buildings', 'faction', 'shop', 'bonus', 'news', 'settings', 'weapons', 'vest', 'car', 'gym', 'target', 'lots', 'lights', 'walls', 'corners'];
+const PICTURES = ['clean', 'dirty', 'product', 'respect', 'rob', 'crew', 'buildings', 'faction', 'shop', 'bonus', 'news', 'settings', 'weapons', 'vest', 'car', 'gym', 'target', 'lots', 'lights', 'walls', 'corners', 'tag'];
 const PATHS = {
   trap: 'M12 3 1 12h3v9h6v-6h4v6h6v-9h3z',
   grow: 'M6 15h12l-2 7H8zM11 14V9C7 9 4 7 4 2c5 0 7 2 8 5 1-3 3-5 8-5 0 5-3 7-7 7v5z',

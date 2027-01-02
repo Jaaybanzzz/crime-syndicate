@@ -1,9 +1,9 @@
 // One block: yours, or a rival's when you visit. Stand-in shapes until the real pictures exist.
-import { iso, tile, quad, fill, path, box, outline, inside, plate } from './stage.js?v=1798874928';
-import { SIZE, JUNK, MOST, LOT, LOTS, land, junkLeft, fits, offers, PAIRS, touching, seeded } from './layout.js?v=1798874928';
-import { BUILDINGS } from '../game/rules.js?v=1798874928';
-import { icon } from '../game/icons.js?v=1798874928';
-import { shadow, footing, weeds, wet, splashes, weather, createAir } from './air.js?v=1798874928';
+import { iso, tile, quad, fill, path, box, outline, inside, plate } from './stage.js?v=1798904575';
+import { SIZE, JUNK, MOST, LOT, LOTS, land, junkLeft, fits, offers, PAIRS, touching, seeded } from './layout.js?v=1798904575';
+import { BUILDINGS } from '../game/rules.js?v=1798904575';
+import { icon } from '../game/icons.js?v=1798904575';
+import { shadow, footing, weeds, wet, splashes, weather, createAir } from './air.js?v=1798904575';
 
 const SIDES = {   // left side, right side, roof, sign
   trap: ['#5b3a35', '#7a4d42', '#3d2d2e', '#ff5b4d'],
@@ -274,6 +274,7 @@ export function createBlock({ lvl, layout, state = () => ({}), onPick, readOnly 
     if (john.y > 14) { john = null; nextJohn = 9 + Math.random() * 12; }
   }
   const PARKED = [[4.05, true, 0, 'purple'], [6, true, 7, 'black'], [3, false, 11, 'gold'], [9.5, true, 15, 'gold'], [8, false, 19, 'black'], [2.2, true, 23, 'black']];   // how far along, right street, how rich the block has to be, colour
+  const OURS = [[4.05, true], [3, false], [6, true], [8, false], [2.2, true], [9.5, true], [10, false], [11.4, true], [12, false], [13.3, true], [14, false], [15.2, true], [16, false], [17.1, true], [18, false]];   // where the cars you won stand, the first ones in the first view. They take the place of the others
   function drive(c, dt, t, things) {
     const FAR = far(), hues = ['grey', 'red', 'blue', 'sand', ...(rich() > 8 ? ['black', 'black'] : []), ...(rich() > 15 ? ['gold', 'gold'] : []), ...(night() > 4 ? ['purple'] : [])];
     if (!car) {
@@ -387,8 +388,22 @@ export function createBlock({ lvl, layout, state = () => ({}), onPick, readOnly 
     }
     return true;
   }
+  // two billboards over the fence, left and right of the far corner, where the first view shows them; what is on them is a picture two wide and one high
+  function billboards(c, l, art) {
+    for (const way of ['x', 'y']) {
+      const [x, y] = way === 'x' ? iso(l.w - 5.4, l.h, 54) : iso(l.w, l.h - 1.9, 54), m = way === 'x' ? -0.5 : 0.5, w = 3.5 * 32, h = 36;
+      c.save(); c.transform(1, m, 0, 1, x, y);
+      for (const at of [0.18, 0.8]) { c.fillStyle = '#1b1e27'; c.fillRect(w * at, h, 6, 20); c.fillStyle = '#3a4152'; c.fillRect(w * at, h, 2, 20); }
+      c.fillStyle = '#262b38'; c.fillRect(-3, -3, w + 6, h + 6); c.fillStyle = '#4a5269'; c.fillRect(-3, -3, w + 6, 1.5);
+      c.imageSmoothingQuality = 'high'; c.drawImage(art, 0, 0, w, h);
+      const night = c.createLinearGradient(0, 0, 0, h); night.addColorStop(0, '#fff0c918'); night.addColorStop(1, '#0a0f2060'); c.fillStyle = night; c.fillRect(0, 0, w, h);
+      c.restore();
+      glow(c, x + w / 2, y + m * w / 2 + 6, 62, '#ffe9b833');
+    }
+  }
   function fence(c) {
     const l = size(), level = street().walls;
+    if (state().tag) billboards(c, l, state().tag);
     // mostly wire, some iron sheets and boards; then all iron, brick on one side, brick all round, higher brick with wire, and lights on that
     const kind = (i, way) => (!level ? `fence-${way}-${'1213112'[i % 7]}` : level === 1 || (level === 2 && way === 'y') ? `fence-${way}-2` : `wall-${way}-${level < 4 ? 1 : 2}`);
     if (ready(...['x', 'y'].flatMap((way) => [0, 1, 3].map((i) => 'street-' + kind(i, way))))) {
@@ -436,7 +451,8 @@ export function createBlock({ lvl, layout, state = () => ({}), onPick, readOnly 
         for (const p of out) things.push({ d: middle(p.x, p.y, 1), draw: () => person(c, { ...p, row: 1, talk: true, step: 0 }, t) });
         if (john) things.push({ d: middle(john.x, john.y, 1), draw: () => john && person(c, john, t) });
       }
-      for (const [d, right, from, hue] of PARKED) if (rich() >= from) { const [x, y] = right ? [d, -1.5] : [-1.5, d]; things.push({ d: x + y + x + y, draw: () => { const [px, py] = iso(x, y); photo(c, `street-car-${hue}-${right ? 'x' : 'y'}`, [px, hue === 'purple' && t % 9 > 6 ? py - Math.abs(Math.sin(t * 7)) * 3.5 : py]); } }); }   // the lowrider hops
+      const ours = (state().cars ?? []).map((hue, i) => [...OURS[i], 0, hue]), taken = (d, right) => ours.some(([e, r]) => e === d && r === right);
+      for (const [d, right, from, hue] of [...ours, ...PARKED.filter(([d, right]) => !taken(d, right))]) if (rich() >= from) { const [x, y] = right ? [d, -1.5] : [-1.5, d]; things.push({ d: x + y + x + y, draw: () => { const [px, py] = iso(x, y); photo(c, `street-car-${hue}-${right ? 'x' : 'y'}`, [px, hue === 'purple' && t % 9 > 6 ? py - Math.abs(Math.sin(t * 7)) * 3.5 : py]); } }); }   // the lowrider hops
       // a street event shows: police at the kerb with the lights on, or the buyer next to a golden car
       if (state().event === 'sweep') for (const [i, [d, right]] of [[2, true], [0.9, false]].entries()) {
         const [x, y] = right ? [d, -1.9] : [-1.9, d], on = still.matches || Math.sin(t * 9 + i * 2) > 0;

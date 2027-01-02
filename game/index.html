@@ -13,8 +13,8 @@
 <meta name="apple-mobile-web-app-title" content="Syndicate">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Courier+Prime:wght@400;700&family=Permanent+Marker&family=Special+Elite&family=Stardos+Stencil:wght@700&display=swap">
-<link rel="stylesheet" href="style.css?v=1798874928">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Courier+Prime:wght@400;700&family=Permanent+Marker&family=Special+Elite&family=Stardos+Stencil:wght@700&display=swap" media="print" onload="this.media='all'">
+<link rel="stylesheet" href="style.css?v=1798904575">
 </head>
 <body>
 <h1 class="unseen">Crime Syndicate</h1>
@@ -64,6 +64,7 @@
     <div id="rob" hidden>
       <p><b>Rival gangs are simulated.</b> The game runs them. They are not real players.</p>
       <p id="crewText"></p>
+      <div id="tower" class="list"></div>
       <div id="robList"></div>
     </div>
     <div id="gang" hidden>
@@ -75,6 +76,7 @@
       <div id="alongBox" hidden><p id="alongText"></p><div id="along" class="faces" role="group" aria-labelledby="alongText"></div></div>
       <button type="button" class="act"></button>
       <button id="visit" type="button">Visit their block</button>
+      <button id="sign" type="button" hidden></button>
     </div>
     <div id="revenge" hidden></div>
     <div id="ranks" hidden>
@@ -140,6 +142,7 @@
   <div class="pair"><button id="popNo" type="button"></button><button id="popYes" class="act" type="button"></button></div></div>
 </dialog>
 <div id="flash" hidden></div>
-<script type="module" src="main.js?v=1798874928"></script>
+<div id="side" hidden></div>
+<script type="module" src="main.js?v=1798904575"></script>
 </body>
 </html>

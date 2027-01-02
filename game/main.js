@@ -1,12 +1,12 @@
-import * as R from './rules.js?v=1798874928';
-import { icon } from './icons.js?v=1798874928';
-import { GUIDE, GUIDE_END, moveGuide } from './guide.js?v=1798874928';
-import { createWorld } from './world.js?v=1798874928';
-import { sound, soundOn, setSound } from './sound.js?v=1798874928';
-import { createOnline } from './online.js?v=1798874928';
-import { CHARACTERS, EFFECTS, HANDS, SOLDIERS, TREES } from './characters.js?v=1798874928';
-import { STORIES } from './stories.js?v=1798874928';
-import { FROM, LOTS, land, nextLand } from '../map/layout.js?v=1798874928';
+import * as R from './rules.js?v=1798904575';
+import { icon } from './icons.js?v=1798904575';
+import { GUIDE, GUIDE_END, moveGuide } from './guide.js?v=1798904575';
+import { createWorld } from './world.js?v=1798904575';
+import { sound, soundOn, setSound } from './sound.js?v=1798904575';
+import { createOnline } from './online.js?v=1798904575';
+import { CHARACTERS, EFFECTS, HANDS, SOLDIERS, TAGS, TREES } from './characters.js?v=1798904575';
+import { STORIES } from './stories.js?v=1798904575';
+import { FROM, LOTS, land, nextLand } from '../map/layout.js?v=1798904575';
 
 const KEY = 'crime-syndicate';
 const $ = (id) => document.getElementById(id);
@@ -61,7 +61,7 @@ function happened(events) {
   if (small.length) { say(small.map(eventText).join(' ')); sound('done'); }
   for (const e of events.filter(big)) {
     log(eventText(e));
-    if (e.type === 'raid') popup(raidPopup(`${gangName(e.gang)} took this from you. Clean cash is always safe.`, [e.dirty && ['dirty', `−${cash(e.dirty)} dirty cash`], e.product && ['product', `−${num(e.product)} product`]], e.gang));
+    if (e.type === 'raid') popup(raidPopup(`${gangName(e.gang)} took this from you. Clean cash is always safe.`, [e.dirty && ['dirty', `−${cash(e.dirty)} dirty cash`], e.product && ['product', `−${num(e.product)} product`], game.tag.over === e.gang && ['tag', 'They painted over your tag']], e.gang));
     else if (e.type === 'sweep') popup({ title: 'They found it', text: 'The police took a share of your dirty cash. Next time, wash it or spend it before they come.', lines: [['dirty', `−${cash(e.dirty)} dirty cash`]], art: '../map/art/face-cop.webp', bad: true, sound: 'robbed' });
     else if (e.id === 'trap') popup(trapPopup());
     if (e.type === 'built' && R.canPick(game, e.id)) popup(pickPopup(e.id));
@@ -106,7 +106,7 @@ function trapPopup() {
 const pickPopup = (id) => ({ title: 'Your call', art: pic(id), sound: 'done', yes: 'Choose', no: 'Later', run: () => { closeMenus(); openMenu('b-' + id); openMenu('pick-' + id); },
   text: `The ${nameOf(id)} is level ${game.lvl[id]}. Now it can become one of two things.`, lines: R.PICKS[id].map((p) => [p.icon, `${p.name}: ${giveText(p.gives)}`]) });
 function nextPopup() {
-  const busy = () => current || placing || menus.at(-1) === 'ask';
+  const busy = () => current || placing || side || menus.at(-1) === 'ask';
   while (line.length && !busy()) { const q = line.shift(); if (typeof q === 'function') q(); else openPopup(q); }
   const e = R.eventNow(game);
   if (e && !e.seen && !busy() && !menus.length && free()) { R.seeEvent(game); save(); openPopup(eventPopup(e)); }   // only then can the police find something
@@ -270,12 +270,37 @@ const ACTIONS = {
   front: { title: 'Wash your dirty cash?', yes: 'Wash it', info: () => `${cash(R.loadable(game))} dirty cash goes into the Car Wash. You cannot take it back out dirty.`, text: () => { const n = R.loadable(game); return n > 0 ? `Put ${cash(n)} dirty cash in` : game.res.dirty < 1 ? 'No dirty cash to wash' : 'The Car Wash is full'; }, ready: () => R.loadable(game) > 0, run: () => R.loadWash(game) },
 };
 
+// The side games (side/*.html) are pages of their own, in a frame over everything. They read window.show and give their result back through it.
+let side = null;
+function openSide(page, title, show) {
+  side = { events: [], covered: [...document.body.children].filter((el) => el.id !== 'side' && !el.inert) };
+  for (const el of side.covered) el.inert = true;
+  window.show = { ...show, close: closeSide };
+  const frame = document.createElement('iframe');
+  frame.title = title; frame.src = `side/${page}.html${new URL(import.meta.url).search}`;   // the same stamp as this file, so a new game never shows an old page
+  frame.onload = () => frame.contentWindow.focus();
+  $('side').replaceChildren(frame); $('side').hidden = false;
+  put($('note'), ''); world.sleep(true);
+}
+function closeSide() {
+  if (!side) return;
+  const { events, covered } = side;
+  side = window.show = null;
+  $('side').hidden = true; $('side').replaceChildren(); world.sleep(false);
+  for (const el of covered) el.inert = false;
+  if (events.length) happened(events);
+  showMenu();
+}
+// what a side game did to the save. The bars only show it when the page is closed.
+function sideDid(move) { const was = { ...game.res }, got = move(); change(was); save(); return got; }
+
 function tick() {
   const events = R.advance(game, Date.now()), turned = R.newDay(game, today());
   if (turned?.week) popup(weekPopup(turned.week));
   if (turned) save();
   guideOn();
   if (!events.length) return;
+  if (side) { side.events.push(...events); return; }   // told when the page is closed
   if (!away) { happened(events); return; }
   away.events.push(...events);
   save();   // what was announced must still be true after a reload
@@ -314,9 +339,9 @@ const strongest = (gang) => Object.keys(R.CAPOS).filter((id) => game.capos[id]).
 
 // Menus. One sheet, one page at a time; menus holds the way back. 'gang-bus' is the page gang, about bus.
 const TITLES = {
-  menu: 'Menu', buildings: 'Buildings', lots: 'Lots next door', street: 'The street', hands: 'Right hands', rob: 'Rob', revenge: 'Revenge', ranks: 'Rankings', crew: 'Crew', capos: 'Capos', soldiers: 'Soldiers', gear: 'Gear', training: 'Training', loyalty: 'Loyalty', faction: 'Faction', chat: 'Chat', war: 'Turf war',
+  menu: 'Menu', tag: 'Your tag', buildings: 'Buildings', lots: 'Lots next door', street: 'The street', hands: 'Right hands', rob: 'Rob', revenge: 'Revenge', ranks: 'Rankings', crew: 'Crew', capos: 'Capos', soldiers: 'Soldiers', gear: 'Gear', training: 'Training', loyalty: 'Loyalty', faction: 'Faction', chat: 'Chat', war: 'Turf war',
   today: 'Today', daily: 'Daily jobs', event: 'On the street', stories: 'Stories', week: 'This week',
-  shop: 'Shop', bonus: 'Daily bonus', news: 'News', settings: 'Settings', alerts: 'Notifications', sound: 'Sound', size: 'Screen size', credits: 'Credits', privacy: 'Privacy', reset: 'New game',
+  shop: 'Shop', rat: 'The Rat', bonus: 'Daily bonus', news: 'News', settings: 'Settings', alerts: 'Notifications', sound: 'Sound', size: 'Screen size', credits: 'Credits', privacy: 'Privacy', reset: 'New game',
 };
 const LINKS = { factionLinks: ['chat', 'war'], settings: ['alerts', 'sound', 'size', 'credits', 'privacy', 'reset'] };
 const menus = [];
@@ -436,7 +461,8 @@ $('visit').onclick = () => { setView('guest', split(menus.at(-1))[1]); closeMenu
 $('back').onclick = goBack;
 $('close').onclick = $('scrim').onclick = closeMenus;
 function stepBack() {
-  if (current) $('popup').dispatchEvent(new Event('cancel'));
+  if (side) $('side').firstChild.contentWindow.leave?.();
+  else if (current) $('popup').dispatchEvent(new Event('cancel'));
   else if (menus.length) goBack();
   else if (placing) stopPlacing();
   else return false;
@@ -447,6 +473,10 @@ native?.App?.addListener('backButton', () => { if (!stepBack()) native.App.minim
 document.addEventListener('click', (e) => {
   const button = e.target.closest('[data-open], [data-sku]');
   if (button?.dataset.open === 'reset') ask(ERASE);
+  else if (button?.dataset.open === 'tower') openTower();
+  else if (button?.dataset.open === 'tag') openTag();
+  else if (button?.dataset.open === 'race') openRace();
+  else if (button?.dataset.open === 'rat') openRat();
   else if (button?.dataset.open) openMenu(button.dataset.open);
   if (button?.dataset.sku) say(`${button.dataset.sku} is not for sale yet. No money was taken.`);
 });
@@ -467,7 +497,7 @@ const world = createWorld($('world'), {
 });
 for (const el of document.querySelectorAll('[data-icon]')) el.innerHTML = icon(el.dataset.icon);
 // Both stores refuse an app with parts that do not work yet, so the store app has no Shop and no Faction until they do.
-$('menu').innerHTML = ['buildings', 'hands', 'crew', 'ranks', 'faction', 'shop', 'today', 'news', 'settings'].filter((id) => !(native && ['shop', 'faction'].includes(id))).map((id) => `<button type="button" data-open="${id}">${id === 'hands' ? `<img class="icon face" src="${handFace('toolbox')}" alt="">` : icon({ ranks: 'respect', today: 'bonus' }[id] ?? id)}${TITLES[id]}</button>`).join('');
+$('menu').innerHTML = ['buildings', 'hands', 'crew', 'ranks', 'faction', 'tag', 'shop', 'today', 'news', 'settings'].filter((id) => !(native && ['shop', 'faction'].includes(id))).map((id) => `<button type="button" data-open="${id}">${id === 'hands' ? `<img class="icon face" src="${handFace('toolbox')}" alt="">` : icon({ ranks: 'respect', today: 'bonus' }[id] ?? id)}${TITLES[id]}</button>`).join('');
 $('buildings').innerHTML = ['lots', 'street'].map((id) => row(id, `<img class="pic" src="icons/${id === 'lots' ? 'lots' : 'lights'}.webp" alt="">`, TITLES[id])).join('') + Object.entries(R.BUILDINGS).map(([id, b]) => row('b-' + id, '<img class="pic" alt="">', b.name)).join('');
 for (const [place, links] of Object.entries(LINKS)) $(place).innerHTML = links.map((id) => row(id, '', TITLES[id])).join('');
 
@@ -485,11 +515,16 @@ for (const id of Object.keys(R.BUILDINGS)) {
   if (card.act) card.act.onclick = () => { const { title, yes, info, ready, run } = ACTIONS[id]; ask({ title, yes, text: info, ready, run }); };
   $('pages').append(el);
 }
+cards.garage.info.parentNode.insertAdjacentHTML('afterend', `<div id="racing" class="list">${row('race', '<img class="pic" src="../map/art/street-car-red-x.webp" alt="">', 'Pink Slips')}</div>`);
 function drawBuilding(id) {
   const card = cards[id], l = game.lvl[id], going = R.job(game, id);
   put($('sub'), l ? `Lv. ${l}` : '');
   drawPic(card.pic, id);
   put(card.info, INFO[id](l));
+  if (id === 'garage') {
+    $('racing').hidden = !l;
+    put($('racing').querySelector('small'), `${R.raceBlocked(game) ? `You raced tonight. Again in ${duration(midnight())}` : 'Race a gang boss. The winner takes the car'}. ${game.race.won.length} of 15 won`);
+  }
   put(card.up, upgradeText(id));
   card.up.disabled = R.blocked(game, id) !== null;
   card.up.classList.toggle('lead', !l && !card.up.disabled);
@@ -795,7 +830,7 @@ function sendCrew(gang, capo, crew) {
     const who = gangName(gang);
     log(r.won ? `${r.revenge ? `Revenge on ${who}` : `You robbed ${who}`}: got ${haulText(r)}, +${r.respect} respect.` : `${who} held you off. You got ${haulText(r)}${r.safe ? ', but the whole crew got away' : ', and the crew needs rest'}.`);
     popup(r.won
-      ? { title: r.revenge ? 'Paid back' : 'You robbed them', text: `${R.CAPOS[capo].name} is back from ${who}.${r.dirty || r.product ? '' : ' You had no room for the loot.'}`, sound: 'win', yes: 'Nice', art: face(capo),
+      ? { title: r.revenge ? 'Paid back' : 'You robbed them', text: `${R.CAPOS[capo].name} is back from ${who}.${r.dirty || r.product ? '' : ' You had no room for the loot.'}`, sound: 'win', ...(R.canSign(game, gang) ? { yes: 'Sign their wall', no: 'Later', run: () => openTag(gang) } : { yes: 'Nice' }), art: face(capo),
         lines: [r.dirty && ['dirty', `+${cash(r.dirty)} dirty cash`], r.product && ['product', `+${num(r.product)} product`], ['respect', `+${r.respect} respect`], ...soldierLines(r), used] }
       : { title: 'They held you off', text: `${who} was too strong this time. ${r.dirty || r.product ? `${R.CAPOS[capo].name} still grabbed something on the way out.` : 'You got nothing.'}`,
         lines: [r.dirty && ['dirty', `+${cash(r.dirty)} dirty cash`], r.product && ['product', `+${num(r.product)} product`], ['crew', r.safe ? 'Nobody was caught: the crew is ready' : 'Your crew needs rest'], ...soldierLines(r), used], art: face(capo), sound: 'lose' });
@@ -804,7 +839,29 @@ function sendCrew(gang, capo, crew) {
 function buildRob() {
   $('robList').innerHTML = Object.keys(R.GANGS).map((id) => [id, R.robOdds(game, id, strongest(id), R.crewMax(game.lvl.trap))]).sort((a, b) => b[1] - a[1]).map(([id]) => row('gang-' + id, `<img src="${boss(id)}" alt="">`, R.GANGS[id].name)).join('');
 }
+$('tower').innerHTML = row('tower', '<img class="pic" src="side/art/vault-bag.webp" alt="">', 'One More Floor');
+function openTower() {
+  openSide('vault', 'One More Floor', { crew: Object.keys(R.CAPOS).filter((id) => game.capos[id]), unit: R.vaultUnit(game), best: game.vault.best, start: () => { const ok = R.startVault(game); save(); return ok; },
+    end: (bag, rang) => sideDid(() => { const r = R.endVault(game, bag, rang); log(`The bank tower: ${cash(r.got)} dirty cash.${r.police ? ' The alarm went off.' : ''}`); return r; }) });
+}
+// Your Tag: on its own it opens at the wall or on your street, with a gang right at that gang's wall. The picture stays on this device.
+function openTag(gang) {
+  const them = (id) => ({ id, gang: R.GANGS[id].name, level: R.wallLevel(game, id), tag: TAGS[id] });
+  openSide('tag', 'Your tag', { pic: game.tag.pic, wall: gang && them(gang), over: game.tag.over && them(game.tag.over), save: (pic) => { const ok = R.setTag(game, pic); save(); return ok; },
+    sign: (id, clean, back) => sideDid(() => { const n = R.signWall(game, id, clean, back); log(`${back ? 'You took your billboard back from' : 'Your tag is on the wall of'} ${gangName(id)}. +${n} respect.`); return n; }) });
+}
+// Pink Slips: the same street, and every car that was won stands on the block.
+function openRace() {
+  const car = (gang) => R.RACES[gang].car;
+  openSide('race', 'Pink Slips', { racers: R.racers(game), gains: Object.fromEntries(Object.entries(R.RACES).map(([id, r]) => [id, giveText(r.gives)])), won: game.race.won.map(car), held: { ...game.race.held }, free: !R.raceBlocked(game), again: duration(midnight()),
+    start: (id, mine) => { const ok = R.startRace(game, id, mine); save(); return ok; },
+    end: (id, mine, won) => sideDid(() => { const r = R.endRace(game, id, mine, won); log(won ? `You beat ${R.GANGS[id].boss} of ${gangName(id)} in a race.${r.won ? ' The car is yours.' : ''}` : `${R.GANGS[id].boss} of ${gangName(id)} beat you in a race.${r.lost ? ' Your car is gone.' : ''}`); return r; }) });
+}
+$('sign').onclick = () => openTag(split(menus.at(-1))[1]);
 function drawRob() {
+  const shut = R.vaultBlocked(game), room = R.room(game).dirty - game.res.dirty;
+  put($('tower').querySelector('small'), shut === 'capo' ? 'A bank tower at night. Needs two capos' : shut ? `The guards are awake. Again in ${duration(midnight())}` : `A bank tower at night. Room for ${cash(Math.max(0, room))} dirty`);
+  $('tower').firstChild.disabled = !!shut;
   put($('crewText'), crewText());
   const crew = Math.floor(game.crew);
   for (const el of $('robList').children) {
@@ -828,6 +885,9 @@ function drawGang(gang) {
   $('capo').disabled = false;
   if (!$('capoFace').src.endsWith(face(capo).slice(2))) $('capoFace').src = face(capo);
   $('visit').hidden = guest === gang;
+  const signed = game.tag.walls.includes(gang);
+  $('sign').hidden = !game.tag.pic || !(signed || R.canSign(game, gang));
+  put($('sign'), signed ? 'Your tag is on their wall' : 'Spray your tag on their wall'); $('sign').disabled = signed;
   $('send').max = Math.max(1, crew);
   $('send').value = Math.max(1, crewToSend());
   $('send').disabled = crew < 1;
@@ -994,14 +1054,24 @@ function drawWeek() {
 const weekRow = () => `You are #${R.weekRanking(game).findIndex((r) => r.id === 'you') + 1} with ${many(game.week.you, 'point')}`;
 
 // The list of it all. news(): is there something to collect or to read?
-$('today').innerHTML = [['daily', 'target'], ['event', 'lights'], ['stories', 'news'], ['week', 'respect'], ['bonus', 'clean']].map(([id, pic]) => row(id, `<img class="pic" src="icons/${pic}.webp" alt="">`, TITLES[id])).join('');
-const fresh = () => ({ daily: R.canCollectAll(game) || game.daily.jobs.some((j, i) => R.canCollect(game, i)), stories: R.canRead(game) && R.openTales(game).length > 0, bonus: R.bonusReady(game, today()) });
+$('today').innerHTML = [['daily', 'target'], ['event', 'lights'], ['stories', 'news'], ['rat', '../../map/art/face-cop'], ['week', 'respect'], ['bonus', 'clean']].map(([id, pic]) => row(id, `<img class="pic" src="icons/${pic}.webp" alt="">`, TITLES[id])).join('');
+const fresh = () => ({ daily: R.canCollectAll(game) || game.daily.jobs.some((j, i) => R.canCollect(game, i)), stories: R.canRead(game) && R.openTales(game).length > 0, rat: !R.ratBlocked(game), bonus: R.bonusReady(game, today()) });
+// The Rat: one case a week, and it waits until somebody is accused.
+function ratRow() {
+  const shut = R.ratBlocked(game), calm = game.calm > game.t ? ` No police for ${duration(game.calm - game.t)}.` : '';
+  return shut === 'people' ? 'Somebody will talk, once four people work for you' : shut ? `Case closed.${calm} A new one in ${weekLeft()}` : game.rat.file ? `The case is open.${calm}` : 'Somebody talks to the police. Find out who';
+}
+function openRat() {
+  openSide('rat', 'The Rat', { people: R.people(game), n: game.rat.n, file: game.rat.file, keep: (f) => { R.keepCase(game, JSON.parse(JSON.stringify(f))); save(); },
+    end: (who, kept) => sideDid(() => { const r = R.endCase(game, who, kept); log(r?.right ? `You found the rat. No police for ${r.hours} hours.` : 'You accused the wrong one. The rat is still there.'); return r; }) });
+}
 function drawToday() {
   const e = R.eventNow(game), n = R.openTales(game).length, dot = fresh(), text = {
     daily: `${jobsDone()} of 3 done${R.streakNow(game) ? `, streak ${many(R.streakNow(game), 'day')}` : ''}`, event: e ? `${EVENT[e.id].title}: ${duration(e.end - game.t)} left` : 'Quiet right now',
-    stories: n ? `${many(n, 'chapter')} ready${R.canRead(game) ? '' : ', the next one tomorrow'}` : 'Rob gangs and train capos for more', week: weekRow(), bonus: dot.bonus ? `${cash(R.bonus(game))} clean cash is waiting` : 'Taken. Back tomorrow',
+    stories: n ? `${many(n, 'chapter')} ready${R.canRead(game) ? '' : ', the next one tomorrow'}` : 'Rob gangs and train capos for more', week: weekRow(), rat: ratRow(), bonus: dot.bonus ? `${cash(R.bonus(game))} clean cash is waiting` : 'Taken. Back tomorrow',
   };
   for (const el of $('today').children) { put(el.querySelector('small'), text[el.dataset.open]); el.classList.toggle('dot', !!dot[el.dataset.open]); }
+  $('today').querySelector('[data-open=rat]').disabled = !!R.ratBlocked(game);
 }
 
 let shownNews = -1;
@@ -1065,7 +1135,8 @@ function draw() {
   $('menu').querySelector('[data-open=crew]').classList.toggle('dot', points);
   const choice = Object.keys(R.PICKS).some((id) => R.canPick(game, id));
   $('menu').querySelector('[data-open=buildings]').classList.toggle('dot', choice);
-  $('menuBtn').classList.toggle('dot', gift || points || choice);
+  $('menu').querySelector('[data-open=tag]').classList.toggle('dot', !!game.tag.over);
+  $('menuBtn').classList.toggle('dot', gift || points || choice || !!game.tag.over);
   drawHandsButton();
   world.draw(game);
   drawView();
@@ -1149,5 +1220,5 @@ addEventListener('storage', (e) => { if (e.key === KEY && e.newValue) { game = R
 
 load(); save(); draw();
 if (document.hidden) leave();
-setInterval(() => { tick(); if (!document.hidden) draw(); }, 250);
+setInterval(() => { tick(); if (!document.hidden && !side) draw(); }, 250);
 setInterval(() => { if (!document.hidden) save(); }, 5000);

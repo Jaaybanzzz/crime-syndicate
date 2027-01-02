@@ -1,7 +1,7 @@
 // What makes the block feel real: soft shadows, weeds in the wind, wet road, fog, steam, things in the air, gun shots, rain and the time of day.
 // Every look has its own switch here. Soft shapes are painted once on a small canvas and then drawn as a picture, which a phone can do fast.
-import { iso, quad, path } from './stage.js?v=1798874928';
-import { seeded } from './layout.js?v=1798874928';
+import { iso, quad, path } from './stage.js?v=1798904575';
+import { seeded } from './layout.js?v=1798904575';
 
 export const LOOKS = { shadows: true, weeds: true, puddles: true, fog: true, steam: true, sparks: true, rain: true, sky: true };
 export const force = { hour: null, rain: null };   // for tests and pictures: the hour (0 to 24) and how hard it rains (0 to 1)

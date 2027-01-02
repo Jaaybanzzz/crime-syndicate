@@ -1,0 +1,417 @@
+<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover"><title>One More Floor</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Courier+Prime:wght@400;700&family=Permanent+Marker&family=Special+Elite&family=Stardos+Stencil:wght@700&display=swap" media="print" onload="this.media='all'">
+<link rel="stylesheet" href="../style.css?v=1798904575"><link rel="stylesheet" href="kit.css?v=1798904575">
+<style>
+#view { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
+.top { justify-content: space-between; align-items: flex-start; pointer-events: none; padding-top: max(10px, env(safe-area-inset-top)); }
+.top > div { display: grid; gap: 8px; justify-items: start; }
+.top h1 { margin: 0; white-space: nowrap; }
+.on .top h1 { font-size: 19px; }
+#bag { position: relative; height: 40px; padding: 0 12px 0 68px; font: 400 21px/1 var(--typed); }
+#bag img { position: absolute; left: 0; bottom: 1px; width: 58px; height: 36px; transform-origin: 50% 100%; filter: drop-shadow(0 2px 3px #000) brightness(1.9); }
+#sent { min-height: 30px; }
+#dial { flex: none; width: 138px; filter: drop-shadow(0 5px 8px rgb(0 0 0 / .7)); }
+#say { position: absolute; z-index: 4; left: 12px; right: 12px; top: 128px; display: flex; align-items: center; gap: 10px; width: fit-content; max-width: calc(100% - 24px); margin: auto; padding: 7px 14px 7px 7px; rotate: -.8deg; background: var(--sheet); color: var(--ink); box-shadow: var(--drop); font: 400 16px/1.25 var(--typed); transition: opacity .2s, translate .2s; pointer-events: none; }
+#say.off { opacity: 0; translate: 0 -10px; }
+#say img { width: 48px; height: 48px; object-fit: cover; border: 3px solid #efe7d2; }
+#panel { position: relative; z-index: 3; margin-top: auto; padding: 12px 12px max(12px, env(safe-area-inset-bottom)); background: linear-gradient(rgb(255 255 255 / .25) 0 1px, transparent 2px), var(--kraft); box-shadow: 0 -6px 18px rgb(0 0 0 / .6); }
+#panel::before { content: ''; position: absolute; left: 14px; bottom: 100%; width: 112px; height: 15px; background: var(--kraft); clip-path: polygon(8px 0, calc(100% - 8px) 0, 100% 100%, 0 100%); }
+#line { display: flex; align-items: center; min-height: 52px; margin: 0 0 9px; padding: 6px 10px; background: var(--sheet); color: var(--ink); box-shadow: var(--drop); font: 400 16px/1.25 var(--typed); text-wrap: pretty; }
+#main { display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; gap: 8px; min-height: 116px; }
+.door { display: grid; align-content: space-between; gap: 5px; width: auto; min-height: 116px; padding: 8px; border: 0; border-radius: 1px; background: var(--sheet); color: var(--ink); box-shadow: var(--drop); text-align: left; font: 700 13px/1.1 var(--plain); cursor: pointer; transition: translate .12s; }
+.door:nth-child(odd) { rotate: -.7deg; } .door:nth-child(even) { rotate: .8deg; }
+.door:active { translate: 0 3px; }
+.door:focus-visible { outline: 3px solid var(--mustard); outline-offset: 2px; }
+.door b { display: flex; align-items: center; gap: 6px; min-height: 30px; font: 400 15px/1.05 var(--typed); }
+.door b i { flex: none; display: grid; place-items: center; width: 26px; height: 26px; background: #17191b; color: var(--type); font: 700 17px/1 var(--stencil); }
+.door span { display: flex; align-items: end; justify-content: space-between; gap: 4px; }
+.pips { display: flex; align-items: end; gap: 2px; height: 17px; }
+.pips i { width: 8px; height: 12px; background: rgb(27 21 9 / .17); }
+.loot i.on { background: radial-gradient(circle, #d9cfae 1.5px, transparent 2.2px), var(--good); }
+.loud i { width: 7px; } .loud i:nth-child(1) { height: 5px; } .loud i:nth-child(2) { height: 8px; } .loud i:nth-child(3) { height: 11px; } .loud i:nth-child(4) { height: 14px; } .loud i:nth-child(5) { height: 17px; }
+.loud i.on { background: var(--red); }
+.door em { font: 400 16px/1 var(--marker); color: var(--blue); }
+#main .btn { min-height: 116px; display: grid; align-content: center; gap: 6px; font-size: 20px; text-align: center; }
+#main .btn small { font: 700 14px/1.25 var(--plain); }
+#main .btn.go { font-size: 22px; }
+#main .big { place-self: center; padding: 10px 20px 6px; border-width: 5px; font-size: 44px; animation: hit .25s ease-in; }
+@keyframes hit { from { scale: 2.2; opacity: 0; } }
+#tricks { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 9px; }
+.trick { display: flex; align-items: center; gap: 8px; min-height: 52px; padding: 3px 8px 3px 3px; text-align: left; font-size: 15px; }
+.trick img { flex: none; width: 46px; height: 46px; object-fit: cover; border-radius: 1px; }
+.trick small { display: block; font: 700 12px/1.15 var(--plain); opacity: .85; }
+.trick:disabled { background: rgb(27 21 9 / .1); color: var(--ink); }
+.trick:disabled img { filter: grayscale(1) brightness(.75); }
+.trick.ready { animation: ready 1.4s infinite; }
+.trick.armed { box-shadow: 0 0 0 3px var(--mustard), var(--drop); }
+@keyframes ready { 50% { box-shadow: 0 0 0 2px var(--mustard), var(--drop); } }
+#pickers { display: grid; grid-template-columns: repeat(auto-fit, calc((100% - 16px) / 3)); justify-content: center; gap: 8px; }
+.who { position: relative; width: auto; padding: 5px 5px 8px; border: 0; background: #efe7d2; color: var(--ink); box-shadow: var(--drop); font: 700 13px/1.2 var(--plain); text-align: center; cursor: pointer; transition: translate .15s, rotate .15s; }
+.who:nth-child(1) { rotate: -1.6deg; } .who:nth-child(2) { rotate: .9deg; } .who:nth-child(3) { rotate: 1.8deg; }
+.who img { display: block; width: 100%; aspect-ratio: 1; object-fit: cover; filter: grayscale(.85) brightness(.7); }
+.who b { display: block; margin: 6px 0 4px; font: 400 16px/1 var(--typed); white-space: nowrap; }
+.who[aria-pressed=true] { translate: 0 -5px; }
+.who[aria-pressed=true] img { filter: none; }
+.who[aria-pressed=true]::after { content: 'In'; position: absolute; top: 9px; right: 7px; padding: 4px 7px 2px; border: 3px solid var(--mustard); color: var(--mustard); background: rgb(0 0 0 / .5); rotate: 8deg; font: 700 18px/1 var(--stencil); text-transform: uppercase; }
+.who:focus-visible { outline: 3px solid var(--mustard); outline-offset: 2px; }
+#main { transition: opacity .2s; } #main[inert] { opacity: .5; }
+#main :is(#goIn, #notNow) { display: block; width: 100%; margin-top: 12px; min-height: 54px; font-size: 21px; } #main #notNow { margin-top: 8px; min-height: 44px; font-size: 16px; }
+#lock { grid-column: 1; display: grid; grid-template-columns: 168px 1fr; gap: 12px; align-items: center; }
+#dialer { position: relative; aspect-ratio: 1; }
+#dialer > * { position: absolute; inset: 0; width: 100%; height: 100%; }
+#plate { scale: .8; filter: drop-shadow(0 5px 7px rgb(0 0 0 / .7)) brightness(1.15); }
+#wheel { scale: .42; filter: drop-shadow(0 3px 3px rgb(0 0 0 / .7)) brightness(1.2); }
+#leds path { fill: none; stroke: #40331f; stroke-width: 7; }
+#leds path.on { stroke: #ffb52e; } #leds.click path { stroke: #63e04a; }
+#dialer.click #plate { filter: drop-shadow(0 0 14px #63e04a) brightness(1.5); }
+#dialer.jolt { animation: jolt .14s; }
+@keyframes jolt { 30% { translate: 3px -2px; } 65% { translate: -3px 2px; } }
+#grip { display: grid; gap: 8px; }
+#pins { display: flex; gap: 6px; }
+#pins b { flex: 1; display: grid; place-items: center; min-height: 32px; border: 2px dashed var(--rule); color: var(--faded); font: 700 13px/1 var(--plain); text-align: center; }
+#pins b.now { border: 2px solid var(--ink); color: var(--ink); } #pins b.good { border: 2px solid var(--good); background: var(--good); color: #fff; } #pins b.half { border: 2px solid var(--warn); color: #fff; background: var(--warn); } #pins b.bad { border: 2px solid var(--red); color: #fff; background: var(--red); }
+#lock #hold { min-height: 74px; font-size: 22px; touch-action: none; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
+#lock #hold.down { translate: 0 3px; filter: brightness(.86); } #lock #hold.click { background: #63e04a; }
+#lock #force { min-height: 44px; font-size: 14px; display: block; }
+.door small { font: 700 12px/1 var(--plain); color: var(--blue); }
+#flash { position: absolute; z-index: 2; inset: 0; pointer-events: none; opacity: 0; background: #fff3cf; }
+@media (max-width: 359px) { .door { padding: 7px 5px; } .door b { font-size: 13px; gap: 4px; } .door b i { width: 22px; height: 22px; } .pips i { width: 6px; } .loud i { width: 5px; } .top h1 { font-size: 20px; } .on .top h1 { font-size: 15px; } #dial { width: 118px; } .who b { font-size: 14px; } .who { font-size: 12px; } .trick { font-size: 13px; padding-right: 4px; gap: 5px; } .trick img { width: 38px; height: 38px; } #main .btn.go, #main .btn { font-size: 18px; } }
+@media (max-height: 620px) { #main, .door, #main .btn { min-height: 96px; } #main :is(#goIn, #notNow) { min-height: 46px; margin-top: 8px; } #panel { padding-top: 8px; } #line { min-height: 36px; margin-bottom: 7px; padding: 4px 9px; font-size: 15px; } #say { top: 104px; } #lock { grid-template-columns: 146px 1fr; } #lock #hold { min-height: 60px; } .door small { margin-top: -3px; } .who img { aspect-ratio: 1.25; object-position: 50% 30%; } }
+</style></head><body><main class="stage"><div class="phone">
+<canvas id="view" aria-label="A bank tower at night, cut open from the side"></canvas><div id="flash"></div>
+<div class="top"><div><h1>One More Floor</h1><span class="tape" id="bag" hidden><img src="art/vault-bag.webp" alt="In the bag" onerror="this.style.visibility='hidden'"><span id="bagNo">$0</span></span><span class="tape" id="sent" hidden></span></div>
+<svg id="dial" viewBox="0 0 138 98" role="img" aria-label="Alarm needle" hidden><defs><linearGradient id="face" x2="0" y2="1"><stop stop-color="#f4ead0"/><stop offset="1" stop-color="#cdbd94"/></linearGradient></defs>
+<rect x="1" y="1" width="136" height="96" rx="7" fill="#1b1d1f"/><rect x="2.500" y="2.500" width="133" height="93" rx="6" fill="none" stroke="#55595c"/><rect x="8" y="8" width="122" height="68" rx="3" fill="url(#face)"/>
+<g id="marks"></g><text id="mood" x="69" y="91" text-anchor="middle" font-family="Courier Prime, monospace" font-weight="700" font-size="13" fill="#f8f0dc">All quiet</text>
+<g id="needle"><path d="M67.800 74 69 20l1.200 54z" fill="#1b1509" stroke="#1b1509" stroke-width="1.400"/></g><path d="M50 76a19 15 0 0 1 38 0z" fill="#1b1d1f"/><path d="M8 8h122L60 76H8z" fill="#fff" opacity=".1"/><circle id="lamp" cx="120" cy="18" r="6" fill="#4a1812" stroke="#1b1509"/></svg></div>
+<div id="say" class="off" role="status"></div>
+<div id="panel"><p id="line" aria-live="polite"></p><div id="main"></div><div id="tricks"></div></div>
+</div></main><script src="kit.js?v=1798904575"></script>
+<script>
+// ---------------------------------------------------------------- the rules. Nothing in this part draws or waits.
+const ROOF = 12, rnd = (a, b) => a + Math.random() * (b - a), chance = (p) => Math.random() < p, clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+const NOISE = [0, [3, 7], [8, 12], [13, 18], [19, 27], [27, 37]], LOOT = [0, [1, 1.8], [2.2, 3.4], [4, 5.6], [6.6, 8.8], [10, 13]];
+const ROOMS = [0, [['break', 'Staff room'], ['desk', 'Small office']], [['desk', 'Loan office'], ['server', 'Server room']], [['cash', 'Counting room'], ['server', 'Records']], [['boxes', 'Deposit boxes'], ['safe', 'The old safe']], [['art', 'The director'], ['gems', 'Jewel room'], ['boxes', 'Private boxes']]];
+const CREW = {
+  brass: { name: 'Mika Brass', face: 'capo-brass', trick: 'Kick a door', short: 'The richest room left, little noise', about: 'Kicks in the richest shut door and strips it bare.', line: 'Stand back.' },
+  fingers: { name: 'Sal Fingers', face: 'capo-fingers', trick: 'Take double', short: 'The next room pays twice', about: 'Takes double from one room.', line: 'Things like me.' },
+  echo: { name: 'Echo', face: 'capo-echo', trick: 'Cut the wire', short: 'The needle drops by 7', about: 'Cuts a wire. The needle drops.', line: '...' },
+};
+const UNIT = GAME?.unit ?? 1;   // the game's own size of money: a normal bag is 10000 of them
+const worth = (f) => 60 * UNIT * (1 + 0.28 * (f - 1));                       // what one loot point is worth on floor f
+const ringChance = (a) => a >= 100 ? 1 : a <= 70 ? 0 : 0.6 * ((a - 70) / 30) ** 2;   // in the red every noise can set it off
+const dropShare = (f) => 0.35 + 0.03 * f;                            // what you throw away on the way down
+function newRun(crew) {
+  const [a, b, c, d, e] = shuffle([2, 3, 4, 5, 6, 7, 8, 9, 10, 11]);
+  return { f: 0, alarm: 0, bag: 0, sent: 0, crew, used: [], half: 0, twice: false, rang: false, lost: 0, events: { [a]: 'guard', [b]: 'cleaner', [c]: 'chute', [d]: 'safe', [e]: pick(['guard', 'safe']) } };
+}
+function deal(f) {
+  const doors = Array.from({ length: chance(0.4) ? 2 : 3 }, () => {
+    const noise = 1 + Math.floor(Math.random() * 5), loot = clamp(noise + pick([-2, -2, -1, 0, 0, 1, 2, 2]), 1, 5), [room, name] = pick(ROOMS[loot]);
+    return { noise, loot, room, name, steel: loot + noise > 6, hide: null, open: false };
+  });
+  if (doors.every((d) => d.noise > 3)) doors[0].noise = 3;           // never a floor with no way through
+  if (f > 2 && chance(0.45)) pick(doors).hide = pick(['loot', 'noise']);
+  return doors;
+}
+function hear(s, n) { s.alarm = clamp(s.alarm + n, 0, 100); if (n > 0 && chance(ringChance(s.alarm))) s.rang = true; return n; }
+// the lock of a steel door: three pins. off = seconds between the click and letting go. hands: 1 is perfect, 0 is hopeless, null is "force it"
+const pinScore = (off) => off >= -0.05 && off <= 0.3 ? 1 : off >= -0.25 && off <= 0.5 ? 0.5 : 0;
+const lockNoise = (hands) => hands === null ? 1 : 1.12 - 0.62 * hands;
+function openDoor(s, d, kicked = false, hands = null) {
+  const loot = rnd(...LOOT[d.loot]) * worth(s.f) * (s.twice ? 2 : 1) * (kicked ? 1.7 : 1); let n = rnd(...NOISE[d.noise]) * (d.steel ? lockNoise(hands) : 1);
+  if (kicked) n /= 4; else if (s.half) { n /= 2; s.half--; }
+  s.twice = false; d.open = true; s.bag += loot; hear(s, n); return { loot, noise: n };
+}
+const EVENTS = {
+  guard: { text: 'A guard, fast asleep. His keys hang on his belt.', no: ['Tiptoe past', 'A little noise'], yes: ['Lift his keys', 'Next two doors half as loud. 1 in 3 he moves, and it gets loud'] },
+  cleaner: { text: 'The night cleaner. She hates this bank more than you do.', no: ['Just nod', 'She hums. A little noise'], yes: ['Give her a fifth', 'She turns the needle back by 16'] },
+  chute: { text: 'A laundry chute, straight to the street. Your driver is below.', no: ['Keep the bag', 'All of it stays with you'], yes: ['Send half down', 'Safe, whatever happens. The driver keeps a fifth of it'] },
+  safe: { text: 'Behind the picture: a second safe.', no: ['Leave it', 'No noise'], yes: ['Crack it', 'Good money. As loud as a middling door'] },
+};
+function answer(s, kind, yes) {
+  if (kind === 'guard') { if (!yes) { hear(s, 3); return 'Past him. He snores on.'; } s.half = 2; if (chance(1 / 3)) { hear(s, 16); return 'You have the keys. But he grunts, and his chair falls.'; } return 'You have the keys. Two quiet doors.'; }
+  if (kind === 'cleaner') { if (!yes) { hear(s, 5); return 'She hums. Loudly.'; } const cut = s.bag / 5; s.bag -= cut; hear(s, -16); return `${cash(cut)} for her. She saw nobody.`; }
+  if (kind === 'chute') { if (!yes) return 'The bag stays with you.'; const half = s.bag / 2; s.bag -= half; s.sent += half * 0.8; return `${cash(half * 0.8)} is safe in the car.`; }
+  if (!yes) return 'You leave it shut.'; const l = rnd(3.5, 5.5) * worth(s.f); s.bag += l; hear(s, rnd(...NOISE[3])); return `Click. ${cash(l)} more.`;
+}
+const canUse = (s, who, when) => s.crew.includes(who) && !s.used.includes(who) && (who === 'echo' ? s.alarm >= 10 : who === 'fingers' ? when === 'doors' && s.f < ROOF : when === 'after' && s.doors?.some((d) => !d.open));
+function trick(s, who) {
+  s.used.push(who);
+  if (who === 'fingers') s.twice = true;
+  if (who === 'echo') hear(s, -7);
+  if (who === 'brass') { const d = s.doors.filter((x) => !x.open).sort((a, b) => b.loot - a.loot)[0]; return { d, ...openDoor(s, d, true) }; }
+}
+function openVault(s, hands = null) { const loot = rnd(28, 36) * worth(ROOF); s.bag += loot; const n = hear(s, rnd(...NOISE[4]) * (s.half ? 0.5 : 1) * lockNoise(hands)); s.half = 0; return { loot, noise: n }; }
+const ringDrop = (s) => { s.lost = s.bag * dropShare(s.f); s.bag -= s.lost; };
+</script>
+<script>
+// ---------------------------------------------------------------- the picture. World: 50 points is a metre, x to the right, y up, the street is 0.
+const cv = $('view'), g = cv.getContext('2d'), phone = document.querySelector('.phone'), FH = 150, BW = 366, LX = 10, BAY = 96, BX = 72, TOPY = ROOF * FH, TOPH = 215;
+const IMG = {}; const load = (n) => { const i = new Image(); i.src = `art/vault-${n}.webp`; IMG[n] = i; return i.decode().catch(() => {}); };
+const loaded = Promise.all(['r-desk', 'r-break', 'r-server', 'r-cash', 'r-boxes', 'r-safe', 'r-art', 'r-gems', 'd-wood0', 'd-wood1', 'd-steel0', 'd-steel1', 'd-nook0', 'd-nook1', 'lobby', 'shaft', 'car', 'top-wall', 'top-door', 'top-wheel', 'top-in', 'bag', 'car-cop', 'car-us', 'p-brass', 'p-fingers', 'p-echo', 'p-guard', 'p-cleaner'].map(load));
+let W = 390, H = 844, DPR = 2, T = 0, S = null, floors = [], actors = [], bits = [], words = [], shake = 0, hush = 0, siren = 0, bolt = 0, shown = { bag: 0, alarm: 0 }, guest = null, tags = [];
+const lift = { y: 0, gate: 0, x: 0 }, cam = { x: 183, y: 300, z: 0.3, tx: 183, ty: 300, tz: 0.3, speed: 2.5 }, vault = { spin: 0, open: 0, bolts: 0 }, cops = [], ride = { x: -230, on: false };
+const size = () => { W = phone.clientWidth; H = phone.clientHeight; DPR = Math.min(3, Math.max(2, devicePixelRatio)); cv.width = W * DPR; cv.height = H * DPR; aim(); };
+const room = () => { const t = W < 360 ? 100 : 112, b = H - $('panel').offsetHeight - 12; return { t, b, h: Math.max(120, b - t), mid: (t + b) / 2 }; };
+// where the camera looks: one floor, one door, or the whole climb so far
+let shotNow = ['tower'];
+function aim(...shot) {
+  if (shot.length) shotNow = shot; const [kind, a = 0, b = 0] = shotNow, r = room(), full = W / (BW + 22);
+  if (kind === 'floor') Object.assign(cam, { tx: BW / 2, ty: a * FH + (a === ROOF ? TOPH : FH) / 2 - 2, tz: full });
+  if (kind === 'door') Object.assign(cam, { tx: clamp(BX + b * BAY + 48, 90, 276), ty: a * FH + 70, tz: full * 1.5 });
+  if (kind === 'tower') { const low = 34 + 9 * a, span = (a + 2) * FH + (a > 7 ? 90 + 110 * (a - 7) : 40) + low, z = Math.min(full * 0.86, r.h / span); Object.assign(cam, { tx: BW / 2 + 12, ty: span / 2 - low, tz: z }); }
+  if (kind === 'roof') { const z = Math.min(0.62 * W / 390, 0.78), h = (H - $('panel').offsetHeight - 20) / z; Object.assign(cam, { tx: BW / 2, ty: TOPY + TOPH + 150 - h / 2 + (r.mid - (H - $('panel').offsetHeight) / 2) / z, tz: z }); }
+  if (still) Object.assign(cam, { x: cam.tx, y: cam.ty, z: cam.tz });
+}
+function build() { floors = Array.from({ length: ROOF + 1 }, () => ({ light: 0, want: 0, bays: null })); for (let f = 1; f < ROOF; f++) floors[f].bays = [0, 1, 2].map(() => ({ kind: chance(0.25) ? 'nook' : chance(0.3) ? 'steel' : 'wood', open: 0, crack: 0, door: null })); floors[0].light = floors[0].want = 1; Object.assign(vault, { spin: 0, open: 0, bolts: 0 }); lift.y = 0; lift.gate = 0; cops.length = 0; siren = 0; ride.x = -230; ride.on = false; bits = []; words = []; guest = null; tags = []; }
+let rush = null;      // the way to the first doors: false while it runs, true after a tap, null everywhere else
+const tween = (ms, fn, ease = (t) => t * t * (3 - 2 * t)) => still ? (fn(1), Promise.resolve()) : new Promise((done) => { let t = 0; jobs.push((dt) => { t = rush ? 1 : Math.min(1, t + dt * 1000 / ms); fn(ease(t)); if (t === 1) done(); return t < 1; }); });
+let jobs = [];
+// the skyline: two rows of towers with a few lit windows, painted once
+const skyline = [0, 1].map((k) => { const c = document.createElement('canvas'), q = c.getContext('2d'); c.width = 1400; c.height = 620; let x = -20, seed = 9 + k * 31; const r = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+  while (x < 1400) { const w = 46 + r() * 90, h = (k ? 150 : 230) + r() * (k ? 210 : 340), y = 620 - h, gr = q.createLinearGradient(0, y, 0, 620); gr.addColorStop(0, k ? '#0e1420' : '#172236'); gr.addColorStop(1, k ? '#1d2636' : '#2b3a55'); q.fillStyle = gr; q.fillRect(x, y, w, h); if (r() < 0.4) q.fillRect(x + w / 2 - 2, y - 40, 3, 42); if (r() < 0.5) q.fillRect(x + w * 0.2, y - 14, w * 0.5, 15);
+    for (let yy = y + 12; yy < 610; yy += 13) for (let xx = x + 7; xx < x + w - 8; xx += 10) if (r() < (k ? 0.2 : 0.13)) { q.fillStyle = r() < 0.75 ? `rgba(255,${180 + r() * 50},110,${0.25 + r() * 0.55})` : 'rgba(150,200,255,.5)'; q.fillRect(xx, yy, 4, 6); } x += w + (r() < 0.4 ? r() * 24 : -4); } return c; });
+// one storey of the outside wall, left and right of the cut
+const facade = (() => { const c = document.createElement('canvas'), q = c.getContext('2d'); c.width = 240; c.height = 450; q.scale(3, 3); const gr = q.createLinearGradient(0, 0, 80, 0); gr.addColorStop(0, '#1b2029'); gr.addColorStop(0.7, '#333945'); gr.addColorStop(1, '#4a4c52'); q.fillStyle = gr; q.fillRect(0, 0, 80, 150);
+  for (let i = 0; i < 500; i++) { q.fillStyle = `rgba(${chance(0.5) ? '0,0,0' : '150,165,190'},.05)`; q.fillRect(Math.random() * 80, Math.random() * 150, 1 + Math.random() * 9, 1); }
+  for (const x of [12, 46]) { q.fillStyle = '#11141b'; q.fillRect(x - 2, 30, 26, 88); const w = q.createLinearGradient(x, 32, x + 22, 114); w.addColorStop(0, '#26364f'); w.addColorStop(0.5, '#141d2e'); w.addColorStop(1, '#1f2c42'); q.fillStyle = w; q.fillRect(x, 32, 22, 84); q.fillStyle = '#3a404b'; q.fillRect(x + 10, 32, 2, 84); q.fillRect(x, 70, 22, 2); q.fillStyle = '#565b66'; q.fillRect(x - 4, 116, 30, 4); }
+  q.fillStyle = '#5a5f69'; q.fillRect(0, 0, 80, 5); q.fillStyle = '#12151b'; q.fillRect(0, 5, 80, 4); return c; })();
+const rain = Array.from({ length: 190 }, () => ({ x: Math.random(), y: Math.random(), s: 0.6 + Math.random() * 0.7 }));
+const X = (x) => (x - cam.x) * cam.z + W / 2, Y = (y) => room_.mid - (y - cam.y) * cam.z; let room_ = { mid: 300, t: 100, b: 500, h: 400 };
+const put = (name, x, y, w, h) => { const i = IMG[name]; if (i.naturalWidth) g.drawImage(i, x, -y - h, w, h); };
+function glow(x, y, r, c, a) { const q = g.createRadialGradient(x, -y, 0, x, -y, r); q.addColorStop(0, `rgba(${c},${a})`); q.addColorStop(1, `rgba(${c},0)`); g.fillStyle = q; g.fillRect(x - r, -y - r, 2 * r, 2 * r); }
+const WALL = { '-1': -80, 1: BW };
+const DOOR = { x: 27.9, y: 37.3, w: 40.3, h: 90.8 };
+function drawBay(f, i, b, light) {
+  const x = BX + i * BAY, y = f * FH, high = f > 5 ? 1 : 0, shut = `d-${b.kind}${high}`, o = b.open, d = b.door;
+  put(shut, x, y, BAY, 138);
+  g.fillStyle = `rgba(6,9,20,${0.8 - 0.42 * light})`; g.fillRect(x, -y - 138, BAY, 138);
+  if (light > 0.02) { g.globalCompositeOperation = 'screen'; for (const s of [11, 85]) glow(x + s, y + 92, 34, high ? '255,150,70' : '255,214,150', 0.5 * light); g.globalCompositeOperation = 'source-over'; }
+  if (!d) return;
+  const rn = `r-${d.room}`, im = IMG[rn], cx = x + DOOR.x, ty = y + 138 - DOOR.y;
+  if (b.crack > 0 && o < 1) {      // light under the door and along its edge
+    g.globalCompositeOperation = 'screen'; const a = b.crack; g.fillStyle = `rgba(255,224,150,${0.9 * a})`; g.fillRect(cx + 1, -(ty - DOOR.h) - 1.6, DOOR.w - 2, 1.8); g.fillRect(cx + DOOR.w - 1.5 * a, -ty, 1.8 * a, DOOR.h); glow(cx + DOOR.w, ty - 45, 20 + 42 * a, '255,206,120', 0.5 * a); glow(cx + 20, ty - DOOR.h, 34, '255,206,120', 0.5 * a); g.globalCompositeOperation = 'source-over';
+  }
+  if (o > 0) {
+    const a = Math.min(1, o * 2), c = clamp(o * 2 - 1, 0, 1), l = x + DOOR.x * (1 - c), r = x + DOOR.x + DOOR.w + (BAY - DOOR.x - DOOR.w) * c, tp = y + 138 - DOOR.y * (1 - c), bt = y + (138 - DOOR.y - DOOR.h) * (1 - c);
+    g.save(); g.beginPath(); g.rect(l, -tp, r - l, tp - bt); g.clip(); put(rn, x, y, BAY, 138); if (c < 1) { g.fillStyle = `rgba(255,232,180,${0.5 * (1 - c)})`; g.fillRect(x, -y - 138, BAY, 138); } g.restore();
+    if (c > 0 && c < 1) { g.strokeStyle = `rgba(255,226,160,${1 - c})`; g.lineWidth = 2; g.strokeRect(l, -tp, r - l, tp - bt); }
+    if (c < 1 && IMG[shut].naturalWidth) { const w = DOOR.w * (1 - a * 0.86), k = IMG[shut].naturalWidth / BAY, lean = 5 * a; g.globalAlpha = 1 - c; g.save(); g.transform(1, -lean / Math.max(w, 1) * 0.4, 0, 1, cx, -ty); g.drawImage(IMG[shut], DOOR.x * k, DOOR.y * k, DOOR.w * k, DOOR.h * k, 0, 0, w, DOOR.h); g.fillStyle = `rgba(0,0,0,${0.55 * a})`; g.fillRect(0, 0, w, DOOR.h); g.restore(); g.globalAlpha = 1; }
+    g.fillStyle = `rgba(6,9,20,${0.22 * (1 - light)})`; g.fillRect(x, -y - 138, BAY, 138);
+  }
+}
+const ROWS = { walk: [0, 8, 0], sneak: [1, 8, 0], run: [2, 8, 0], kneel: [3, 3, 1], idle: [3, 4, 4], carry: [4, 4, 0] };
+function person(name, row, x, y, frame, left, sheetRows = 4, cols = 8) { const i = IMG[name]; if (!i.naturalWidth) return; const w = i.naturalWidth / cols, h = i.naturalHeight / sheetRows; g.save(); g.fillStyle = 'rgba(0,0,0,.45)'; g.beginPath(); g.ellipse(x, -y - 2, 19, 3.5, 0, 0, 7); g.fill(); g.translate(x, -y); if (left) g.scale(-1, 1); g.drawImage(i, (frame % cols) * w, row * h, w, h, -47.5, -109, 95, 110); g.restore(); }
+function drawActor(a) {
+  const held = a.bag && a.pose === 'idle', [row, n, off] = ROWS[held ? 'carry' : a.pose], fps = { walk: 9, sneak: 8, run: 15, kneel: 2.5, idle: 2 }[a.pose], fr = off + (still ? 0 : Math.floor(a.t * fps) % n), up = { walk: 62, sneak: 42, run: 58, kneel: 40, idle: 60 }[a.pose];
+  const bag = a.bag && S ? 20 + 20 * clamp(Math.sqrt(S.bag / UNIT / 9000), 0, 1) : 0;
+  const sack = () => { if (!bag) return; const bx = a.x + (held ? -14 : (a.left ? 13 : -13)), by = a.y + (held ? 38 - bag * 0.58 : up - 16) + (still || held ? 0 : Math.sin(a.t * fps * 1.57) * 1.2); put('bag', bx - bag / 2, by, bag, bag * 0.6); };
+  person(`p-${a.who}`, row, a.x, a.y, fr, a.left, 5); sack();
+}
+function drawFloor(f) {
+  const y = f * FH, F = floors[f], light = F.light;
+  if (f === 0) { put('lobby', BX, 0, 288, 138); g.fillStyle = 'rgba(6,9,20,.34)'; g.fillRect(BX, -138, 288, 138); }
+  else if (f < ROOF) F.bays.forEach((b, i) => drawBay(f, i, b, light));
+  else {
+    g.save(); g.translate(0, 0); g.fillStyle = '#05060a'; g.fillRect(BX, -y - TOPH, 288, TOPH); const o = vault.open;
+    if (o > 0) { put('top-in', BX, y, 288, TOPH); g.fillStyle = `rgba(0,0,0,${0.8 * (1 - o)})`; g.fillRect(BX, -y - TOPH, 288, TOPH); }
+    const cx = BX + 144, cy = y + 100;
+    if (o < 1) { g.save(); g.translate(cx - 76, -cy); g.transform(1 - o * 0.9, -o * 0.16, 0, 1, 0, 0); g.globalAlpha = 1 - clamp(o * 4 - 3, 0, 1); g.translate(76, 0); g.rotate(vault.bolts * 0.25); put('top-door', -76, -76, 152, 152); g.rotate(vault.spin); put('top-wheel', -34, -34, 68, 68); g.restore(); g.globalAlpha = 1; }
+    put('top-wall', BX, y, 288, TOPH); if (o > 0) { g.globalCompositeOperation = 'screen'; glow(cx, cy, 190, '255,190,80', 0.75 * o * (still ? 1 : 0.92 + 0.08 * Math.sin(T * 7))); g.globalCompositeOperation = 'source-over'; }
+    g.fillStyle = `rgba(6,9,20,${0.62 * (1 - light)})`; g.fillRect(BX, -y - TOPH, 288, TOPH); g.restore();
+  }
+  const tall = f === ROOF ? TOPH : 138; put('shaft', LX - 2, y, 64, FH); if (f === ROOF) put('shaft', LX - 2, y + 75, 64, 150);
+  g.fillStyle = 'rgba(248,240,220,.5)'; g.font = '700 30px "Stardos Stencil", serif'; g.textAlign = 'center'; if (f) g.fillText(f, LX + 30, -y - 50);
+  // the cut floor plate
+  const s = g.createLinearGradient(0, -y, 0, -y + 12); s.addColorStop(0, '#8b8577'); s.addColorStop(0.16, '#4b4740'); s.addColorStop(1, '#191817'); g.fillStyle = s; g.fillRect(0, -y, BW, 12); g.fillStyle = '#0d0d0d'; for (let x = 20; x < BW; x += 46) g.fillRect(x, -y + 5, 26, 3);
+  const e = g.createLinearGradient(BX, 0, BX + 288, 0); e.addColorStop(0, 'rgba(0,0,0,.45)'); e.addColorStop(0.12, 'rgba(0,0,0,0)'); e.addColorStop(0.88, 'rgba(0,0,0,0)'); e.addColorStop(1, 'rgba(0,0,0,.45)'); g.fillStyle = e; g.fillRect(BX, -y - tall, 288, tall);
+  for (const px of [BX - 4, BX + BAY - 1.5, BX + 2 * BAY - 1.5]) if (px < BX || f && f < ROOF) { g.fillStyle = '#16171a'; g.fillRect(px, -y - tall, px < BX ? 5 : 3, tall); g.fillStyle = 'rgba(200,210,230,.22)'; g.fillRect(px, -y - tall, 0.8, tall); }
+}
+function draw(dt) {
+  room_ = room(); const k = still ? 1 : 1 - Math.exp(-dt * cam.speed); cam.x += (cam.tx - cam.x) * k; cam.y += (cam.ty - cam.y) * k; cam.z *= (cam.tz / cam.z) ** k;
+  const red = clamp((shown.alarm - 35) / 65, 0, 1), beat = still ? 0.5 : 0.5 + 0.5 * Math.sin(T * 9), sx = still ? 0 : (Math.random() - 0.5) * shake, sy = still ? 0 : (Math.random() - 0.5) * shake;
+  g.setTransform(DPR, 0, 0, DPR, 0, 0); g.globalCompositeOperation = 'source-over'; g.globalAlpha = 1;
+  const sky = g.createLinearGradient(0, 0, 0, H); sky.addColorStop(0, bolt > 0.1 ? '#6b7fa6' : '#060a14'); sky.addColorStop(0.55, '#131d33'); sky.addColorStop(1, '#3a3446'); g.fillStyle = sky; g.fillRect(0, 0, W, H);
+  skyline.forEach((c, i) => { const z = (i ? 0.62 : 0.5) * (0.55 + cam.z * 0.5), par = i ? 0.3 : 0.16, y = Math.min(Y(0) + 8, H * 0.78 + cam.y * cam.z * par * 0.5); g.drawImage(c, W / 2 - 700 * z - (cam.x - 183) * par, y - 620 * z, 1400 * z, 620 * z); g.fillStyle = sky; });
+  const haze = g.createLinearGradient(0, H * 0.3, 0, H); haze.addColorStop(0, 'rgba(60,80,120,0)'); haze.addColorStop(1, `rgba(${90 + 90 * red},${70},${100},.45)`); g.fillStyle = haze; g.fillRect(0, 0, W, H);
+  const beam = (bx, ang, a) => { g.save(); g.translate(X(bx), Y(-6)); g.rotate(ang); const L = Math.max(H * 1.3, 2300 * cam.z), q = g.createLinearGradient(0, 0, 0, -L); q.addColorStop(0, `rgba(210,226,255,${a})`); q.addColorStop(1, 'rgba(210,226,255,0)'); g.fillStyle = q; g.beginPath(); g.moveTo(-3, 0); g.lineTo(-L * 0.085, -L); g.lineTo(L * 0.085, -L); g.lineTo(3, 0); g.fill(); g.restore(); };
+  const sway = still ? 0.2 : Math.sin(T * 0.45); g.globalCompositeOperation = 'screen'; beam(-170, 0.16 + 0.2 * sway, 0.3); beam(560, -0.2 + 0.19 * Math.sin(T * 0.37 + 2), 0.26); g.globalCompositeOperation = 'source-over';
+  const drops = (front) => { g.strokeStyle = front ? 'rgba(190,212,255,.34)' : 'rgba(150,175,220,.22)'; g.lineWidth = front ? 1.3 : 0.9; g.beginPath(); for (const r of rain) { const x = ((r.x * 1.2 * W + (still ? 0 : -T * 70 * r.s)) % (W * 1.2) + W * 1.2) % (W * 1.2), y = ((r.y * H + (still ? 0 : T * 900 * r.s)) % H); g.moveTo(x, y); g.lineTo(x - 2.2, y + 17 * r.s); } g.stroke(); }; drops(false);
+  // ---- the building, in world points
+  g.save(); g.translate(W / 2 + sx, room_.mid + sy); g.scale(cam.z, cam.z); g.translate(-cam.x, cam.y);
+  const loY = cam.y - (H - room_.mid) / cam.z, hiY = cam.y + room_.mid / cam.z;
+  // the wet street
+  const st = g.createLinearGradient(0, 0, 0, 260); st.addColorStop(0, '#2b2f3a'); st.addColorStop(0.12, '#15181f'); st.addColorStop(1, '#0a0b0f'); g.fillStyle = st; g.fillRect(-2000, 0, 4400, 1500); g.fillStyle = '#5a5e69'; g.fillRect(-2000, 0, 4400, 3); g.fillStyle = '#33363f'; g.fillRect(-2000, 3, 4400, 9); g.fillStyle = '#0d0e12'; g.fillRect(-2000, 12, 4400, 3); g.fillStyle = 'rgba(232,210,140,.32)'; for (let x = -1400; x < 1900; x += 150) g.fillRect(x, 74, 74, 4);
+  g.globalCompositeOperation = 'screen'; for (const [x, w, c, a] of [[-44, 24, '255,190,100', 0.16], [40, 46, '255,180,90', 0.3], [150, 60, '255,214,160', 0.22], [300, 64, '90,150,230', 0.3], [400, 26, '255,190,100', 0.16], ...cops.map((q, i) => [q.x, 120, i % 2 ? '60,90,255' : '255,50,40', 0.35])]) { g.save(); g.beginPath(); g.rect(-2000, 15, 4400, 400); g.clip(); g.translate(x + (still ? 0 : Math.sin(T * 1.3 + x) * 2), 20); g.scale(w / 100, 1.7); glow(0, 0, 100, c, a * 1.7); g.restore(); } g.globalCompositeOperation = 'source-over';
+  for (let f = 0; f <= ROOF; f++) { const y = f * FH, h = f === ROOF ? TOPH + 8 : FH; if (y > hiY || y + h < loY) continue; for (const s of [-1, 1]) { g.save(); if (s > 0) { g.translate(BW + 80, 0); g.scale(-1, 1); g.drawImage(facade, 0, -y - h, 80, h); } else g.drawImage(facade, -80, -y - h, 80, h); g.restore(); if ((f * 7 + s * 3) % 5 === 1) { g.globalCompositeOperation = 'screen'; g.fillStyle = 'rgba(255,190,100,.5)'; g.fillRect(s < 0 ? -68 : BW + 12, -y - 118 * h / 150, 22, 84 * h / 150); g.globalCompositeOperation = 'source-over'; } } drawFloor(f); }
+  // the roof with its sign
+  const ry = TOPY + TOPH + 8; if (hiY > ry) {
+    g.fillStyle = '#4f545f'; g.fillRect(-86, -ry - 12, BW + 172, 14); g.fillStyle = '#20242c'; g.fillRect(-80, -ry - 24, BW + 160, 12); g.fillStyle = '#14171d'; for (const x of [60, 150, 240, 310]) g.fillRect(x, -ry - 50, 4, 28);
+    g.font = '700 46px "Stardos Stencil", serif'; g.textAlign = 'center'; const on = still || Math.sin(T * 31) * Math.sin(T * 2.3) < 0.93; g.save(); g.shadowColor = '#ff5a2a'; g.shadowBlur = on ? 26 * cam.z * DPR : 0; g.fillStyle = on ? '#ffd0a8' : '#5a3328'; g.fillText('SAFE & SOUND', BW / 2, -ry - 48); g.restore(); g.fillStyle = '#14171d'; g.fillRect(BW + 30, -ry - 130, 3, 110); glow(BW + 31.5, ry + 132, 26, '255,40,30', still ? 0.8 : 0.5 + 0.5 * Math.sin(T * 3)); }
+  for (const x of [-3, BW - 5]) { const q = g.createLinearGradient(x, 0, x + 8, 0); q.addColorStop(0, '#6b6f78'); q.addColorStop(1, '#23262c'); g.fillStyle = q; g.fillRect(x, -ry, 8, ry); }
+  // the lift
+  g.fillStyle = '#0b0b0c'; g.fillRect(LX + 27, -TOPY - TOPH, 1.2, TOPY + TOPH - lift.y - 125); g.fillRect(LX + 32, -TOPY - TOPH, 1.2, TOPY + TOPH - lift.y - 125); put('car', LX, lift.y + 1, 60, 129); g.globalCompositeOperation = 'screen'; glow(LX + 30, lift.y + 90, 80, '255,190,110', 0.32); g.globalCompositeOperation = 'source-over';
+  for (const a of actors) if (a.inside) drawActor(a);
+  if (lift.gate > 0.02) { g.strokeStyle = 'rgba(214,160,70,.95)'; g.lineWidth = 1.3; const w = 58 * lift.gate, n = 7; g.beginPath(); for (let i = 0; i <= n; i++) { const x = LX + 1 + w * i / n; g.moveTo(x, -lift.y - 122); g.lineTo(x, -lift.y - 5); if (i < n) for (let j = 0; j < 4; j++) { const y = -lift.y - 5 - j * 29; g.moveTo(x, y); g.lineTo(x + w / n, y - 29); g.moveTo(x + w / n, y); g.lineTo(x, y - 29); } } g.stroke(); }
+  if (guest) { if (guest.kind === 'guard') person('p-guard', 0, guest.x, guest.y, still ? 0 : Math.floor(T * 1.5) % 4, true, 1, 4); else person('p-cleaner', 0, guest.x, guest.y, still ? 0 : Math.floor(T * 4) % 8, false, 1, 8); if (guest.kind === 'guard') { g.fillStyle = 'rgba(248,240,220,.9)'; g.font = '20px "Permanent Marker", cursive'; for (let i = 0; i < 3; i++) { const q = still ? 0.3 * (i + 1) : (T * 0.5 + i / 3) % 1; g.globalAlpha = Math.sin(q * 3.14); g.fillText('z', guest.x + 8 + q * 20, -guest.y - 84 - q * 32); } g.globalAlpha = 1; } }
+  for (const a of actors) if (!a.inside) drawActor(a);
+  // the street: our car, theirs, and what their lights do to the wall
+  const wheel = (name, x, left) => { g.save(); g.translate(x, 0); if (left) g.scale(-1, 1); put(name, -119, -12.5, 238, 100); g.globalCompositeOperation = 'screen'; const q = g.createLinearGradient(100, 0, 330, 0); q.addColorStop(0, 'rgba(255,240,200,.5)'); q.addColorStop(1, 'rgba(255,240,200,0)'); g.fillStyle = q; g.beginPath(); g.moveTo(98, -36); g.lineTo(330, -60); g.lineTo(330, 10); g.lineTo(98, -22); g.fill(); g.globalCompositeOperation = 'source-over'; g.restore(); };
+  if (loY < 90) { if (ride.on) wheel('car-us', ride.x, false); for (const c of cops) { c.x += (c.to - c.x) * (still ? 1 : 1 - Math.exp(-dt * 1.6)); wheel('car-cop', c.x, c.to > 183); } }
+  g.globalCompositeOperation = 'screen';
+  cops.forEach((c, i) => { const p = still ? 0.6 : Math.max(0, Math.sin(T * 11 + i * 2)), q = still ? 0.4 : Math.max(0, -Math.sin(T * 11 + i * 2)); glow(c.x - 8, 62, 190, '255,30,24', 0.75 * p); glow(c.x + 8, 62, 190, '40,90,255', 0.8 * q); });
+  if (cops.length) { const reach = 380 + 1500 * red, up = g.createLinearGradient(0, 0, 0, -reach), c = still ? '150,50,140' : Math.sin(T * 11) > 0 ? '255,40,30' : '50,90,255'; up.addColorStop(0, `rgba(${c},${0.15 + 0.17 * red})`); up.addColorStop(1, `rgba(${c},0)`); g.fillStyle = up; g.fillRect(-90, -reach, BW + 180, reach); }
+  g.globalCompositeOperation = 'source-over';
+  for (const t of tags) { const x = BX + t.i * BAY + 48, y = t.y + 128 + (still ? 0 : Math.sin(T * 3 + t.i) * 1.5); g.fillStyle = '#17191b'; g.fillRect(x - 12, -y - 12, 24, 22); g.fillStyle = '#f8f0dc'; g.font = '700 18px "Stardos Stencil", serif'; g.textAlign = 'center'; g.fillText(t.n, x, -y + 5); }
+  for (const b of bits) { b.t += dt; b.vy -= 420 * dt * b.fall; b.x += b.vx * dt; b.y += b.vy * dt; b.vx *= 1 - dt * 0.8; b.a += b.va * dt; g.save(); g.translate(b.x, -b.y); g.rotate(b.a); g.scale(1, Math.cos(b.t * 9 + b.a)); g.globalAlpha = clamp((b.life - b.t) * 3, 0, 1); g.fillStyle = b.gold ? '#f0b93c' : '#6f9a5c'; g.fillRect(-5.500, -2.800, 11, 5.600); g.fillStyle = b.gold ? '#fff0b0' : '#dfe3c0'; g.fillRect(-1.500, -2.800, 3, 5.600); g.restore(); } bits = bits.filter((b) => b.t < b.life);
+  g.restore();
+  // ---- over everything
+  if (shotNow[0] === 'tower') { g.save(); g.beginPath(); g.rect(0, 0, X(-84), H); g.rect(X(BW + 84), 0, W, H); g.rect(0, 0, W, Math.max(0, Y(TOPY + TOPH + 20))); g.clip(); drops(true); g.restore(); g.globalCompositeOperation = 'screen'; beam(-170, 0.16 + 0.2 * sway, 0.07); g.globalCompositeOperation = 'source-over'; }
+  for (const w of words) { w.t += dt; const p = w.t / 1.5; g.globalAlpha = clamp((1 - p) * 3, 0, 1); g.font = `${w.big ? 40 : 30}px "Special Elite", monospace`; g.textAlign = 'center'; g.lineWidth = 6; g.lineJoin = 'round'; g.strokeStyle = 'rgba(0,0,0,.85)'; const x = clamp(X(w.x), 70, W - 70), y = Y(w.y) - (still ? 20 : 54 * (1 - (1 - p) ** 3)); g.strokeText(w.text, x, y); g.fillStyle = w.bad ? '#ff7a66' : '#a8f08f'; g.fillText(w.text, x, y); } g.globalAlpha = 1; words = words.filter((w) => w.t < 1.5);
+  const v = g.createRadialGradient(W / 2, room_.mid, W * (0.5 - 0.22 * hush), W / 2, room_.mid, W * (1.05 - 0.35 * hush)); v.addColorStop(0, 'rgba(3,4,8,0)'); v.addColorStop(1, `rgba(3,4,8,${0.6 + 0.35 * hush})`); g.fillStyle = v; g.fillRect(0, 0, W, H);
+  const warn = siren ? 0.3 + 0.25 * beat : shown.alarm > 70 ? 0.1 + 0.14 * beat : 0; if (warn) { const q = g.createLinearGradient(0, 0, W, 0); q.addColorStop(0, `rgba(220,30,16,${warn})`); q.addColorStop(0.25, 'rgba(220,30,16,0)'); q.addColorStop(0.75, 'rgba(220,30,16,0)'); q.addColorStop(1, `rgba(220,30,16,${warn})`); g.fillStyle = q; g.fillRect(0, 0, W, H); if (siren) { g.fillStyle = `rgba(200,20,10,${0.14 * beat})`; g.fillRect(0, 0, W, H); } }
+}
+// ---- the dial
+{ let m = ''; for (let i = 0; i <= 20; i++) { const a = (-58 + 116 * i / 20) * Math.PI / 180, r = i % 5 ? 48 : 44; m += `<path d="M${69 + Math.sin(a) * r} ${76 - Math.cos(a) * r}L${69 + Math.sin(a) * 53} ${76 - Math.cos(a) * 53}" stroke="${i >= 14 ? '#a3271b' : '#1b1509'}" stroke-width="${i % 5 ? 1.2 : 2.2}"/>`; } const p = (v, r) => { const a = (-58 + 1.16 * v) * Math.PI / 180; return `${69 + Math.sin(a) * r} ${76 - Math.cos(a) * r}`; }; $('marks').innerHTML = `<path d="M${p(70, 58)}A58 58 0 0 1 ${p(100, 58)}" fill="none" stroke="#a3271b" stroke-width="6"/>` + m; }
+function gauges(dt) {
+  if (!S) return; const k = still ? 1 : 1 - Math.exp(-dt * 4); shown.alarm += (S.alarm - shown.alarm) * k; shown.bag += (S.bag - shown.bag) * k; if (Math.abs(S.bag - shown.bag) < 1) shown.bag = S.bag;
+  const a = shown.alarm, tremble = still ? 0 : (0.3 + (a / 100) ** 2 * 3.4 + hush * 2.5 + siren * 4) * (Math.sin(T * 47) * 0.6 + Math.sin(T * 83) * 0.4);
+  $('needle').setAttribute('transform', `rotate(${clamp(-58 + 1.16 * a + tremble, -62, 62)} 69 76)`); $('lamp').setAttribute('fill', siren || a > 70 && (still || Math.sin(T * 9) > 0) ? '#ff3a22' : '#4a1812');
+  const mood = siren ? 'IT RINGS!' : a > 70 ? 'In the red' : a > 45 ? 'Ears up' : a > 20 ? 'Somebody?' : 'All quiet'; if ($('mood').textContent !== mood) $('mood').textContent = mood;
+  const t = cash(shown.bag); if ($('bagNo').textContent !== t) $('bagNo').textContent = t; $('bag').firstChild.style.transform = `scale(${0.72 + 0.5 * clamp(Math.sqrt(shown.bag / UNIT / 9000), 0, 1)})`;
+  const cars = S.f && !siren ? (a > 82 ? 3 : a > 62 ? 2 : a > 40 ? 1 : 0) : siren ? 4 : 0; while (cops.length < cars) { const i = cops.length; cops.push({ x: i % 2 ? 1500 : -1100, to: [-330, 640, -560, 860][i] }); noise(0.8, { bright: 700, loud: 0.05 }); }
+}
+let last = 0; function tick(now) { requestAnimationFrame(tick); const dt = Math.min(0.05, (now - last) / 1000 || 0); last = now; T += dt; jobs = jobs.filter((j) => j(dt)); shake *= 1 - Math.min(1, dt * 5); bolt *= 1 - Math.min(1, dt * 6); for (const a of actors) a.t += dt; for (const f of floors) f.light += (f.want - f.light) * (still ? 1 : Math.min(1, dt * 5)); lock?.step(); gauges(dt); draw(dt); if (!still && Math.random() < dt / 16) { bolt = 1; noise(1.6, { bright: 240, loud: 0.07, at: 0.5 }); } }
+// ---- sound that gets tighter: a low hum and a heart that follow the needle
+let hum = null, pulse = 0;
+function heart() { clearTimeout(pulse); if (!S) return; const a = S.alarm / 100; if (!document.hidden && ready()) { tone(58 + 26 * a, 0.13, { to: 38, wave: 'sine', loud: 0.1 + 0.16 * a + 0.1 * hush }); tone(50 + 22 * a, 0.12, { to: 34, wave: 'sine', loud: 0.07 + 0.12 * a + 0.1 * hush, at: 0.17 });
+  if (!hum) { const o = [55, 55.7].map((f) => { const q = audio.createOscillator(); q.type = 'sawtooth'; q.frequency.value = f; return q; }), f = audio.createBiquadFilter(), v = audio.createGain(); f.type = 'lowpass'; v.gain.value = 0; o.forEach((q) => { q.connect(f); q.start(); }); f.connect(v).connect(audio.destination); hum = { o, f, v }; }
+  const t = audio.currentTime; hum.f.frequency.setTargetAtTime(90 + 520 * a * a + 200 * hush, t, 0.4); hum.v.gain.setTargetAtTime(0.014 + 0.03 * a, t, 0.5); hum.o.forEach((q, i) => q.frequency.setTargetAtTime((i ? 55.7 : 55) * (1 + 0.5 * a), t, 0.6)); }
+  pulse = setTimeout(heart, (1250 - 760 * a) * (hush ? 0.8 : 1)); }
+const hushOff = () => hum?.v.gain.setTargetAtTime(0, audio.currentTime, 0.2);
+</script>
+<script>
+// ---------------------------------------------------------------- the night itself
+const word = (t, bad) => { const b = document.createElement('span'); b.className = 'stamp big' + (bad ? ' bad' : ''); b.textContent = t; $('main').inert = false; $('main').replaceChildren(b); };
+const line = (t) => { $('line').textContent = t; };
+let sayT = 0; function say(who, text) { const s = $('say'), i = new Image(); i.src = `${ART}${CREW[who].face}.webp`; i.alt = CREW[who].name; s.replaceChildren(i, text); s.classList.remove('off'); clearTimeout(sayT); sayT = setTimeout(() => s.classList.add('off'), 1900); }
+function flash(a) { if (still) return; $('flash').animate([{ opacity: a }, { opacity: 0 }], 420); }
+const crewAt = (who) => actors.find((a) => a.who === who);
+// walk somewhere; the second follows a step behind
+const go = (x, pose = 'sneak', speed = 95) => Promise.all(actors.map((a, i) => { const to = x + (i ? (x > a.x ? -30 : 30) : 0), far = Math.abs(to - a.x); if (far < 2) return; a.left = to < a.x; a.pose = pose; a.inside = false; const from = a.x; return wait(i * 130).then(() => tween(far / speed * 1000, (t) => { a.x = from + (to - from) * t; }, (t) => t)).then(() => { a.pose = 'idle'; a.left = false; }); }));
+async function board() { await go(LX + 34, 'walk', 130); actors.forEach((a, i) => { a.inside = true; a.x = LX + (i ? 18 : 40); }); tone(900, 0.05, { wave: 'square', loud: 0.03 }); await tween(260, (t) => { lift.gate = t; }); noise(0.12, { bright: 2600, loud: 0.09 }); }
+async function leave() { await tween(260, (t) => { lift.gate = 1 - t; }); noise(0.1, { bright: 2200, loud: 0.07 }); }
+function rideTo(f, ms) { const from = lift.y, to = f * FH; noise(ms / 1000, { bright: 420, loud: 0.07 }); return tween(ms, (t) => { lift.y = from + (to - from) * t; for (const a of actors) a.y = lift.y + 5; }); }
+function bills(x, y, n, { fall = 1, gold = false, up = 150 } = {}) { if (still) return; for (let i = 0; i < n; i++) bits.push({ x: x + rnd(-14, 14), y, vx: rnd(-90, 90), vy: rnd(up * 0.3, up), a: rnd(0, 6), va: rnd(-7, 7), t: rnd(-0.1, 0), life: rnd(0.8, 1.5), fall, gold: gold && chance(0.6) }); }
+const tell = (x, y, text, o = {}) => words.push({ x, y, text, t: 0, ...o });
+const ching = (n) => [0, 1, 2].slice(0, n).forEach((i) => tone(880 + i * 320, 0.16, { loud: 0.07, at: i * 0.07 }));
+const loudly = (n) => { noise(0.12 + n / 60, { bright: 500 + n * 90, loud: clamp(0.06 + n / 130, 0, 0.3) }); if (n > 12) { shake = n * 0.5; tone(120, 0.3, { to: 50, wave: 'square', loud: 0.06 }); } };
+// the panel: buttons in, one answer out. Tricks stay under the thumb the whole time.
+function tricks(when, done) {
+  $('tricks').replaceChildren(...S.crew.map((who) => { const c = CREW[who], b = document.createElement('button'), ok = canUse(S, who, when), used = S.used.includes(who); b.type = 'button'; b.className = 'btn trick' + (ok ? ' ready' : '') + (who === 'fingers' && S.twice ? ' armed' : ''); b.id = `t-${who}`; b.disabled = !ok; b.innerHTML = `<img src="${ART}${c.face}.webp" alt=""><span>${c.trick}<small></small></span>`;
+    b.querySelector('small').textContent = who === 'fingers' && S.twice ? 'On. Pick the room' : used ? 'Used' : ok ? c.short : who === 'brass' ? 'After a room' : who === 'fingers' ? (S.f === ROOF ? 'Too big for him' : 'Before a door') : 'When it gets loud'; b.onclick = () => done({ trick: who }); return b; }));
+}
+const two = (no, yes) => [no, yes].map(([t, small], i) => { const b = document.createElement('button'), s = document.createElement('small'); b.type = 'button'; b.className = i ? 'btn go' : 'btn'; b.id = i ? 'yes' : 'no'; s.textContent = small; b.append(t, s); return b; });
+const fresh = () => { const t = performance.now(); return () => performance.now() - t < 400; };      // true for 0.4 s: the second half of a double tap is not a choice
+function ask(buttons, when) { return new Promise((res) => { const early = fresh(), done = (v) => { if (early()) return; tone(300, 0.05, { wave: 'square', loud: 0.03 }); $('view').onclick = null; $('main').inert = true; $('tricks').querySelectorAll('button').forEach((b) => { b.disabled = true; b.classList.remove('ready'); }); res(v); }; $('main').inert = false; $('main').replaceChildren(...buttons); buttons.forEach((b, i) => { b.onclick = () => done(i); }); tricks(when, done); if (when === 'doors') $('view').onclick = (e) => { const r = cv.getBoundingClientRect(), x = (e.clientX - r.left - W / 2) / cam.z + cam.x, y = cam.y - (e.clientY - r.top - room_.mid) / cam.z, k = S.doors.findIndex((d) => x > BX + d.bay * BAY && x < BX + (d.bay + 1) * BAY && y > S.f * FH && y < S.f * FH + 138); if (k >= 0) done(k); }; aim(); }); }
+const pips = (n, kind, label) => `<span>${label}${n === null ? '<em aria-label="nobody knows">?</em>' : `<span class="pips ${kind}" role="img" aria-label="${n} of 5">${'<i class="on"></i>'.repeat(n)}${'<i></i>'.repeat(5 - n)}</span>`}</span>`;
+async function useEcho() { trick(S, 'echo'); say('echo', CREW.echo.line); noise(0.06, { bright: 5000, loud: 0.12 }); tone(700, 0.5, { to: 90, wave: 'sine', loud: 0.1 }); const was = floors[S.f].want; floors[S.f].want = 0.15; await wait(500); floors[S.f].want = was; line('A wire drops. Somewhere a guard sits down again.'); }
+async function ringing() {      // the alarm: lights, siren, and the choice is gone
+  siren = 1; hush = 0; shake = 22; flash(0.6); aim('floor', S.f); line('THE ALARM! Drop what you can and run!'); word('Run!', true); const wail = (n) => { if (!siren || n > 14) return; tone(n % 2 ? 620 : 830, 0.42, { to: n % 2 ? 830 : 620, wave: 'sawtooth', loud: 0.055 }); setTimeout(() => wail(n + 1), 400); }; wail(0);
+  await wait(700); say(S.crew[0], S.crew[0] === 'echo' ? '...!' : S.crew[0] === 'brass' ? 'Move! Or be moved!' : 'Time to be somewhere else!'); const at = S.f; await go(LX + 34, 'run', 270); actors.forEach((a, i) => { a.inside = true; a.x = LX + (i ? 18 : 40); }); lift.gate = 1;
+  ringDrop(S); aim('floor', at); cam.speed = 7; tell(200, at * FH + 60, '-' + cash(S.lost), { bad: true, big: true }); const spill = setInterval(() => { bills(40, lift.y + 60, 3, { up: 260 }); noise(0.05, { bright: 3000, loud: 0.03 }); }, still ? 1e6 : 90);
+  const from = lift.y; noise(2.4, { bright: 800, loud: 0.12 }); await tween(Math.max(900, at * 260), (t) => { lift.y = from * (1 - t); for (const a of actors) a.y = lift.y + 5; Object.assign(cam, { ty: lift.y + 70 }); }, (t) => t * t); clearInterval(spill); shake = 14; noise(0.3, { bright: 300, loud: 0.25 }); cam.speed = 2.5;
+}
+async function toCar(fast) { aim('tower', 0); ride.on = true; await leave(); await Promise.all([go(430, fast ? 'run' : 'walk', fast ? 300 : 170), tween(900, (t) => { ride.x = -900 + 1290 * t; })]); actors = []; noise(0.12, { bright: 500, loud: 0.2 }); await wait(250); noise(1.6, { bright: 900, loud: 0.14 }); tone(70, 1.4, { to: 190, wave: 'sawtooth', loud: 0.05 }); await tween(900, (t) => { ride.x = 390 + 1500 * t; }, (t) => t * t); }
+let lock = null;
+// Hold, and the lamps fill. At the click they turn green: let go. Works with a finger, a mouse, Space or Enter.
+function pickLock(b) {
+  return new Promise((done) => {
+    const box = document.createElement('div'); box.id = 'lock'; let leds = ''; for (let i = 0; i < 12; i++) { const a = (i * 30 - 88) * Math.PI / 180, z = a + 24 * Math.PI / 180; leds += `<path d="M${50 + 45 * Math.cos(a)} ${50 + 45 * Math.sin(a)}A45 45 0 0 1 ${50 + 45 * Math.cos(z)} ${50 + 45 * Math.sin(z)}"/>`; }
+    box.innerHTML = `<div id="dialer"><img id="plate" src="art/vault-top-door.webp" alt=""><img id="wheel" src="art/vault-top-wheel.webp" alt=""><svg id="leds" viewBox="0 0 100 100" aria-hidden="true">${leds}</svg></div><div id="grip"><div id="pins"><b>1</b><b>2</b><b>3</b></div><button type="button" class="btn go" id="hold">Hold</button><button type="button" class="btn" id="force">Just force it. Loud</button></div>`;
+    $('main').inert = false; $('main').replaceChildren(box); $('tricks').hidden = true; aim();
+    const hold = $('hold'), pinsEl = [...$('pins').children], L = lock = { i: 0, t0: null, goal: 0, got: [], turn: 0, from: 0, click: false, tick: 0, rest: 0, dir: 1 }; const next = () => { L.goal = rnd(0.7, 1.35); L.dir *= -1; L.click = false; L.tick = 0; pinsEl.forEach((e, i) => e.classList.toggle('now', i === L.i)); }; next();
+    const finish = (hands) => { lock = null; removeEventListener('blur', drop); hush = 0; $('main').inert = true; $('tricks').hidden = false; aim(); done(hands); };
+    const press = (e) => { if (e.button) return; e.preventDefault(); if (lock !== L || L.t0 !== null || performance.now() < L.rest) return; if (e.pointerId !== undefined) hold.setPointerCapture(e.pointerId); L.t0 = performance.now(); L.from = L.turn; hold.classList.add('down'); hold.textContent = 'Let go at green'; };
+    const drop = () => { if (lock !== L) return; L.t0 = null; L.click = false; L.tick = 0; show(0); hold.classList.remove('down'); hold.textContent = 'Hold'; };      // the system took the finger away: this pin starts again
+    const show = (n) => { [...$('leds').children].forEach((e, i) => e.classList.toggle('on', i < n)); $('leds').classList.toggle('click', L.click); $('dialer').classList.toggle('click', L.click); hold.classList.toggle('click', L.click); };
+    L.release = () => { if (lock !== L || L.t0 === null) return; const off = (performance.now() - L.t0) / 1000 - L.goal, q = pinScore(off); L.got.push(q); const e = pinsEl[L.i]; e.className = q === 1 ? 'good' : q ? 'half' : 'bad'; e.textContent = q === 1 ? 'Clean' : q ? 'Rough' : off < 0 ? 'Early' : 'Late'; b.crack = Math.min(0.6, b.crack + 0.14);
+      if (q === 1) { tone(1900, 0.05, { wave: 'square', loud: 0.07 }); tone(260, 0.09, { loud: 0.14 }); } else { noise(q ? 0.12 : 0.28, { bright: q ? 1600 : 3200, loud: q ? 0.07 : 0.13 }); if (!q) shake = 6; }
+      drop(); L.i++; L.rest = performance.now() + 220; if (L.i < 3) next(); else { hold.disabled = $('force').disabled = true; setTimeout(() => finish(L.got.reduce((a, v) => a + v, 0) / 3), 420); } };
+    L.step = () => { if (L.t0 === null) { hush += (0.45 - hush) * 0.1; return; } const t = (performance.now() - L.t0) / 1000, near = clamp(t / L.goal, 0, 1); hush = 0.45 + 0.5 * near; if (!still) { L.turn = L.from + L.dir * t * 150; $('wheel').style.rotate = `${L.turn}deg`; }
+      const n = Math.floor(12 * near ** 1.25); if (n > L.tick && !L.click) { L.tick = n; tone(700 + n * 70, 0.02, { wave: 'square', loud: 0.02 + n * 0.003 }); show(n); }
+      if (t >= L.goal && !L.click) { L.click = true; show(12); tone(2300, 0.05, { wave: 'square', loud: 0.1 }); tone(140, 0.08, { wave: 'square', loud: 0.1 }); navigator.vibrate?.(25); shake = 5; $('dialer').classList.remove('jolt'); void $('dialer').offsetWidth; $('dialer').classList.add('jolt'); }
+      if (t > L.goal + 0.75) L.release(); };
+    hold.onpointerdown = press; hold.onpointerup = L.release; hold.onpointercancel = drop; hold.oncontextmenu = (e) => e.preventDefault(); hold.onkeydown = (e) => { if ((e.key === ' ' || e.key === 'Enter') && !e.repeat) press(e); else if (e.repeat) e.preventDefault(); }; hold.onkeyup = (e) => { if (e.key === ' ' || e.key === 'Enter') { e.preventDefault(); L.release(); } }; addEventListener('blur', drop); hold.onblur = drop;
+    const early = fresh(); $('force').onclick = () => { if (early()) return; noise(0.3, { bright: 1200, loud: 0.16 }); finish(null); }; hold.focus({ preventScroll: true });
+  });
+}
+const handsSay = (h) => h === null ? 'No time for art. The bar goes in.' : h > 0.8 ? 'Three clicks, soft as a kiss. Almost no noise.' : h > 0.4 ? 'It gives. Not pretty, but it gives.' : 'Metal screams. Everybody heard that.';
+async function crack(d, b) {      // the door: work on the lock, a line of light, and one held breath
+  const x = BX + d.bay * BAY; aim('door', S.f, d.bay); cam.speed = 2; line(`${d.name}. Quietly now.`); await go(x + 46, 'sneak', 120); const a = actors[0]; a.pose = 'kneel'; const clicks = 3; let hands = null;
+  if (d.steel) { line(`${d.name}. Hold to turn the lock. Let go when it clicks.`); hands = await pickLock(b); line(handsSay(hands)); b.crack = Math.max(0.5, b.crack); hush = 1; await wait(650); tone(2100, 0.03, { wave: 'square', loud: 0.06 }); b.crack = 1; await wait(170); hush = 0; return hands; }
+  for (let i = 0; i < clicks; i++) { await wait(190); tone(1500 + i * 130, 0.025, { wave: 'square', loud: 0.035 }); b.crack = 0.12 * (i + 1) / clicks; }
+  hush = 1; await tween(620, (t) => { b.crack = 0.12 + 0.5 * t; }); await wait(560 + 120 * d.noise); tone(2100, 0.03, { wave: 'square', loud: 0.06 }); b.crack = 1; await wait(170); hush = 0; return hands;
+}
+async function reveal(d, b, got) { a0().pose = 'idle'; loudly(got.noise); await tween(520, (t) => { b.open = t; }); flash(0.25); b.crack = 0; const x = BX + d.bay * BAY + 48, y = S.f * FH; bills(x, y + 50, 6 + d.loot * 5, { gold: d.loot > 3 }); ching(Math.min(3, d.loot)); tell(x, y + 92, '+' + cash(got.loot), { big: d.loot > 3 }); cam.speed = 2.5; }
+const a0 = () => actors[0];
+function reaction(d, got) { const q = got.loot / worth(S.f); if (q > 9) return 'Jackpot. The bag can hardly close.'; if (got.noise > 20) return `${d.name}: ${cash(got.loot)}. And a crash the whole street heard.`; if (got.noise < 5) return `${d.name}: ${cash(got.loot)}. Not a sound.`; return `${d.name}: ${cash(got.loot)} in the bag.`; }
+async function meet(kind) {      // somebody, or something, on the way
+  const e = EVENTS[kind], y = S.f * FH + 5; if (kind === 'guard' || kind === 'cleaner') guest = { kind, x: 318, y }; await go(kind === 'safe' ? a0().x : 190, 'sneak', 120); line(e.text);
+  let v; while (typeof (v = await ask(two(e.no, e.yes), 'event')) === 'object') { await useEcho(); line(e.text); }
+  const was = S.alarm, bag = S.bag, said = answer(S, kind, !!v); line(said); if (S.alarm > was + 8) { loudly(16); a0().pose = 'idle'; } else if (S.alarm < was) tone(500, 0.5, { to: 160, wave: 'sine', loud: 0.07 }); else if (kind === 'chute' && v) { noise(0.9, { bright: 900, loud: 0.1 }); bills(270, y + 30, 12, { up: 60 }); } if (S.bag > bag) { ching(2); bills(a0().x, y + 50, 14); tell(a0().x, y + 90, '+' + cash(S.bag - bag)); } if (S.bag < bag) tell(250, y + 90, '-' + cash(bag - S.bag), { bad: true });
+  $('sent').hidden = !S.sent; $('sent').textContent = `In the car: ${cash(S.sent)}`; await wait(1200); guest = null;
+}
+function setDoors(f) { S.doors = deal(f); const where = S.doors.length === 3 ? [0, 1, 2] : pick([[0, 1], [0, 2], [1, 2]]); floors[f].bays.forEach((b) => { b.kind = 'nook'; b.door = null; }); S.doors.forEach((d, i) => { d.bay = where[i]; Object.assign(floors[f].bays[d.bay], { door: d, kind: d.steel ? 'steel' : 'wood' }); }); }
+async function floor(f) {      // true: go on. false: out. null: it rang
+  setDoors(f); await board(); S.f = f; aim('floor', f); if (f > 1) line(f > 9 ? 'Nobody gets this high.' : `Going up. Floor ${f} of ${ROOF}.`); await rideTo(f, f > 1 ? 1150 : 600); floors[f].want = 1; tone(1320, 0.5, { wave: 'sine', loud: 0.06 }); tone(1056, 0.6, { wave: 'sine', loud: 0.05, at: 0.18 }); await leave(); await go(112, 'sneak', 110); if (rush) { cam.x = cam.tx; cam.y = cam.ty; cam.z = cam.tz; } rush = null;
+  const ev = S.events[f]; if (ev && ev !== 'safe') { await meet(ev); if (S.rang) return null; }
+  const ask3 = () => { const ds = S.doors.map((d, i) => { const b = document.createElement('button'); b.type = 'button'; b.className = 'door'; b.id = `door${i}`; b.innerHTML = `<b><i>${'ABC'[i]}</i>${d.name}</b>${pips(d.hide === 'loot' ? null : d.loot, 'loot', 'Loot')}${pips(d.hide === 'noise' ? null : d.noise, 'loud', 'Noise')}${d.steel ? '<small>Steel lock</small>' : ''}`; return b; }); tags = S.doors.map((d, i) => ({ i: d.bay, n: 'ABC'[i], y: f * FH })); return ask(ds, 'doors'); };
+  let v; line(S.twice ? 'Sal is ready. Which room pays twice?' : S.half ? 'You have the keys: half the noise. Which door?' : `Floor ${f}. ${S.doors.length === 3 ? 'Three' : 'Two'} doors. You open one.`);
+  while (typeof (v = await ask3()) === 'object') { if (v.trick === 'echo') await useEcho(); else { trick(S, 'fingers'); say('fingers', CREW.fingers.line); line('Sal is ready. Which room pays twice?'); } }
+  tags = []; const d = S.doors[v], b = floors[f].bays[d.bay]; const hands = await crack(d, b), got = openDoor(S, d, false, hands); await reveal(d, b, got); line(reaction(d, got)); await wait(1000); if (S.rang) return null;
+  if (ev === 'safe') { await meet('safe'); if (S.rang) return null; }
+  for (;;) {
+    aim('tower', f); await wait(350); const p = ringChance(Math.min(100, S.alarm + 8)); line(S.alarm > 70 ? `In the red. Every noise can set it off now.` : p ? 'Close to the red. The street is waking up.' : f === ROOF - 1 ? 'One floor left. It is the one you dream about.' : pick(['The bag is heavier. So is the air.', 'Quiet up here. Too quiet?', 'The rain covers a lot. Not everything.', 'You could go home now. You could.']));
+    const c = await ask(two(['Get out now', `Keep ${cash(S.bag + S.sent)}`], [f === ROOF - 1 ? 'The vault' : 'One more floor', `If it rings, you drop ${Math.round(dropShare(f + 1) * 100)}%`]), 'after');
+    if (c === 0) return false; if (c === 1) return true; if (c.trick === 'echo') { await useEcho(); continue; }
+    say('brass', CREW.brass.line); aim('floor', f); await wait(450); const k = trick(S, 'brass'), kb = floors[f].bays[k.d.bay]; await go(BX + k.d.bay * BAY + 34, 'run', 260); shake = 16; noise(0.3, { bright: 1400, loud: 0.3 }); kb.crack = 1; await reveal(k.d, kb, k); line(`Mika found the ${k.d.name.toLowerCase().replace(/^the /, '')}: ${cash(k.loot)}.`); await wait(1100); if (S.rang) return null;
+  }
+}
+async function vaultFloor() {      // floor 12: no doors to choose. One very big one
+  S.doors = null; await board(); S.f = ROOF; aim('floor', ROOF); line('The top floor. Do not breathe.'); await rideTo(ROOF, 1900); floors[ROOF].want = 1; tone(660, 0.9, { wave: 'sine', loud: 0.06 }); await leave(); await go(150, 'sneak', 80); line('Steel, half a metre thick. It opens with a noise you cannot hide.');
+  let v; const btn = () => { const b = document.createElement('button'), s = document.createElement('small'); b.type = 'button'; b.className = 'btn go'; b.id = 'vault'; s.textContent = 'Loud. And worth it'; b.append('Open the vault', s); return [b]; };
+  while (typeof (v = await ask(btn(), 'doors')) === 'object') await useEcho();
+  await go(200, 'sneak', 90); a0().pose = 'kneel'; line('The lock of your life. Hold, and let go when it clicks.'); const hands = await pickLock({ crack: 0 }); line(handsSay(hands)); word('It turns'); for (let i = 0; i < 4; i++) { const from = vault.spin, to = from + [2.6, 1.9, -3.4, 5.2][i]; await tween(430 + i * 60, (t) => { vault.spin = from + (to - from) * t; }); tone(240 - i * 20, 0.09, { wave: 'square', loud: 0.07 }); noise(0.07, { bright: 900, loud: 0.14 }); shake = 4; }
+  hush = 1; line('...'); await wait(1400); hush = 0; await tween(300, (t) => { vault.bolts = t; }); noise(0.4, { bright: 400, loud: 0.3 }); shake = 12; const got = openVault(S, hands); a0().pose = 'idle'; noise(1.6, { bright: 300, loud: 0.16 }); tone(46, 1.6, { wave: 'sawtooth', loud: 0.07 }); await tween(1500, (t) => { vault.open = t; }); flash(0.5); word('Open!');
+  [523, 659, 784, 1047].forEach((n, i) => tone(n, 0.7, { loud: 0.07, at: i * 0.11 })); bills(216, TOPY + 90, 70, { gold: true, up: 300 }); tell(216, TOPY + 120, '+' + cash(got.loot), { big: true }); say(S.crew[1], S.crew[1] === 'echo' ? 'Oh.' : S.crew[1] === 'brass' ? 'So that is what it looks like.' : 'Hello, beautiful.'); line('The whole room shines. Nobody has ever seen it from this side.'); await wait(2400);
+}
+// three endings, each with a reason to go again
+function ending(rich, rang, total, record, was) {
+  const beat = record ? (was ? `${cash(total)} is your new best bag. Beat that.` : `${cash(total)} is the bag to beat now.`) : `Your best bag is still ${cash(was)}.`;
+  if (rich && !rang) return `You shut the vault behind you, and nobody will believe it. ${beat} Can you do it with the other crew?`;
+  if (rang) return `${rich ? 'You saw the gold' : 'One floor too many'}, and the lift shaft is green with your money. Nobody got caught. ${record ? beat : `With quieter hands you keep all ${cash(total + S.lost)}. Your best bag is ${cash(was)}.`}`;
+  return `Home before the coffee got cold. ${S.f === ROOF - 1 ? 'The vault was one floor up.' : `One floor up, a good room pays ${cash(worth(S.f + 1) * 11.5)}.`} ${beat}`;
+}
+let best = GAME?.best ?? 0, chosen = (GAME?.crew ?? ['brass', 'fingers']).slice(0, 2);
+window.leave = GAME && (() => { if (!S) GAME.close(); });      // the back key: only before you go in
+function start() {
+  S = null; phone.classList.remove('on'); hushOff(); build(); actors = []; $('bag').hidden = true; $('dial').setAttribute('hidden', ''); $('sent').hidden = true; shown = { bag: 0, alarm: 0 };
+  line('Grab loot. Get out before the alarm rings. Twelve floors, a vault on top. ' + (best ? `Best bag so far: ${cash(best)}.` : 'Pick two.') + (GAME ? ' One job a night.' : '')); const box = document.createElement('div'), btn = document.createElement('button'); box.style.gridColumn = '1'; box.innerHTML = '<div id="pickers"></div>'; btn.className = 'btn go'; btn.type = 'button'; btn.id = 'goIn'; btn.textContent = 'Go in'; box.append(btn); if (GAME) { const no = document.createElement('button'); no.className = 'btn'; no.type = 'button'; no.id = 'notNow'; no.textContent = 'Not tonight'; no.onclick = () => GAME.close(); box.append(no); } $('main').inert = false; $('main').replaceChildren(box); $('tricks').replaceChildren();
+  for (const [who, c] of Object.entries(CREW)) { if (GAME && !GAME.crew.includes(who)) continue; const b = document.createElement('button'); b.type = 'button'; b.className = 'who'; b.id = `w-${who}`; b.innerHTML = `<img src="${ART}${c.face}.webp" alt=""><b>${c.name}</b>${c.about}`; b.onclick = () => { if (chosen.includes(who)) chosen = chosen.filter((x) => x !== who); else chosen = [...chosen, who].slice(-2); tone(420, 0.06, { loud: 0.05 }); show(); }; $('pickers').append(b); }
+  const show = () => { for (const who in CREW) $(`w-${who}`)?.setAttribute('aria-pressed', chosen.includes(who)); btn.disabled = chosen.length !== 2; btn.textContent = btn.disabled ? 'Pick two' : 'Go in'; }; show(); const early = fresh(); btn.onclick = () => { if (!early()) run([...chosen]); }; cam.speed = 0.9; aim('roof'); if (!still) { cam.x = cam.tx; cam.z = cam.tz; cam.y = 350; }
+}
+async function run(crew) {
+  if (GAME && !GAME.start()) { GAME.close(); return; }
+  S = newRun(crew); cam.speed = 2.5; phone.classList.add('on'); $('bag').hidden = false; $('dial').removeAttribute('hidden'); $('main').replaceChildren(); tricks('none', () => {}); $('main').inert = true; line('Two in the morning. Tap to skip the way in.'); actors = crew.map((who, i) => ({ who, x: 170 + i * 26, y: 5, pose: 'idle', left: true, t: i * 0.4, inside: false, bag: i === 1 })); aim('floor', 0); heart(); rush = false; await tween(300, () => {});
+  let v = true; for (let f = 1; f < ROOF && v; f++) v = await floor(f); const rich = v === true; if (rich) await vaultFloor(); const high = S.f;
+  if (v === null || S.rang) await ringing(); else { line('Down and out. Walk, do not run.'); word('Home', false); await board(); aim('floor', 0); cam.speed = 1.6; await rideTo(0, 500 + high * 190); cam.speed = 2.5; } await toCar(S.rang); siren = 0; clearTimeout(pulse); hushOff(); const total = S.bag + S.sent, record = total > best, was = best; best = Math.max(best, total); if (!S.rang) ching(3);
+  const lines = [['target', `Floor ${high} of ${ROOF}${rich ? ', the vault' : ''}`]]; if (S.lost) lines.push(['news', `Dropped ${cash(S.lost)}`]); if (S.sent) lines.push(['car', `Down the chute ${cash(S.sent)}`]); lines.push(['dirty', `You keep ${cash(total)}`]); const got = GAME?.end(total, S.rang);
+  if (got && got.got < Math.floor(total)) lines.push(['dirty', `Room for only ${cash(got.got)}`]); if (got?.police) lines.push(['news', 'The police are on their way']);
+  await card({ title: rich ? (S.rang ? 'Loud and rich' : 'Clean sweep') : S.rang ? 'It rang' : 'Clean away', bad: S.rang && !rich, art: `${ART}${CREW[crew[rich ? 1 : 0]].face}.webp`, text: ending(rich, S.rang, total, record, was), lines, yes: GAME ? 'Back to the block' : 'Another night' }); if (GAME) GAME.close(); else start();
+}
+addEventListener('error', (e) => { if (e.target.tagName === 'IMG') e.target.style.visibility = 'hidden'; }, true);      // a picture that is missing leaves a gap, not a broken frame
+for (const k of ['pointerdown', 'keydown']) addEventListener(k, (e) => { if (rush === false && !e.repeat) rush = true; });
+build(); size(); addEventListener('resize', size); Promise.race([loaded, new Promise((go) => setTimeout(go, 6000))]).then(() => { start(); requestAnimationFrame(tick); });
+</script></body></html>

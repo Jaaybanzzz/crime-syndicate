@@ -1,7 +1,7 @@
 // Game rules only: no page, no clock of its own, so test.mjs can run them.
-import { SIZE, FROM, LOTS, PAIRS, BONUS, newLayout, parseLayout, fits, spots, touching, junkLeft, junkPay, buried } from '../map/layout.js?v=1798874928';
-import { CHARACTERS, HANDS, SOLDIERS, TREES } from './characters.js?v=1798874928';
-import { STORIES } from './stories.js?v=1798874928';
+import { SIZE, FROM, LOTS, PAIRS, BONUS, newLayout, parseLayout, fits, spots, touching, junkLeft, junkPay, buried } from '../map/layout.js?v=1798904575';
+import { CHARACTERS, HANDS, SOLDIERS, TREES } from './characters.js?v=1798904575';
+import { STORIES } from './stories.js?v=1798904575';
 export const MAX_LEVEL = 10;
 const HOUR = 3600000;
 export const PRICE = 6;   // low enough that selling alone does not keep the Car Wash full: robbing has to be worth it
@@ -110,6 +110,7 @@ const blockGives = (s) => [
   ...Object.entries(s.picks).map(([id, i]) => ['', ...PICKS[id][i].gives]),
   ...Object.entries(SIDES).map(([side, { gives: [what, by] }]) => ['', what, by * s.layout.lots[side]]),
   ...Object.entries(STREET).flatMap(([id, { gives }]) => gives.map(([what, by]) => ['', what, by * s.ups[id]])),
+  ...parked(s).map((gang) => ['', ...RACES[gang].gives]),
 ];
 
 // Every level after the first gives a skill point: at the top level that is enough for both trees and the signature skill.
@@ -420,6 +421,7 @@ function takeFromPlayer(s, gang) {
   for (const [k, cap] of Object.entries(gangRoom(s, gang))) g.res[k] = Math.min(cap, g.res[k]);
   const was = s.grudges[gang] ?? { product: 0, dirty: 0 };
   delete s.grudges[gang];   // so it goes back in as the newest
+  if (s.tag.pic) { s.tag.over = gang; s.tag.walls = s.tag.walls.filter((id) => id !== gang); }   // their name goes over yours, and off their own wall
   s.grudges[gang] = { product: was.product + got.product, dirty: was.dirty + got.dirty };
   return { gang, won: true, ...got };
 }
@@ -528,7 +530,7 @@ export const seeEvent = (s) => { s.event.seen = true; };
 function startEvent(s, rng) {
   if (s.guide !== null || s.lvl.trap < 2 || eventNow(s) || rng() >= 0.4) return;
   const near = Object.keys(s.gangs).filter((id) => Math.abs(s.gangs[id].lvl.trap - s.lvl.trap) <= 2), from = (all) => all[Math.floor(rng() * all.length)];
-  const id = from(Object.keys(EVENTS).filter((id) => id !== s.event?.id && (id !== 'turf' || near.length > 1) && (id !== 'buyer' || s.lvl.grow)));
+  const id = from(Object.keys(EVENTS).filter((id) => id !== s.event?.id && (id !== 'sweep' || s.t >= s.calm) && (id !== 'turf' || near.length > 1) && (id !== 'buyer' || s.lvl.grow)));
   s.event = { id, end: s.t + EVENTS[id].hours * HOUR, seen: false, over: false };
   if (id === 'turf') { s.event.gang = from(near); s.event.by = from(near.filter((g) => g !== s.event.gang)); }
 }
@@ -560,6 +562,102 @@ export function readTale(s, id) {
   return true;
 }
 
+// The side games. Each is a page of its own (side/*.html); these are the rules for who may play and what it brings. A night is a day of the player's own.
+const tonight = (s, last) => s.daily.day > last;
+// One More Floor: a bank tower, once a night, with two capos. What a good bag holds goes with what the player can store.
+export const VAULT = { bag: 0.3, normal: 10000 };   // a normal bag of the page is this much of the room for dirty cash
+export const vaultUnit = (s) => room(s).dirty * VAULT.bag / VAULT.normal;
+export const vaultBlocked = (s) => (Object.keys(CAPOS).filter((id) => s.capos[id]).length < 2 ? 'capo' : !tonight(s, s.vault.day) ? 'night' : null);
+export function startVault(s) {
+  if (vaultBlocked(s)) return false;
+  s.vault.day = s.daily.day;   // at the door, so a reload is no second try
+  return true;
+}
+export function endVault(s, bag, rang) {
+  const got = Number.isFinite(bag) ? Math.max(0, Math.min(Math.floor(bag), Math.floor(room(s).dirty - s.res.dirty))) : 0, police = rang && s.t >= s.calm;
+  s.res.dirty += got;
+  s.vault.best = Math.max(s.vault.best, got);
+  if (police) s.event = { id: 'sweep', end: s.t + EVENTS.sweep.hours * HOUR, seen: false, over: false };
+  return { got, police };
+}
+
+// Your Tag: one picture, on the player's own block and on the walls of gangs that were robbed. It never leaves this device.
+const TAG_MOST = 150000;   // characters: a tag is 8,000 or so, more where the browser cannot make webp
+const isTag = (pic) => typeof pic === 'string' && pic.length < TAG_MOST && /^data:image\/(webp|png);base64,[A-Za-z0-9+/=]+$/.test(pic);
+export function setTag(s, pic) {
+  if (!isTag(pic)) return false;
+  s.tag.pic = pic;
+  return true;
+}
+export const canSign = (s, gang) => !!s.tag.pic && s.wins[gang] > 0 && !s.tag.walls.includes(gang);
+export const wallLevel = (s, gang) => Math.min(2, Math.floor((s.gangs[gang].lvl.trap - 1) / 3));   // how many lights, and a dog
+// clean: nobody saw it. The same wall is either theirs to sign or your own billboard to take back.
+export function signWall(s, gang, clean, back = false) {
+  if (back ? s.tag.over !== gang : !canSign(s, gang)) return 0;
+  const level = wallLevel(s, gang), respect = clean ? 5 + 3 * level : 2 + level;
+  if (back) s.tag.over = null; else s.tag.walls.push(gang);
+  earn(s, respect);
+  return respect;
+}
+
+// Pink Slips: a race a night for the other car. Every car won stands on the block and gives a little; a better Garage brings better drivers.
+export const RACES = {   // the easiest first
+  bus:     { car: 'sky',    gives: ['back', 0.02] },    stoop:   { car: 'lime',   gives: ['respect', 0.03] }, corner: { car: 'pink',   gives: ['sell', 0.02] },
+  low:     { car: 'teal',   gives: ['loot', 0.02] },    lantern: { car: 'yellow', gives: ['guard', 0.02] },   rust:   { car: 'brown',  gives: ['guns', 0.05] },
+  copper:  { car: 'copper', gives: ['cost', -0.01] },   eastline: { car: 'green', gives: ['wash', 0.03] },    night:  { car: 'navy',   gives: ['attack', 0.02] },
+  mercer:  { car: 'wine',   gives: ['heal', 0.05] },    glass:   { car: 'sand',   gives: ['respect', 0.05] }, ninth:  { car: 'orange', gives: ['make', 0.03] },
+  dock:    { car: 'blue',   gives: ['back', 0.05] },    velvet:  { car: 'purple', gives: ['loot', 0.05] },    quiet:  { car: 'white',  gives: ['guard', 0.05] },
+};
+const carOf = Object.fromEntries(Object.entries(RACES).map(([gang, r]) => [r.car, gang]));
+export const parked = (s) => s.race.won.filter((gang) => !(RACES[gang].car in s.race.held));   // won, and not lost again
+export const myCars = (s) => { const all = [...('red' in s.race.held ? [] : ['red']), ...parked(s).map((gang) => RACES[gang].car)]; return all.length ? all : ['grey']; };
+export const racers = (s) => Object.keys(RACES).slice(0, s.lvl.garage * 2);
+export const raceBlocked = (s) => (!s.lvl.garage ? 'garage' : !tonight(s, s.race.day) ? 'night' : null);
+export function startRace(s, gang, car) {
+  if (raceBlocked(s) || !racers(s).includes(gang) || !myCars(s).includes(car)) return false;
+  s.race.day = s.daily.day;
+  return true;
+}
+// Returns { respect, won: a car that is new, back: cars that came home, lost: the car that is gone }.
+export function endRace(s, gang, car, won) {
+  const { race } = s, had = race.won.includes(gang), out = { respect: 0, won: null, back: [], lost: null };
+  if (won) {
+    out.back = Object.keys(race.held).filter((k) => race.held[k] === gang);
+    for (const k of out.back) delete race.held[k];
+    if (!had) { race.won.push(gang); out.won = RACES[gang].car; }
+    out.respect = had ? 2 : 5;
+    earn(s, out.respect);
+  } else if (!had && car !== 'grey' && myCars(s).includes(car)) { race.held[car] = gang; out.lost = car; }   // for a car that is already yours you race for fun
+  return out;
+}
+
+// The Rat: one case a week. Everybody who works for you can be the one who talks.
+export const people = (s) => [...Object.keys(CAPOS).filter((id) => s.capos[id]), ...Object.keys(s.hands), ...Object.keys(s.soldiers), ...(s.lvl.motel ? ['cherry', 'slick'] : [])];
+export const ratBlocked = (s) => (s.rat.file ? null : people(s).length < 4 ? 'people' : !s.daily.day || s.rat.week === weekOf(s.daily.day) ? 'week' : null);
+export function keepCase(s, file) {
+  if (ratBlocked(s) || !isCase(file)) return false;
+  if (!s.rat.file) s.rat.week = weekOf(s.daily.day);
+  s.rat.file = file;
+  return true;
+}
+export const CALM = { hours: 24, more: 6, clean: 0.1, extra: 0.03 };   // right: hours without the police, and clean cash; more for every favour kept
+export function endCase(s, who, kept) {
+  const { file } = s.rat;
+  if (!file) return null;
+  s.rat.file = null; s.rat.n++;
+  if (who === file.rat) {
+    const hours = CALM.hours + CALM.more * kept, got = Math.max(0, Math.min(Math.round(room(s).clean * (CALM.clean + CALM.extra * kept)), Math.floor(room(s).clean - s.res.clean)));
+    s.calm = s.t + hours * HOUR; s.res.clean += got;
+    if (eventNow(s)?.id === 'sweep') s.event.over = true;
+    return { right: true, hours, got };
+  }
+  const hurt = who in CAPOS ? [[who, 25]] : Object.keys(CAPOS).filter((id) => s.capos[id]).map((id) => [id, 8]);   // only capos have loyalty: for anybody else, all of them take it a little to heart
+  for (const [id, n] of hurt) s.loyal[id] = Math.max(0, s.loyal[id] - n);
+  return { right: false, hurt };
+}
+const isCase = (f) => !!f && Number.isInteger(f.favours) && Number.isInteger(f.purse) && f.purse >= 0 && f.purse <= f.favours && [0, 1, 2].includes(f.night) && Array.isArray(f.traits) && Array.isArray(f.six) && f.six.length > 3 && f.six.every((w) => typeof w?.id === 'string' && Array.isArray(w.alone) && Array.isArray(w.where))
+  && f.six.some((w) => w.id === f.rat) && Array.isArray(f.clues) && f.clues.length > 2 && f.clues.every((k) => typeof k?.kind === 'string' && [0, 1, 2].includes(k.night));
+
 // Strongest first. The player wins ties.
 export const ranking = (s) => [{ id: 'you', power: power(s), trap: s.lvl.trap },
   ...Object.entries(s.gangs).map(([id, g]) => ({ id, power: power(g), trap: g.lvl.trap }))].sort((a, b) => b.power - a.power);
@@ -588,6 +686,11 @@ export const newGame = (now) => ({
   daily: { day: '', jobs: [], streak: 0, full: '', paid: false },   // jobs: { id, need, had, paid }; full: the last day all three were done, paid: whether that was collected
   week: { id: '', you: 0, gangs: {} },   // points since the Monday in id
   event: null,     // on the street: { id, end, seen, over }, and for a turf fight gang and by
+  vault: { day: '', best: 0 },   // the last night in the bank tower, and the best bag
+  tag: { pic: '', walls: [], over: null },   // the picture, the gangs whose wall has it, and who painted over the one on the block
+  race: { day: '', won: [], held: {} },   // the last race, the gangs whose car was won, and who has a car that was lost: { car: gang }
+  rat: { week: '', n: 0, file: null },   // the week of the last case, how many are closed, and the open one
+  calm: 0,         // until when the police stay away
   wins: {}, read: {}, taleDay: '',   // robberies won against each gang, chapters read, and the day of the last one
 });
 
@@ -617,7 +720,7 @@ export function advance(s, now, rng = Math.random) {
   if (now < s.t) {   // the device clock was set back: keep what is left of every job, lose nothing
     for (const j of Object.values(s.hands)) if (j) j.end -= s.t - now;
     s.nextRoll -= s.t - now;
-    s.rain = Math.max(0, s.rain - (s.t - now));
+    s.rain = Math.max(0, s.rain - (s.t - now)); s.calm = Math.max(0, s.calm - (s.t - now));
     for (const one of Object.values(s.soldiers)) one.until = Math.max(0, one.until - (s.t - now));
     if (s.event) s.event.end -= s.t - now;
     s.t = now;
@@ -707,6 +810,14 @@ function parseDays(s, blank) {
   if (!(e?.id in EVENTS && Number.isFinite(e.end) && (e.id !== 'turf' || (e.gang in GANGS && e.by in GANGS)))) s.event = null;
   s.wins = count(s.wins, GANGS); s.read = count(s.read, STORIES, 3); s.taleDay = day(s.taleDay) ? s.taleDay : '';
 }
+function parseSide(s, blank) {
+  const day = (x) => typeof x === 'string' && (x === '' || /^\d{4}-\d\d-\d\d$/.test(x)), gangs = (x) => Array.isArray(x) && x.every((id) => id in GANGS) && new Set(x).size === x.length;
+  if (!(day(s.vault?.day) && s.vault.best >= 0)) s.vault = blank.vault;
+  if (!((s.tag?.pic === '' || isTag(s.tag?.pic)) && gangs(s.tag.walls) && (s.tag.over === null || s.tag.over in GANGS))) s.tag = blank.tag;
+  if (!(day(s.race?.day) && gangs(s.race.won) && Object.entries(s.race.held ?? { x: 0 }).every(([car, gang]) => gang in GANGS && (car === 'red' || s.race.won.includes(carOf[car]))))) s.race = blank.race;
+  if (!(day(s.rat?.week) && Number.isInteger(s.rat.n) && s.rat.n >= 0 && (s.rat.file === null || isCase(s.rat.file)))) s.rat = blank.rat;
+  if (!Number.isFinite(s.calm)) s.calm = 0;
+}
 // Returns the saved game, or null when the text is not a usable save.
 export function parseSave(text) {
   try {
@@ -722,7 +833,7 @@ export function parseSave(text) {
       && 'toolbox' in s.hands && Object.entries(s.hands).every(([hand, j]) => hand in HANDS && (j === null || ((j.id in BUILDINGS || j.id in CAPOS || j.id in UPS) && Number.isFinite(j.end) && j.ms > 0)));
     if (!ok) return null;
     s.skills = parseSkills(s);
-    parseDays(s, blank);
+    parseDays(s, blank); parseSide(s, blank);
     s.picks = Object.fromEntries(Object.entries(s.picks ?? {}).filter(([id, i]) => id in PICKS && (i === 0 || i === 1) && s.lvl[id] >= PICK_AT));   // one that does not add up can be made again
     s.gangs = Object.fromEntries(Object.entries(blank.gangs).map(([id, g]) => [id, s.gangs?.[id] ?? g]));   // gangs added since this save join now
     return Object.values(s.gangs).every((g) => whole(g.res, blank.res) && whole(g.lvl, blank.gangs.bus.lvl)) ? settle(s) : null;

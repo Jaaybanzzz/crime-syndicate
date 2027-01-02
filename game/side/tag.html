@@ -1,0 +1,732 @@
+<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover"><title>Your Tag</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Courier+Prime:wght@400;700&family=Permanent+Marker&family=Special+Elite&family=Stardos+Stencil:wght@700&display=swap" media="print" onload="this.media='all'">
+<link rel="stylesheet" href="../style.css?v=1798904575"><link rel="stylesheet" href="kit.css?v=1798904575">
+<style>
+[data-view] .view { display: none; }
+[data-view=wall] #wallView, [data-view=street] #streetView, [data-view=city] #cityView, [data-view=job] #jobView { display: flex; flex-direction: column; flex: 1; min-height: 0; }
+.top .btn { flex: none; width: 48px; padding: 0; display: grid; place-items: center; }
+.top .btn svg, .tools svg { width: 24px; height: 24px; fill: none; stroke: currentColor; stroke-width: 2.2; stroke-linecap: round; stroke-linejoin: round; }
+#count b { display: inline-block; font-size: 20px; color: var(--mustard); }
+#count.pop b { animation: pop .45s; }
+@keyframes pop { 40% { scale: 1.9; rotate: -8deg; } }
+/* part 1: the wall */
+#brick { position: relative; flex: 1; min-height: 0; overflow: hidden; background: url(art/tag-wall.webp) 50% 30% / cover; box-shadow: inset 0 8px 14px #000a; }
+#brick canvas { position: absolute; left: 0; top: 0; width: 100%; height: 100%; }
+#paint { touch-action: none; cursor: crosshair; }
+#relief { opacity: .86; position: absolute; inset: 0; pointer-events: none; background: url(art/tag-relief.webp) 50% 30% / cover; }
+#board { pointer-events: none; }
+#board.peel { transition: translate .5s ease-in, rotate .5s ease-in; translate: 30% -120%; rotate: 24deg; }
+#hint { position: absolute; left: 8%; right: 8%; top: 36%; rotate: -4deg; text-align: center; color: #f4efe0; opacity: .88; pointer-events: none; font: 400 clamp(20px, 6.6vmin, 30px)/1.25 var(--marker); text-shadow: 0 0 8px #000, 0 0 2px #000; transition: opacity .3s; }
+#hint small { display: block; margin-top: 12px; font: 700 15px/1.35 var(--plain); }
+#hint.gone { opacity: 0; }
+#say { position: absolute; left: 10px; bottom: 10px; rotate: -1deg; pointer-events: none; transition: opacity .5s; opacity: 0; }
+#say.on { opacity: 1; }
+#flying { position: absolute; left: 0; top: 0; width: 54px; height: 104px; pointer-events: none; opacity: 0; filter: drop-shadow(8px 12px 5px #000a); }
+#flying.on { opacity: 1; }
+#tray { position: relative; z-index: 2; padding: 0 9px max(10px, var(--safe-b)); box-shadow: 0 -5px 14px #000c; }
+#cans { display: flex; justify-content: space-between; align-items: end; height: 84px; margin: 0 -3px 8px; border-bottom: 5px solid #5d4522; box-shadow: 0 6px 6px -4px #0007; }
+#cans button { position: relative; flex: 1; min-width: 44px; height: 76px; padding: 0; border: 0; background: none; cursor: pointer; transition: translate .18s cubic-bezier(.3, 1.6, .5, 1); }
+#cans svg, #flying svg { display: block; height: 100%; margin: auto; overflow: visible; }
+#cans button[aria-pressed=true] { translate: 0 -19px; }
+#cans button[aria-pressed=true] svg { filter: drop-shadow(0 13px 5px #0009); }
+#cans button:focus-visible, .tools button:focus-visible, .spot:focus-visible { outline: 3px solid var(--blue); outline-offset: -2px; }
+.shake { animation: shake .5s; }
+@keyframes shake { 10%, 42%, 74% { rotate: 11deg; } 26%, 58%, 90% { rotate: -11deg; } }
+.tools { display: flex; gap: 5px; margin-bottom: 9px; }
+.tools button { flex: 1; min-width: 44px; height: 54px; padding: 4px 0 0; display: grid; justify-items: center; align-content: center; gap: 2px; border: 0; border-radius: 2px; background: var(--emboss), #23272a; color: var(--type); box-shadow: var(--drop); font: 700 12.5px/1.1 var(--plain); letter-spacing: -.03em; cursor: pointer; }
+.tools button:active { translate: 0 2px; }
+.tools button[aria-pressed=true] { background: var(--sheet); color: var(--ink); box-shadow: inset 0 0 0 3px var(--blue), var(--drop); }
+.row { display: flex; gap: 9px; }
+.row .btn { flex: 1; }
+.row .go { flex: 1.5; }
+/* part 2: the street */
+#streetView, #cityView { position: relative; }
+#street { flex: 1; min-height: 0; width: 100%; cursor: pointer; }
+#strip { position: absolute; left: 12px; right: 12px; bottom: max(12px, var(--safe-b)); }
+#strip p { min-height: 46px; margin-bottom: 11px; padding-left: 4px; font: 400 18px/1.3 var(--typed); }
+/* part 3: the city */
+#cityView { padding: 0 12px max(12px, var(--safe-b)); gap: 11px; }
+.spot { position: relative; flex: 1; min-height: 0; padding: 0; border: 5px solid #efe7d2; border-bottom-width: 9px; border-radius: 0; background: #0e1014; box-shadow: 0 3px 9px #000; cursor: pointer; overflow: hidden; }
+.spot:nth-of-type(odd) { rotate: -.7deg; } .spot:nth-of-type(even) { rotate: .8deg; }
+.spot canvas { position: absolute; inset: 0; width: 100%; height: 100%; }
+.spot .who { position: absolute; left: 0; bottom: 0; display: flex; align-items: center; gap: 8px; max-width: 100%; padding: 3px 10px 3px 3px; background: var(--sheet); color: var(--ink); text-align: left; font: 400 16px/1.15 var(--typed); }
+.spot .who img { width: 46px; height: 46px; object-fit: cover; object-position: 50% 20%; }
+.spot .who small { display: block; color: var(--faded); font: 700 13px/1.15 var(--plain); }
+.spot .stamp { position: absolute; left: 12px; top: 12px; rotate: -7deg; background: #dfd2b2e6; }
+.spot .stamp.slam { animation: slam .28s; }
+@keyframes slam { from { scale: 3; opacity: 0; } }
+.spot .rob { position: absolute; right: 8px; bottom: 8px; padding: 9px 13px; background: var(--emboss), #23272a; color: var(--type); box-shadow: var(--drop); font: 700 16px/1 var(--plain); }
+.spot .rob.now { background: var(--mustard); color: var(--ink); font: 400 18px/1 var(--typed); }
+.spot::after { content: ''; position: absolute; inset: 0; background: #fff; opacity: 0; pointer-events: none; }
+.spot.blast::after { animation: flash .5s; } .spot.blast { animation: kick .35s; }
+@keyframes flash { 0%, 30% { opacity: 1; } 18% { opacity: .1; } }
+@keyframes kick { 20% { translate: -6px 3px; } 50% { translate: 5px -3px; } 75% { translate: -2px 2px; } }
+#gain { display: flex; align-items: center; gap: 10px; margin: 0 2px; } #gain p { flex: 1; color: var(--type); }
+/* part 4: one wall, one torch */
+#jobCv { object-fit: contain; flex: 1; min-height: 0; width: 100%; touch-action: none; cursor: crosshair; }
+#jobStrip { position: relative; margin: 0; padding-bottom: max(12px, var(--safe-b)); }
+#jobStrip p { min-height: 46px; padding-left: 4px; font: 400 17px/1.3 var(--typed); }
+#bar { position: relative; height: 18px; margin: 9px 0 11px 4px; background: #1b150933; box-shadow: inset 0 1px 3px #0008; }
+#bar i { display: block; height: 100%; width: 0; background: var(--blue); } #whose { display: block; margin: 0 0 3px 4px; font-size: 13px; opacity: .8; }
+#watch.bad { color: #ff9c8c; }
+dialog.card .scene { display: block; width: 100%; height: 210px; border: 5px solid #efe7d2; border-bottom-width: 12px; box-shadow: 0 2px 6px rgb(0 0 0 / .55); }
+/* the cards of this page */
+dialog.card input { width: 100%; height: 54px; padding: 6px 10px 0; border: 0; border-bottom: 3px solid var(--ink); border-radius: 0; background: #fff6; color: var(--ink); text-transform: uppercase; font: 400 28px/1 var(--marker); }
+dialog.card label { display: block; }
+#styles { display: grid; gap: 8px; }
+#styles button { width: 100%; height: 84px; padding: 3px; border: 3px solid transparent; background: url(art/tag-wall.webp) 50% 8% / 130%; cursor: pointer; }
+#styles button[aria-pressed=true] { border-color: var(--blue); box-shadow: 0 0 0 2px #efe7d2; }
+#styles canvas { display: block; width: 100%; height: 100%; }
+#shapes { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+#shapes button { display: grid; justify-items: center; gap: 3px; min-height: 88px; padding: 6px; border: 0; background: var(--kraft); color: var(--ink); box-shadow: var(--drop); font: 700 14px/1 var(--plain); cursor: pointer; }
+#shapes svg { width: 52px; height: 52px; fill: #1b1509; }
+.two { display: flex; gap: 10px; align-items: end; } .two label { flex: 1; } .two .btn { flex: 1.4; }
+@media (max-height: 640px) { #cans { height: 70px; } #cans button { height: 62px; } .tools button { height: 48px; } .tools svg { width: 20px; height: 20px; } #strip p { font-size: 16px; } #cityView { gap: 8px; } #gain p { font-size: 14px; } #jobStrip p { font-size: 15px; min-height: 40px; } .spot .who .says { display: none; } .spot .who { padding-right: 8px; gap: 6px; font-size: 14px; } .spot .who img { width: 32px; height: 32px; } .spot .rob { right: 5px; bottom: 5px; } .spot .stamp { left: 6px; top: 6px; font-size: 16px; } }
+@media (max-width: 340px) { .top h1 { font-size: 19px; padding-inline: 9px; } .tape { padding-inline: 7px; font-size: 13px; } }
+</style></head><body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs>
+<linearGradient id="round"><stop offset="0" stop-opacity=".7"/><stop offset=".2" stop-opacity=".12"/><stop offset=".33" stop-color="#fff" stop-opacity=".62"/><stop offset=".46" stop-color="#fff" stop-opacity=".05"/><stop offset=".78" stop-opacity=".3"/><stop offset="1" stop-opacity=".78"/></linearGradient>
+<symbol id="can" viewBox="0 0 44 88"><path d="M15 3.500q0-2.500 2.500-2.500h9q2.500 0 2.500 2.500V15H15z" fill="var(--c)"/><path d="M15 3.500q0-2.500 2.500-2.500h9q2.500 0 2.500 2.500V15H15z" fill="url(#round)"/><circle cx="18.500" cy="6.500" r="1.700" fill="#111"/><path d="M4 30q0-11 11-15h14q11 4 11 15z" fill="#b9bdc2"/><path d="M4 30q0-11 11-15h14q11 4 11 15z" fill="url(#round)"/><path d="M3 29h38v3H3z" fill="#7d8186"/><path d="M4 32h36v51q-18 6-36 0z" fill="#e9e3d2"/><path d="M4 41h36v29H4z" fill="var(--c)"/><path d="M8 61c4-9 7-10 8-7s-3 8 1 6 5-12 8-10-4 11 0 10 5-8 11-9" fill="none" stroke="#fff" stroke-opacity=".8" stroke-width="2.200" stroke-linecap="round"/><path d="M4 32h36v51q-18 6-36 0z" fill="url(#round)"/><path d="M4 81q18 6 36 0v3q-18 6-36 0z" fill="#8d9197"/></symbol>
+</defs></svg>
+<main class="stage"><div class="phone" id="phone" data-view="wall">
+  <div class="top"><h1 id="head">Your Tag</h1><span class="tape" id="count" role="status" hidden></span><span class="tape" id="watch" hidden></span>
+    <button class="btn" id="undo" aria-label="Undo"><svg viewBox="0 0 24 24"><path d="M9 5 4 10l5 5M4 10h10a6 6 0 0 1 0 12h-3" transform="translate(0 -2)"/></svg></button>
+    <button class="btn" id="exit" aria-label="Back to the block" hidden><svg viewBox="0 0 24 24"><path d="M5 5l14 14M19 5 5 19"/></svg></button><button class="btn" id="wipe" aria-label="Wipe the wall"><svg viewBox="0 0 24 24"><path d="M3 4h15v6H3zM18 7h3v6h-9v3M10.500 16h3v6h-3z"/></svg></button></div>
+
+  <section class="view" id="wallView" aria-label="The wall">
+    <div id="brick"><canvas id="paint" aria-label="Brick wall. Hold and move to spray."></canvas><div id="relief"></div><canvas id="board"></canvas>
+      <p id="hint">Make your tag.<br>Then we put it all over town.<small>Hold and move to spray. Slow is thick. Stay too long and it runs.</small></p><span class="tape" id="say"></span><div id="flying"><svg viewBox="0 0 44 88"><use href="#can"/></svg></div></div>
+    <div id="tray" class="kraft"><div id="cans" role="group" aria-label="Spray cans"></div>
+      <div class="tools">
+        <button id="skinny" aria-pressed="false"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="2.500" fill="currentColor"/></svg>Skinny</button>
+        <button id="fat" aria-pressed="true"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9" fill="currentColor"/></svg>Fat</button>
+        <button id="outline"><svg viewBox="0 0 24 24"><path d="M12 2.500 15 9l7 .7-5.200 4.700L18.300 21 12 17.600 5.700 21l1.500-6.600L2 9.700 9 9z"/></svg>Outline</button>
+        <button id="stencil"><svg viewBox="0 0 24 24"><path d="M3 3h18v18H3zM7 16V9l3 3 2-4 2 4 3-3v7z"/></svg>Stencil</button>
+        <button id="name"><svg viewBox="0 0 24 24"><path d="M3 19 9 4l5 15M5 14h7M16 19c5 1 6-5 2-5 3 0 3-5-1-4z"/></svg>Name</button></div>
+      <div class="row"><button class="btn go" id="putUp" disabled>Put it up</button></div></div>
+  </section>
+
+  <section class="view" id="streetView" aria-label="Your street"><canvas id="street"></canvas>
+    <div id="strip" class="paper"><p id="line" aria-live="polite"></p><div class="row"><button class="btn" id="anew">New tag</button><button class="btn go" id="city">Take the city</button></div></div></section>
+
+  <section class="view" id="cityView" aria-label="The city"><div id="gain"><p id="cityLine"></p><span class="tape"><img src="../icons/respect.webp" alt="Respect"><span id="respect">0</span></span></div><div class="row"><button class="btn" id="home">My street</button><button class="btn" id="again">New tag</button></div></section>
+
+  <section class="view" id="jobView" aria-label="Their wall"><canvas id="jobCv" aria-label="Rub to bring out your tag. Lift your finger when the light is on it."></canvas>
+    <div id="jobStrip" class="paper"><span id="whose"></span><p id="jobLine" aria-live="polite"></p><div id="bar"><i></i></div><div class="row"><button class="btn" id="leave">Walk away</button><button class="btn go" id="retry" hidden>Try again</button></div></div></section>
+</div></main>
+<script src="kit.js?v=1798904575"></script>
+<script>
+// ---------------------------------------------------------------- small helpers
+const TAU = Math.PI * 2, rnd = (a, b) => a + Math.random() * (b - a), clamp = (v, a, b) => Math.min(b, Math.max(a, v));
+const sheet = (w, h) => Object.assign(document.createElement('canvas'), { width: Math.max(1, Math.ceil(w)), height: Math.max(1, Math.ceil(h)) });
+const copy = (cv) => { const c = sheet(cv.width, cv.height); c.getContext('2d').drawImage(cv, 0, 0); return c; };
+const tinted = (cv, colour) => { const c = copy(cv), g = c.getContext('2d'); g.globalCompositeOperation = 'source-in'; g.fillStyle = colour; g.fillRect(0, 0, c.width, c.height); return c; };
+const DPR = Math.min(2, devicePixelRatio || 1), phone = $('phone');
+const perf = { spray: [], street: [] };   // milliseconds of work per frame
+const seen = (list, from) => { list.push(performance.now() - from); if (list.length > 2000) list.shift(); };
+
+// ---------------------------------------------------------------- the cans and their sound
+const CANS = [['Brick Red', '#e0281f'], ['Taxi', '#ffc21a'], ['Toxic', '#3fd13a'], ['Ice', '#22a6f2'], ['Bubblegum', '#ff3f9b'], ['Primer', '#f6f3ea'], ['Midnight', '#14131a']];
+let colour = 4, cap = 'fat';
+const CAP = { skinny: 6.500, fat: 20 };   // radius in page pixels
+const hiss = {   // one endless hiss; its loudness and pitch follow the hand
+  on(flow, speed) {
+    if (!ready()) return;
+    if (!this.gain) {
+      const b = audio.createBuffer(1, audio.sampleRate * 2, audio.sampleRate), d = b.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
+      const s = audio.createBufferSource(); s.buffer = b; s.loop = true; this.band = audio.createBiquadFilter(); this.band.type = 'bandpass'; this.band.Q.value = 0.7; this.gain = audio.createGain(); this.gain.gain.value = 0;
+      s.connect(this.band).connect(this.gain).connect(audio.destination); s.start();
+    }
+    this.band.frequency.setTargetAtTime((cap === 'fat' ? 3000 : 5200) + Math.min(speed, 3) * 1300, audio.currentTime, 0.04);
+    this.gain.gain.setTargetAtTime(flow * (0.1 + Math.min(speed, 3) * 0.035), audio.currentTime, 0.02);
+  },
+  off() { if (this.gain) this.gain.gain.setTargetAtTime(0, audio.currentTime, 0.035); },
+};
+function rattle() { for (let i = 0; i < 6; i++) { tone(rnd(1700, 2500), 0.035, { wave: 'square', loud: 0.028, at: i * 0.075 }); noise(0.03, { bright: 5000, loud: 0.05, at: i * 0.075 }); } }
+let quiet;
+function say(text) { $('say').textContent = text; $('say').classList.add('on'); clearTimeout(quiet); quiet = setTimeout(() => $('say').classList.remove('on'), 1300); }
+function takeCan(i) {
+  colour = i; rattle(); say(CANS[i][0]); $('flying').style.setProperty('--c', CANS[i][1]);
+  [...$('cans').children].forEach((b, k) => { b.setAttribute('aria-pressed', k === i); if (k === i) { b.firstChild.classList.remove('shake'); void b.offsetWidth; b.firstChild.classList.add('shake'); } });
+}
+$('cans').innerHTML = CANS.map(([n, c], i) => `<button type="button" aria-label="${n}" aria-pressed="${i === colour}" style="--c:${c}"><svg viewBox="0 0 44 88"><use href="#can"/></svg></button>`).join('');
+[...$('cans').children].forEach((b, i) => { b.onclick = () => takeCan(i); b.onanimationend = () => b.firstChild.classList.remove('shake'); });
+$('flying').style.setProperty('--c', CANS[colour][1]);
+for (const id of ['skinny', 'fat']) $(id).onclick = () => { cap = id; $('skinny').setAttribute('aria-pressed', id === 'skinny'); $('fat').setAttribute('aria-pressed', id === 'fat'); tone(id === 'fat' ? 240 : 420, 0.06, { wave: 'square', loud: 0.05 }); say(id === 'fat' ? 'Fat cap' : 'Skinny cap'); };
+
+// ---------------------------------------------------------------- spray. The paint canvas holds paint only, never a picture, so it can be read back.
+const wall = $('paint'), ink = wall.getContext('2d'), boardCv = $('board'), boardInk = boardCv.getContext('2d');
+let W = 0, H = 0, painted = false, past = [], stencil = null, busy = false;
+const nozzles = {};
+function nozzle(hex, r) {   // a soft dot, and six pictures of loose specks around it
+  return nozzles[hex + r] ??= (() => {
+    const R = r * DPR, dot = sheet(R * 2, R * 2), g = dot.getContext('2d'), f = g.createRadialGradient(R, R, 0, R, R, R), hard = r < 10 ? 0.2 : 0;
+    for (const [at, a] of [[0, 1], [0.42 + hard, 0.86], [0.68 + hard, 0.34], [0.86 + hard * 0.5, 0.09], [1, 0]]) f.addColorStop(at, hex + Math.round(a * 255).toString(16).padStart(2, '0'));
+    g.fillStyle = f; g.fillRect(0, 0, R * 2, R * 2);
+    const specks = Array.from({ length: 6 }, () => { const S = R * 2.3 + 6, s = sheet(S * 2, S * 2), k = s.getContext('2d'); k.fillStyle = hex; for (let i = 0; i < 9 + r * 0.7; i++) { const a = rnd(0, TAU), d = R * (0.75 + Math.abs(rnd(-1, 1) * rnd(0, 1)) * 1.5); k.globalAlpha = rnd(0.35, 0.95); k.beginPath(); k.arc(S + Math.cos(a) * d, S + Math.sin(a) * d, rnd(0.3, r < 10 ? 0.75 : 1.15) * DPR, 0, TAU); k.fill(); } return s; });
+    return { dot, specks };
+  })();
+}
+let wet = new Map(), drips = [], hand = null;
+function dot(x, y, a, size) {   // one puff. size: 1 is the cap's own width
+  const r = CAP[cap], { dot: d, specks } = nozzle(CANS[colour][1], r), w = r * 2 * size * DPR;
+  for (const g of stencil ? [ink, boardInk] : [ink]) {
+    g.globalAlpha = a; g.drawImage(d, x * DPR - w / 2, y * DPR - w / 2, w, w);
+    if (Math.random() < a * 0.55) { const s = pick(specks); g.globalAlpha = 0.8; g.save(); g.translate(x * DPR, y * DPR); g.rotate(rnd(0, TAU)); g.drawImage(s, -s.width / 2, -s.height / 2); g.restore(); }
+  }
+  // too much paint in one place runs down
+  const key = (x >> 3) + ',' + (y >> 3), now = performance.now(), was = wet.get(key), full = (was ? was[0] * Math.exp((was[1] - now) / 1600) : 0) + a;
+  if (full > 9 + Math.random() * 5) { wet.set(key, [full - 7, now]); drips.push({ x: x + rnd(-0.6, 0.6) * r, y: y + r * 0.35, w: rnd(1.700, 2.600) + r * 0.06, left: rnd(18, 46) + r * 1.5, v: rnd(0.05, 0.09), c: CANS[colour][1] }); } else wet.set(key, [full, now]);
+}
+function runDrips(dt) {
+  for (const d of drips) {
+    const go = still ? d.left : Math.min(d.left, d.v * dt); d.left -= go; d.v *= 0.9985 ** dt; if (d.v < 0.008) d.left = 0;
+    for (const g of stencil ? [ink, boardInk] : [ink]) {
+      g.globalAlpha = 0.95; g.strokeStyle = g.fillStyle = d.c; g.lineCap = 'round'; g.lineWidth = d.w * DPR; g.beginPath(); g.moveTo(d.x * DPR, d.y * DPR); g.lineTo(d.x * DPR, (d.y + go) * DPR); g.stroke();
+      if (d.left <= 0) { g.beginPath(); g.ellipse(d.x * DPR, (d.y + go) * DPR, d.w * 0.72 * DPR, d.w * 1.05 * DPR, 0, 0, TAU); g.fill(); }
+    }
+    d.y += go;
+  }
+  drips = drips.filter((d) => d.left > 0);
+}
+// the stroke: a soft curve through the points of the finger. A cap gives the same paint every millisecond, so a slow hand makes a thick line.
+function curve(h, x2, y2, t2) {
+  const mx = (h.x + x2) / 2, my = (h.y + y2) / 2, far = Math.hypot(mx - h.mx, my - h.my), dt = Math.max(1, t2 - h.t), now = Math.hypot(x2 - h.x, y2 - h.y) / dt;
+  h.speed += (now - h.speed) * 0.22;
+  const size = clamp(1.2 - h.speed * 0.16, 0.78, 1.2), step = Math.max(1, CAP[cap] * 0.17), n = Math.ceil(far / step), a = clamp(0.25 / Math.max(0.3, h.speed), 0.055, 0.6);
+  for (let i = 1; i <= n; i++) { const k = i / n, q = 1 - k; dot(q * q * h.mx + 2 * q * k * h.x + k * k * mx, q * q * h.my + 2 * q * k * h.y + k * k * my, a, size); }
+  Object.assign(h, { mx, my, x: x2, y: y2, t: t2 });
+}
+function keep() { past.push({ cv: copy(wall), painted }); if (past.length > 14 && !stencil) past.shift(); }
+function mark(now = true) { painted = now; $('putUp').disabled = !now && !stencil; $('hint').classList.toggle('gone', now || !!stencil); }
+wall.addEventListener('pointerdown', (e) => {
+  if (hand || busy || e.button) return;
+  e.preventDefault(); ready(); wall.setPointerCapture(e.pointerId); keep(); mark();
+  const x = e.offsetX, y = e.offsetY; hand = { id: e.pointerId, x, y, mx: x, my: y, t: e.timeStamp, speed: 0.4, queue: [], held: 0 };
+  dot(x, y, 0.5, 1); fly(x, y); $('flying').classList.add('on');
+});
+wall.addEventListener('pointermove', (e) => {
+  if (hand?.id !== e.pointerId) return;
+  const box = wall.getBoundingClientRect(), all = e.getCoalescedEvents?.() ?? [];
+  for (const p of all.length ? all : [e]) hand.queue.push([p.clientX - box.left, p.clientY - box.top, p.timeStamp]);
+});
+const lift = (e) => { if (hand?.id === e.pointerId) letGo(); };
+function letGo() { if (hand) { spend(0); hand = null; } if (job) job.hand = null; $('flying').classList.remove('on'); hiss.off(); }
+const sideways = matchMedia('(orientation: landscape) and (max-height: 500px)');   // as in kit.css: "Turn your phone upright" covers the page
+document.addEventListener('visibilitychange', letGo);
+sideways.onchange = () => { letGo(); if (!sideways.matches && phone.dataset.view === 'job' && !job.on) startJob(job.g); };   // opened while on its side: lay it out again
+wall.addEventListener('pointerup', lift); wall.addEventListener('pointercancel', lift); wall.addEventListener('lostpointercapture', lift);
+const fly = (x, y) => ($('flying').style.transform = `translate(${x + 13 + wall.offsetLeft}px,${y - 20 + wall.offsetTop}px) rotate(16deg)`);
+function spend(dt) {
+  if (hand.queue.length) { for (const q of hand.queue) curve(hand, ...q); hand.queue.length = 0; hand.held = 0; fly(hand.x, hand.y); } else if (dt && (hand.held += dt) > 45) {   // the finger rests: the paint still comes
+    hand.speed *= 0.8; hand.t += dt; hand.mx = hand.x; hand.my = hand.y; dot(hand.x + rnd(-1, 1), hand.y + rnd(-1, 1), clamp(dt * 0.018, 0.05, 0.5), Math.min(1.45, 1.1 + hand.held / 2500));
+  }
+}
+let last = 0;
+function wallFrame(t) {
+  const dt = Math.min(50, t - last); last = t;
+  if (phone.dataset.view === 'wall' && (hand || drips.length)) { const s = performance.now(); if (hand) { spend(dt); hiss.on(1, hand.speed); } runDrips(dt); seen(perf.spray, s); }
+  requestAnimationFrame(wallFrame);
+}
+requestAnimationFrame(wallFrame);
+// The wall only ever grows, around its middle, and every undo step with it: a turned phone or a smaller window must not cut off paint.
+const wider = (cv, w, h) => { const c = sheet(w, h); c.getContext('2d').drawImage(cv, Math.round((w - cv.width) / 2), Math.round((h - cv.height) / 2)); return c; };
+function fitWall() {
+  const bw = $('brick').clientWidth, bh = $('brick').clientHeight; if (!bw || !bh || sideways.matches) return;
+  if (bw > W || bh > H) {
+    if (busy || hand || drips.length) { setTimeout(fitWall, 200); return; }
+    const first = !W; W = Math.max(W, bw); H = Math.max(H, bh); const w = Math.ceil(W * DPR), h = Math.ceil(H * DPR), old = [wall, boardCv].map((cv) => !first && wider(cv, w, h));
+    for (const p of past) p.cv = wider(p.cv, w, h);
+    if (stencil) { stencil.before = wider(stencil.before, w, h); stencil.cut = wider(stencil.cut, w, h); }
+    [wall, boardCv].forEach((cv, n) => { cv.width = w; cv.height = h; cv.style.width = w / DPR + 'px'; cv.style.height = h / DPR + 'px'; if (old[n]) cv.getContext('2d').drawImage(old[n], 0, 0); }); if (stencil) boardInk.globalCompositeOperation = 'source-atop';
+  }
+  for (const cv of [wall, boardCv]) { cv.style.left = Math.round((bw - W) / 2) + 'px'; cv.style.top = Math.round((bh - H) / 2) + 'px'; }
+}
+new ResizeObserver(fitWall).observe($('brick'));
+$('undo').onclick = () => {
+  if (busy || hand) return;
+  if (past.length <= (stencil?.from ?? 0)) { say(stencil ? 'Peel it off first' : 'Nothing to undo'); return; }
+  const p = past.pop(); drips = []; wet.clear(); ink.globalAlpha = 1; ink.clearRect(0, 0, wall.width, wall.height); ink.drawImage(p.cv, 0, 0); mark(p.painted); tone(300, 0.08, { to: 190, loud: 0.07 });
+};
+const frames = (ms, draw) => new Promise((done) => { if (still) { draw(1); done(); return; } const from = performance.now(); (function go() { const k = Math.min(1, (performance.now() - from) / ms); draw(k); k < 1 ? requestAnimationFrame(go) : done(); })(); });
+$('wipe').onclick = async () => {
+  if (busy || hand) return;
+  if (stencil) { say('Peel it off first'); return; }
+  if (!painted) { say('It is clean'); return; }
+  busy = true; keep(); drips = []; wet.clear(); noise(0.5, { bright: 1200, loud: 0.2 });
+  await frames(420, (k) => ink.clearRect(0, 0, wall.width, wall.height * k)); mark(false); busy = false; say('Clean wall. Undo brings it back');
+};
+
+// ---------------------------------------------------------------- outline: a line in the colour of your can, behind everything you painted
+function solid(cv) {   // the painted shape at half size, without the loose specks
+  const s = sheet(cv.width / DPR / 1.5, cv.height / DPR / 1.5), g = s.getContext('2d', { willReadFrequently: true }); g.drawImage(cv, 0, 0, s.width, s.height);
+  const { width: w, height: h } = s, im = g.getImageData(0, 0, w, h), d = im.data, a = new Uint8Array(w * h), on = new Uint8Array(w * h);
+  for (let i = 0; i < a.length; i++) a[i] = d[i * 4 + 3] > 120;
+  for (let y = 2; y < h - 2; y++) for (let x = 2; x < w - 2; x++) { let n = 0; for (let v = -2; v < 3; v++) for (let u = -2; u < 3; u++) n += a[(y + v) * w + x + u]; on[y * w + x] = n > 12; }
+  for (let i = 0; i < on.length; i++) d[i * 4 + 3] = on[i] * 255;
+  g.putImageData(im, 0, 0); return s;
+}
+function ringOf(cv, hex, r) {
+  const s = tinted(solid(cv), hex), o = sheet(cv.width, cv.height), g = o.getContext('2d');
+  for (let i = 0; i < 40; i++) { const a = i / 40 * TAU, b = (r - (i % 3) * 0.5) * DPR; g.drawImage(s, Math.cos(a) * b, Math.sin(a) * b, o.width, o.height); }
+  return o;
+}
+$('outline').onclick = () => {
+  if (busy || hand) return;
+  if (stencil) { say('Peel it off first'); return; }
+  if (!painted) { say('Spray something first'); return; }
+  keep(); drips = []; const o = ringOf(wall, CANS[colour][1], cap === 'fat' ? 8 : 4); ink.globalAlpha = 1; ink.globalCompositeOperation = 'destination-over'; ink.drawImage(o, 0, 0); ink.globalCompositeOperation = 'source-over';
+  noise(0.45, { bright: 7000, loud: 0.12 }); say('Outlined');
+};
+
+// ---------------------------------------------------------------- a name in graffiti letters. Also makes the tags of the gangs.
+const blend = (a, b, k) => '#' + [1, 3, 5].map((i) => Math.round(parseInt(a.slice(i, i + 2), 16) * (1 - k) + parseInt(b.slice(i, i + 2), 16) * k).toString(16).padStart(2, '0')).join('');
+const STYLES = { bubble: 'Bubble', sharp: 'Sharp', hand: 'One line' };
+function piece(text, style, main, line, halo) {
+  const F = 150, font = style === 'sharp' ? `700 ${F}px "Stardos Stencil", serif` : `400 ${F}px "Permanent Marker", cursive`, m = sheet(1, 1).getContext('2d'); m.font = font;
+  const wob = (i, k) => Math.sin(i * 12.9 + k * 78.2 + text.length) , chars = [...text], gap = style === 'bubble' ? 1.1 : style === 'sharp' ? 0.98 : 0.9;
+  let x = F * 0.55; const at = chars.map((ch, i) => { const w = ch === ' ' ? F * 0.3 : m.measureText(ch).width * gap, big = style === 'hand' ? 1 : i === 0 || i === chars.length - 1 ? 1.16 : 1 + wob(i, 1) * 0.07, o = { ch, x: x + w * big / 2, y: F * 1.14 + wob(i, 2) * F * (style === 'hand' ? 0.02 : 0.06), turn: wob(i, 3) * (style === 'hand' ? 0.03 : 0.11), big }; x += w * big; return o; });
+  const cv = sheet(x + F * 0.6, F * 2), g = cv.getContext('2d'); g.font = font; g.textAlign = 'center'; g.textBaseline = 'middle'; g.lineJoin = style === 'sharp' ? 'miter' : 'round'; g.miterLimit = 3; g.lineCap = 'round';
+  if (style === 'sharp') g.transform(1, 0, -0.16, 1, F * 0.16, 0);
+  if (style === 'hand') { g.translate(0, F * 0.14); g.rotate(-0.045); }
+  const each = (draw, dx = 0, dy = 0) => at.forEach((o) => { if (o.ch === ' ') return; g.save(); g.translate(o.x + dx, o.y + dy); g.rotate(o.turn); g.scale(o.big, o.big * (style === 'sharp' ? 1.2 : 1)); draw(o.ch); g.restore(); });
+  const fat = (hex, w) => (ch) => { g.strokeStyle = g.fillStyle = hex; g.lineWidth = w * F; g.strokeText(ch, 0, 0); g.fillText(ch, 0, 0); };
+  const fade = g.createLinearGradient(0, -F * 0.5, 0, F * 0.5); fade.addColorStop(0, blend(main, '#ffffff', 0.5)); fade.addColorStop(0.5, main); fade.addColorStop(1, blend(main, '#000000', 0.28));
+  if (style === 'hand') {
+    each(fat(main, 0.035));
+    const end = x - F * 0.1; g.strokeStyle = main; g.lineWidth = F * 0.085; g.beginPath(); g.moveTo(F * 0.35, F * 1.78); g.quadraticCurveTo(end * 0.6, F * 1.5, end, F * 1.68); g.quadraticCurveTo(end * 0.75, F * 1.64, end * 0.55, F * 1.84); g.stroke();
+  } else {
+    const B = style === 'bubble' ? 0.115 : 0.06, deep = style === 'bubble' ? 11 : 15;
+    each(fat(halo, B + 0.34)); each(fat(halo, B + 0.34), 9, deep);
+    for (let d = deep; d > 0; d -= 1.5) each(fat(blend(line, '#000000', 0.25), B + 0.13), d * 0.6, d);
+    each((ch) => { fat(line, B + 0.14)(ch); fat(fade, B)(ch); });
+    each((ch) => { g.save(); g.strokeStyle = '#ffffff'; g.globalAlpha = 0.9; g.lineWidth = F * 0.022; g.setLineDash([F * 0.16, F * 0.5]); g.translate(-F * 0.03, -F * 0.035); g.strokeText(ch, 0, 0); g.restore(); });
+  }
+  g.fillStyle = style === 'hand' ? main : halo;
+  for (let i = 0; i < 170; i++) { g.globalAlpha = rnd(0.25, 0.8); g.beginPath(); g.arc(rnd(F * 0.25, x), rnd(F * 0.3, F * 1.85), rnd(0.5, 1.9), 0, TAU); g.fill(); }   // mist of the can
+  g.globalAlpha = 1; for (let i = 0; i < 3; i++) { const o = pick(at), h = rnd(0.1, 0.3) * F; g.strokeStyle = style === 'hand' ? main : line; g.lineWidth = rnd(4, 7); g.beginPath(); g.moveTo(o.x + rnd(-20, 20), o.y + F * 0.45); g.lineTo(o.x, o.y + F * 0.45 + h); }
+  return trim(cv);
+}
+function trim(cv) {   // cut to what is painted; null when there is nothing
+  const k = 4, s = sheet(cv.width / k, cv.height / k), g = s.getContext('2d', { willReadFrequently: true }); g.drawImage(cv, 0, 0, s.width, s.height);
+  const d = g.getImageData(0, 0, s.width, s.height).data; let [l, t, r, b] = [1e9, 1e9, -1, -1];
+  for (let y = 0; y < s.height; y++) for (let x = 0; x < s.width; x++) if (d[(y * s.width + x) * 4 + 3] > 70) { l = Math.min(l, x); r = Math.max(r, x); t = Math.min(t, y); b = Math.max(b, y); }
+  if (r < 0) return null;
+  const o = sheet((r - l + 3) * k, (b - t + 3) * k); o.getContext('2d').drawImage(cv, -(l - 1) * k, -(t - 1) * k); return o;
+}
+// a mask that fills from left to right like a hand going up and down. Used for names on the wall and for tags on the street.
+function sweep(cv) {
+  const k = 0.35, m = sheet(cv.width * k, cv.height * k), g = m.getContext('2d'), out = sheet(cv.width, cv.height), o = out.getContext('2d'), r = Math.max(m.height * 0.36, 8), turns = clamp(Math.round(m.width / r * 0.75), 2, 14); let done = 0;
+  const high = (p) => 0.5 - 0.5 * Math.cos(p * turns * Math.PI);
+  return (p) => {
+    for (; done <= p; done += 0.006) { const x = -r + done * (m.width + r * 2), y = high(done) * m.height, f = g.createRadialGradient(x, y, 0, x, y, r * 1.5); f.addColorStop(0, '#000f'); f.addColorStop(0.55, '#000c'); f.addColorStop(1, '#0000'); g.fillStyle = f; g.fillRect(x - r * 1.5, y - r * 1.5, r * 3, r * 3); }
+    o.globalCompositeOperation = 'copy'; o.drawImage(cv, 0, 0); if (p < 1) { o.globalCompositeOperation = 'destination-in'; o.drawImage(m, 0, 0, cv.width, cv.height); }
+    return { cv: out, head: [clamp((-r + p * (m.width + r * 2)) / m.width, 0, 1), high(p)] };
+  };
+}
+const partner = (hex) => (hex === CANS[6][1] ? [CANS[5][1], CANS[0][1]] : [CANS[6][1], hex === CANS[5][1] ? CANS[0][1] : CANS[5][1]]);   // line and halo for a fill
+async function throwUp(text, style) {
+  await document.fonts.load('40px "Permanent Marker"').catch(() => {});
+  const p = piece(text, style, CANS[colour][1], ...partner(CANS[colour][1])); if (!p) return;
+  busy = true; keep(); const base = copy(wall), k = Math.min($('brick').clientWidth * DPR * 0.93 / p.width, $('brick').clientHeight * DPR * 0.5 / p.height), w = p.width * k, h = p.height * k, x = (wall.width - w) / 2, y = (wall.height - h) * 0.46, small = sheet(w, h);
+  small.getContext('2d').drawImage(p, 0, 0, w, h); const run = sweep(small); $('hint').classList.add('gone'); $('flying').classList.add('on');
+  await frames(1100, (q) => { const s = run(q); ink.globalAlpha = 1; ink.clearRect(0, 0, wall.width, wall.height); ink.drawImage(base, 0, 0); ink.drawImage(s.cv, x, y); fly((x + s.head[0] * w) / DPR, (y + s.head[1] * h) / DPR); hiss.on(1, 1 + Math.abs(Math.sin(q * 30))); });
+  hiss.off(); $('flying').classList.remove('on'); mark(); busy = false; say('Now spray over it');
+}
+function dialog(html) { const d = document.createElement('dialog'); d.className = 'card'; d.innerHTML = html; document.body.append(d); d.showModal(); d.onclose = () => d.remove(); return d; }
+let lastName = '', lastStyle = 'bubble';
+$('name').onclick = async () => {
+  if (busy || hand) return; if (stencil) { say('Peel it off first'); return; }
+  const d = dialog(`<span class="stamp">Your name</span><label>Up to 8 letters. Your can gives the colour.<input maxlength="8" autocomplete="off" autocapitalize="characters" spellcheck="false" aria-label="Name"></label><div id="styles">${Object.entries(STYLES).map(([k, v]) => `<button type="button" data-s="${k}" aria-label="${v}"><canvas width="640" height="156"></canvas></button>`).join('')}</div><div class="row"><button class="btn no" type="button">Not now</button><button class="btn go" type="button">Spray it</button></div>`);
+  const input = d.querySelector('input'), picks = [...d.querySelectorAll('[data-s]')], read = () => input.value.toUpperCase().replace(/[^A-Z0-9 !?&-]/g, '').trim();
+  const show = () => { for (const b of picks) { b.setAttribute('aria-pressed', b.dataset.s === lastStyle); const cv = b.firstChild, g = cv.getContext('2d'), p = piece(read() || 'NAME', b.dataset.s, CANS[colour][1], ...partner(CANS[colour][1])); g.clearRect(0, 0, 640, 156); if (p) { const k = Math.min(610 / p.width, 150 / p.height); g.drawImage(p, 320 - p.width * k / 2, 78 - p.height * k / 2, p.width * k, p.height * k); } } d.querySelector('.go').disabled = !read(); };
+  input.value = lastName; input.oninput = show; picks.forEach((b) => (b.onclick = () => { lastStyle = b.dataset.s; show(); })); d.querySelector('.no').onclick = () => d.close();
+  const go = () => { lastName = read(); if (!lastName) return; d.close(); throwUp(lastName, lastStyle); }; d.querySelector('.go').onclick = go; input.onkeydown = (e) => { if (e.key === 'Enter') go(); };
+  await document.fonts.load('40px "Permanent Marker"').catch(() => {}); show();
+};
+
+// ---------------------------------------------------------------- stencils: a piece of cardboard with a hole. Spray over it, peel it off.
+const SHAPES = {   // in a box of 100
+  Crown: 'M6 80 2 30l22 20L36 12l14 32 14-32 12 38 22-20-4 50zM6 86h88v9H6z',
+  Spade: 'M50 3C62 24 94 40 94 62c0 21-26 27-38 11 1 12 6 19 14 24H30c8-5 13-12 14-24C32 89 6 83 6 62 6 40 38 24 50 3z',
+  Bolt: 'M62 2 16 56h28L34 98l50-58H54z',
+  Diamond: 'M26 12h48l22 26H4zM4 43h28l16 50zM37 43h26L50 93zM68 43h28L52 93z',
+  Star: 'M50 3l14 31 34 4-25 23 7 34-30-17-30 17 7-34L2 38l34-4z',
+  Flame: 'M52 2c4 20 32 34 32 62 0 20-15 34-34 34S16 85 16 66c0-14 8-22 14-32 2 9 5 13 11 15C39 32 42 14 52 2zM50 90c10 0 15-7 15-15 0-10-9-14-12-24-5 10-18 14-18 26 0 8 6 13 15 13z',
+};
+const kraft = new Image(); kraft.src = '../paper/kraft.webp';
+function cutBoard() {
+  const s = stencil, cw = boardCv.width, ch = boardCv.height, vw = $('brick').clientWidth * DPR, vh = $('brick').clientHeight * DPR, side = Math.min(vw * 0.66, vh * 0.72), g = boardInk, cx = cw / 2, cy = ch / 2, bw = vw * 0.9, bh = Math.min(vh * 0.92, side * 1.3);
+  const hole = (c) => { c.save(); c.translate(cx, cy); c.rotate(-0.03); if (s.letter) { c.font = `700 ${side * 1.35}px "Stardos Stencil", serif`; c.textAlign = 'center'; c.textBaseline = 'alphabetic'; const m = c.measureText(s.letter), k = Math.min(1, side * 1.15 / m.width); c.scale(k, k); c.fillText(s.letter, 0, (m.actualBoundingBoxAscent - m.actualBoundingBoxDescent) / 2); } else { c.scale(side / 100, side / 100); c.translate(-50, -50); c.fill(new Path2D(s.path), 'evenodd'); } c.restore(); };
+  const card = (c) => { c.save(); c.translate(cx, cy); c.rotate(-0.03); c.fillRect(-bw / 2, -bh / 2, bw, bh); c.restore(); };
+  s.cut = sheet(cw, ch); const k = s.cut.getContext('2d'); card(k); k.globalCompositeOperation = 'destination-out'; hole(k);   // only the shape: this one may touch the paint
+  boardCv.classList.remove('peel'); g.globalCompositeOperation = 'source-over'; g.globalAlpha = 1; g.clearRect(0, 0, cw, ch);
+  const face = copy(s.cut), f = face.getContext('2d'); f.globalCompositeOperation = 'source-in'; f.fillStyle = kraft.naturalWidth ? f.createPattern(kraft, 'repeat') : '#bd985c'; f.fillRect(0, 0, cw, ch);
+  g.shadowColor = '#000c'; g.shadowBlur = 7 * DPR; g.shadowOffsetY = 4 * DPR; g.drawImage(face, 0, 0); g.shadowColor = 'transparent'; g.globalCompositeOperation = 'source-atop'; g.fillStyle = '#0003'; g.drawImage(face, 0, 0);
+  g.globalCompositeOperation = 'source-over'; for (const [x, y, a] of [[-1, -1, -0.8], [1, -1, 0.7], [-1, 1, 0.7], [1, 1, -0.75]]) { g.save(); g.translate(cx + x * bw * 0.475, cy + y * bh * 0.47); g.rotate(a); g.fillStyle = '#e0cd96d8'; g.fillRect(-30 * DPR, -9 * DPR, 60 * DPR, 18 * DPR); g.restore(); }
+  g.globalCompositeOperation = 'source-atop';   // from now on paint stays on the cardboard
+}
+function startStencil(s) {
+  keep(); stencil = { ...s, from: past.length, before: copy(wall) }; cutBoard(); mark(painted); $('putUp').textContent = 'Peel it off'; $('putUp').disabled = false; noise(0.12, { bright: 2600, loud: 0.15 }); say('Fill the hole, then peel');
+}
+async function peel() {
+  const s = stencil, old = s.before, before = past[s.from - 1]; busy = true; drips = [];
+  const was = past.length > s.from; past.length = s.from; stencil = null;
+  // under the cardboard the wall is as it was; in the hole and next to the card the new paint stays
+  if (was) { const k = old.getContext('2d'); k.globalCompositeOperation = 'destination-in'; k.drawImage(s.cut, 0, 0); ink.globalAlpha = 1; ink.globalCompositeOperation = 'destination-out'; ink.drawImage(s.cut, 0, 0); ink.globalCompositeOperation = 'lighter'; ink.drawImage(old, 0, 0); ink.globalCompositeOperation = 'source-over'; } else past.pop();
+  noise(0.4, { bright: 3800, loud: 0.22 }); tone(180, 0.35, { to: 520, wave: 'sawtooth', loud: 0.02 }); boardCv.classList.add('peel'); await wait(520); boardInk.globalCompositeOperation = 'source-over'; boardInk.clearRect(0, 0, boardCv.width, boardCv.height);
+  $('putUp').textContent = 'Put it up'; mark(before.painted || was); busy = false; if (was) say('Clean edges');
+}
+$('stencil').onclick = async () => {
+  if (busy || hand) return; if (stencil) { peel(); return; }
+  const d = dialog(`<span class="stamp">Stencils</span><div id="shapes">${Object.entries(SHAPES).map(([n, p]) => `<button type="button" data-n="${n}"><svg viewBox="0 0 100 100"><path fill-rule="evenodd" d="${p}"/></svg>${n}</button>`).join('')}</div><div class="two"><label>One letter<input maxlength="1" autocomplete="off" autocapitalize="characters" aria-label="One letter"></label><button class="btn cut" type="button" disabled>Cut the letter</button></div><button class="btn no" type="button">Not now</button>`);
+  d.querySelectorAll('[data-n]').forEach((b) => (b.onclick = () => { d.close(); startStencil({ path: SHAPES[b.dataset.n] }); })); const i = d.querySelector('input'), c = d.querySelector('.cut'), l = () => i.value.toUpperCase().replace(/[^A-Z0-9&$!?]/g, '');
+  i.oninput = () => (c.disabled = !l()); c.onclick = async () => { d.close(); await document.fonts.load('700 40px "Stardos Stencil"').catch(() => {}); startStencil({ letter: l() }); }; d.querySelector('.no').onclick = () => d.close();
+};
+
+// ---------------------------------------------------------------- the street. Sizes are the map's own: 32 by 16 to a tile, pictures four times as big (map/block.js)
+const iso = (x, y, z = 0) => [(x - y) * 32, -(x + y) * 16 - z], pics = {};
+const need = ['road-x', 'road-y', 'road-corner', 'yard', 'trap-6', 'front-5', 'street-wall-x-2', 'street-wall-y-2', 'street-car-grey-x', 'street-car-black-x', 'street-car-purple-y', 'street-lamp-x', 'street-lamp-y', 'street-hood-fire', 'street-hood-hydrant', 'street-junk-tires', 'street-junk-weeds', 'crew-1', 'garage-3', 'barber-3', 'stash-3', ...['D3', 'C2', 'N2', 'E1'].flatMap((n) => [`city-${n}`, `city-${n}-glow`])];
+const load = (name, src) => new Promise((done) => { const i = new Image(); i.onload = () => { pics[name] = i; done(); }; i.onerror = done; i.src = src; });
+const loaded = Promise.all([...need.map((n) => load(n, `${ART}${n}.webp`)), load('bricks', 'art/tag-wall.webp'), load('light', 'art/tag-relief.webp')]);
+const put = (c, name, [x, y], s = 1) => { const p = pics[name]; if (p) c.drawImage(p, x - p.width / 8 * s, y + 16 * s - p.height / 4 * s, p.width / 4 * s, p.height / 4 * s); };
+const poly = (c, pts, f) => { c.beginPath(); pts.forEach((p) => c.lineTo(...p)); c.closePath(); c.fillStyle = f; c.fill(); };
+const glows = {};
+function glow(c, x, y, r, hex, a = 1, flat = 1) {
+  const g = glows[hex] ??= (() => { const s = sheet(128, 128), k = s.getContext('2d'), f = k.createRadialGradient(64, 64, 0, 64, 64, 64); f.addColorStop(0, hex); f.addColorStop(0.4, hex + '55'); f.addColorStop(1, hex + '00'); k.fillStyle = f; k.fillRect(0, 0, 128, 128); return s; })();
+  c.save(); c.globalCompositeOperation = 'lighter'; c.globalAlpha = a; c.drawImage(g, x - r, y - r * flat, r * 2, r * 2 * flat); c.restore();
+}
+// A face is a flat side of something: its top left corner on the map, its size, and how much it falls (+) or climbs (-) per step to the right.
+// box is the part of it where a tag fits. look(c) draws what the surface does to paint, in the face's own flat space.
+const flat = (c, f) => c.transform(1, f.m, 0, 1, f.x, f.y);
+function faceOf(name, at, s, tl, w, h, m, box = [0.02, 0.05, 0.96, 0.9]) {   // a side measured in the picture's own pixels
+  const p = pics[name]; if (!p) return null;
+  const k = s / 4, ox = at[0] - p.width / 2 * k, oy = at[1] + 16 * s - p.height * k, f = { x: ox + tl[0] * k, y: oy + tl[1] * k, w: w * k, h: h * k, m, box };
+  f.look = (c) => { c.globalCompositeOperation = 'hard-light'; c.globalAlpha = 0.72; c.save(); c.transform(1, -m, 0, 1, -f.x, -f.y + m * f.x); c.drawImage(p, ox, oy, p.width * k, p.height * k); c.restore(); };
+  return f;
+}
+const COURSE = 58;   // one picture of the brick wall covers this much of a long wall
+function tiles(c, pic, f) { const p = pics[pic]; if (!p) return; const ph = f.h / COURSE * p.width * 0.816; for (let i = 0; i * COURSE < f.w; i++) { const w = Math.min(COURSE, f.w - i * COURSE); c.save(); c.translate(i * COURSE, 0); if (i % 2) { c.translate(COURSE, 0); c.scale(-1, 1); c.drawImage(p, p.width * (1 - w / COURSE), 20, p.width * w / COURSE, ph, COURSE - w, 0, w, f.h); } else c.drawImage(p, 0, 20, p.width * w / COURSE, ph, 0, 0, w, f.h); c.restore(); } }
+const TALL = 2.4;   // the walls here are 2.4 times the map's: a wall worth painting
+function longWall(c, way, at, n) {   // n pieces; gives its face. Our own bricks go over the picture's, so it is the same wall you just sprayed
+  const k = TALL / 4, x = way === 'x';
+  for (let i = n - 1; i >= 0; i--) put(c, `street-wall-${way}-2`, iso(at[0] + (x ? i * TALL : 0), at[1] + (x ? 0 : i * TALL)), TALL);
+  const [bx, by] = iso(...at), w = (128 * n + 3) * k, left = x ? 164 - 160 : 156 - 160 - 128 * n, f = { x: bx + left * k, y: by + ((x ? 189 : 189 - 64 * n) - 256) * k, w, h: 70 * k, m: x ? -0.5 : 0.5, box: [0.04, 0.05, 0.92, 0.9] };
+  c.save(); flat(c, f); c.beginPath(); c.rect(0, 0, f.w, f.h); c.clip(); tiles(c, 'bricks', f); c.fillStyle = x ? '#0a081028' : '#1c2a4a22'; c.fillRect(0, 0, f.w, f.h); const g = c.createLinearGradient(0, 0, 0, f.h); g.addColorStop(0, '#0009'); g.addColorStop(0.12, '#0000'); g.addColorStop(0.75, '#0000'); g.addColorStop(1, '#0008'); c.fillStyle = g; c.fillRect(0, 0, f.w, f.h); c.restore();
+  f.look = (c) => { c.globalCompositeOperation = 'source-over'; c.globalAlpha = 0.8; tiles(c, 'light', f); };
+  return f;
+}
+function decal(face, tag) {   // the tag as it sits on that face: a smaller face of its own, and its picture in flat space
+  const size = (o) => { const [, , bw, bh] = o.box, q = tag.width / tag.height * 0.816, h = Math.min(bh * o.h, bw * o.w / q), w = Math.min(bw * o.w, h * q * 1.25); return [w, h]; };   // seen from the side a wall is 0.816 times as wide as it is high. A narrow tag may be pulled a quarter wider: it fills the wall
+  if (face.alt && size(face.alt)[0] * size(face.alt)[1] > size(face)[0] * size(face)[1]) face = face.alt;
+  const [u, v, bw, bh] = face.box, [w, h] = size(face);
+  const dx = (u + bw / 2) * face.w - w / 2, dy = (v + bh / 2) * face.h - h / 2, f = { x: face.x + dx, y: face.y + dy + face.m * dx, w, h, m: face.m };
+  const R = clamp(560 / w, 6, 24), cv = sheet(w * R, h * R), g = cv.getContext('2d'); g.imageSmoothingQuality = 'high'; g.drawImage(tag, 0, 0, cv.width, cv.height);
+  const mask = copy(cv); if (face.look) { g.save(); g.scale(R, R); g.translate(-dx, -dy); face.look(g); g.restore(); }
+  g.globalAlpha = 1; g.globalCompositeOperation = 'destination-in'; g.drawImage(mask, 0, 0); return { f, cv };
+}
+const onFace = (c, f, cv) => { c.save(); flat(c, f); c.imageSmoothingQuality = 'high'; c.drawImage(cv, 0, 0, f.w, f.h); c.restore(); };
+function veiled(name, neon) {   // a city block behind: dark, with its signs in a colour (as on the map)
+  const p = pics[name], s = pics[name + '-glow']; if (!p || !s) return null;
+  const a = sheet(p.width, p.height), g = a.getContext('2d'); g.drawImage(p, 0, 0); g.globalCompositeOperation = 'source-atop'; g.fillStyle = '#0e101488'; g.fillRect(0, 0, a.width, a.height); g.globalAlpha = 0.55; g.drawImage(tinted(s, neon), 0, 0); return a;
+}
+function street4(c, far) { for (let i = far; i >= 0; i--) { put(c, 'road-x', iso(i * 5 + 0.6875, -4.3125)); put(c, 'road-y', iso(-4.3125, i * 5 + 0.6875)); } put(c, 'road-corner', iso(-4.0625, -4.0625)); }
+function soil(c, pts) { const s = pics.yard ? c.createPattern(pics.yard, 'repeat') : '#3a3530'; s.setTransform?.(new DOMMatrix([0.25, -0.125, 0.25, 0.125, 0, 0])); poly(c, pts, s); poly(c, pts, '#0a0b0f55'); }
+
+const LAND = { x: -250, y: -455, w: 500, h: 560, k: 4 };   // the part of the map that is drawn once, and how sharp
+const LAMPS = [[iso(1.5, -0.5), 1], [iso(-0.5, 1.6), -1], [iso(6.6, -0.5), 1], [iso(-0.5, 6.6), -1]];
+let town = null, billboard = null, faces = [], ups = [], cam = null, spraying = null, mist = [], passing = null;
+const WIDE = () => ({ x: 17, y: -138, z: Math.max(street.width / 322, (street.height - ($('strip').offsetHeight + 12) * DPR) / 545) });
+function buildTown() {
+  town = sheet(LAND.w * LAND.k, LAND.h * LAND.k); const c = town.getContext('2d'); c.scale(LAND.k, LAND.k); c.translate(-LAND.x, -LAND.y); c.imageSmoothingQuality = 'high';
+  const sky = c.createLinearGradient(0, LAND.y, 0, 60); sky.addColorStop(0, '#0b1220'); sky.addColorStop(0.45, '#241d2c'); sky.addColorStop(1, '#0e1014'); c.fillStyle = sky; c.fillRect(LAND.x, LAND.y, LAND.w, LAND.h);
+  soil(c, [iso(-16, -4), iso(16, -4), iso(16, -20), iso(-16, -20)]); soil(c, [iso(-4, -16), iso(-4, 16), iso(-20, 16), iso(-20, -16)]); street4(c, 3); soil(c, [iso(0, 0), iso(16, 0), iso(16, 16), iso(0, 16)]);
+  for (const [n, neon, x, y] of [['N2', '#3d8f8a', 11.6, 11.6], ['C2', '#c78a4a', 11.7, 6.2], ['D3', '#3f7fb5', 6.2, 11.7], ['E1', '#3d8f8a', 11.7, 0.5], ['N2', '#c78a4a', 0.5, 11.7], ['E1', '#b5487d', 6.3, 6.3], ['D3', '#c78a4a', 6.3, 0.7], ['C2', '#3f7fb5', 0.7, 6.3]]) { const a = veiled('city-' + n, neon), k = 5 / 6, [px, py] = iso(x, y); if (a) c.drawImage(a, px - a.width * k / 2, py + 16 * k * 3 - a.height * k, a.width * k, a.height * k); }
+  const trapAt = iso(2.75, 2.75), washAt = iso(0.05, 0.05), carAt = iso(1.35, -1.75), postAt = iso(5.6, 1.3);
+  for (const [[x, y]] of LAMPS) glow(c, x, y, 105, '#ffb55a', 0.42, 0.5);
+  put(c, 'street-junk-tires', iso(4.6, 1.1), 1.1); put(c, 'street-junk-weeds', iso(0.6, 4.9), 1.2);
+  put(c, 'trap-6', trapAt); const house = faceOf('trap-6', trapAt, 1, [628, 452], 110, 48, -0.5, [0, 0, 1, 1]); if (house) house.alt = faceOf('trap-6', trapAt, 1, [646, 419], 68, 76, -0.5, [0, 0, 1, 1]);   // low and long between roof and windows, or high under the roof
+  // the billboard: street-board.webp, redrawn wider and in clean lines, because the camera comes very close
+  const [qx, qy] = postAt, board = { x: qx - 36, y: qy - 50, w: 78, h: 43, m: -0.5, box: [0.04, 0.06, 0.92, 0.88] }, post = c.createLinearGradient(qx - 4, 0, qx + 5, 0); post.addColorStop(0, '#3a4152'); post.addColorStop(0.45, '#262b38'); post.addColorStop(0.5, '#12141a'); post.addColorStop(1, '#1b1e27');
+  glow(c, qx, qy, 40, '#ffe9b8', 0.18, 0.5); poly(c, [[qx - 12, qy - 2], [qx, qy - 8], [qx + 12, qy - 2], [qx, qy + 4]], '#20242f'); c.fillStyle = post; c.fillRect(qx - 4, qy - 42, 9, 41);
+  const bx = board.x - 2, by = board.y - 1, ex = bx + board.w + 4, ey = by - (board.w + 4) / 2, bh = board.h + 4; poly(c, [[bx, by], [bx - 8, by - 4], [bx - 8, by - 4 + bh], [bx, by + bh]], '#2b3244'); poly(c, [[bx, by], [bx - 8, by - 4], [ex - 8, ey - 4], [ex, ey]], '#3b435a');
+  c.save(); flat(c, board); c.fillStyle = '#15171b'; c.fillRect(-2, -2, board.w + 4, bh); const paper = c.createLinearGradient(0, 0, board.w, board.h); paper.addColorStop(0, '#f2e9d4'); paper.addColorStop(1, '#cdc2a8'); c.fillStyle = paper; c.fillRect(0, 0, board.w, board.h); c.strokeStyle = '#0002'; c.lineWidth = 0.25; for (let i = 1; i < 5; i++) { c.beginPath(); c.moveTo(board.w * i / 5, 0); c.lineTo(board.w * i / 5, board.h); c.stroke(); }
+  c.fillStyle = '#1f355740'; c.textAlign = 'center'; c.font = '700 15px "Stardos Stencil", serif'; c.fillText('FOR RENT', board.w / 2, 25); c.restore();
+  board.look = (c) => { c.globalAlpha = 0.5; c.globalCompositeOperation = 'multiply'; c.fillStyle = '#d8cdb4'; c.fillRect(0, 0, board.w, board.h); };
+  const left = longWall(c, 'y', [0.2, 2.5], 1); put(c, 'front-5', washAt);
+  const wash = faceOf('front-5', washAt, 1, [95, 322], 119, 47, 0.5, [0.02, 0.02, 0.96, 0.96]), right = longWall(c, 'x', [2.5, 0.2], 1);
+  // the old tag on the Car Wash gets rolled over first, as it goes in real life
+  if (wash) { c.save(); flat(c, wash); c.globalAlpha = 0.93; c.fillStyle = '#56657a'; c.beginPath(); for (const [x, y, w, h] of [[-0.300, 1, 9.800, 11.800], [8, 0.6, 10, 13], [16, 1.300, 9.500, 11.600], [3, 8, 20, 4]]) c.roundRect(x, y, w, h, 0.5); c.fill(); c.restore(); }
+  put(c, 'street-hood-hydrant', iso(5.6, -0.7), 1.2); put(c, 'street-hood-fire', iso(-0.62, -0.62), 1.1);
+  for (const [at, side] of LAMPS) put(c, side > 0 ? 'street-lamp-x' : 'street-lamp-y', at, 1.6);
+  put(c, 'street-car-purple-y', iso(-1.6, 4.4), 1.25); put(c, 'street-car-grey-x', carAt, 1.55); const car = faceOf('street-car-grey-x', carAt, 1.55, [141, 146], 51, 30, -0.5, [0, 0, 1, 1]);
+  const dark = c.createLinearGradient(0, 25, 0, 105); dark.addColorStop(0, '#0e101400'); dark.addColorStop(1, '#0e1014'); c.fillStyle = dark; c.fillRect(LAND.x, 25, LAND.w, 90);
+  faces = [
+    { f: right, line: 'The long wall. Everybody who drives by has to read it.', man: 1 },
+    { f: wash, line: 'The Car Wash. It said something else before. Nobody will miss it.', man: 1 },
+    { f: left, line: 'Round the corner. Now they see you coming from both sides.', man: 1 },
+    { f: house, line: 'Your own Trap House. Now the mailman knows too.' },
+    { f: board, line: 'The billboard. Somebody else is still paying for it.', board: true },
+    { f: car, line: 'Your ride. A wall that moves.', man: 0.95 }].filter((o) => o.f);   // a picture that did not load is a wall less
+  billboard = faces.find((o) => o.board).f;
+}
+const street = $('street'), sc = street.getContext('2d');
+function fit(cv) { const w = Math.round(cv.clientWidth * DPR), h = Math.round(cv.clientHeight * DPR); if (w && (cv.width !== w || cv.height !== h)) { cv.width = w; cv.height = h; } }
+const closeUp = (f) => ({ x: f.x + f.w / 2, y: f.y + f.h / 2 + f.m * f.w / 2, z: Math.min(street.width * 0.8 / f.w, street.height * 0.34 / f.h, 7.5 * DPR) });
+let streetLast = 0;
+function drawStreet(t) {
+  const start = performance.now(), dt = Math.min(50, t - streetLast); streetLast = t; fit(street);
+  const c = sc, want = cam.to(), e = still ? 1 : 1 - Math.exp(-dt / 210); cam.x += (want.x - cam.x) * e; cam.y += (want.y - cam.y) * e; cam.z *= (want.z / cam.z) ** e;
+  // the paper strip covers the bottom, so the middle of the view sits higher. The view never leaves the drawn land.
+  const free = street.height - ($('strip').offsetHeight + 12) * DPR, hw = street.width / 2 / cam.z, up = free / 2 / cam.z, x = clamp(cam.x, LAND.x + hw, LAND.x + LAND.w - hw), y = Math.max(cam.y, LAND.y + up), z = cam.z;
+  c.setTransform(1, 0, 0, 1, 0, 0); c.fillStyle = '#0e1014'; c.fillRect(0, 0, street.width, street.height); c.setTransform(z, 0, 0, z, street.width / 2 - x * z, free / 2 - y * z);
+  const k = LAND.k, sx = Math.max(0, x - hw - LAND.x), sy = Math.max(0, y - up - LAND.y), sw = Math.min(LAND.w - sx, hw * 2), sh = Math.min(LAND.h - sy, street.height / z); c.drawImage(town, sx * k, sy * k, sw * k, sh * k, LAND.x + sx, LAND.y + sy, sw, sh);
+  for (const u of ups) onFace(c, u.f, u.cv);
+  if (rival?.on) onFace(c, rival.d.f, rival.d.cv);
+  if (spraying) onFace(c, spraying.d.f, spraying.now);
+  // lamp light falls on the walls and on the paint
+  const buzz = still ? 1 : 0.94 + 0.06 * Math.sin(t / 90) * Math.sin(t / 37), bad = !still && Math.sin(t / 700) * Math.sin(t / 61) > 0.72 ? 0.45 : 1;
+  LAMPS.forEach(([[lx, ly], side], i) => { const hx = lx + side * 13, hy = ly - 56, a = i === 1 ? buzz * bad : buzz; glow(c, hx, hy, 9, '#fff0c9', a); glow(c, hx, hy + 14, 62, '#ffb55a', 0.34 * a); });
+  const f = billboard; glow(c, f.x + f.w / 2, f.y + f.h / 2 - f.w / 4, 66, '#ffe9b8', 0.2);
+  if (!still) glow(c, ...[iso(-0.62, -0.62)[0], iso(-0.62, -0.62)[1] - 16], 26 + Math.sin(t / 70) * 3, '#ff7a2a', 0.6);
+  // somebody drives by
+  if (!still) { passing ??= { d: 13, v: 0.0034 }; passing.d -= passing.v * dt; if (passing.d < -9) passing = { d: rnd(14, 22), v: rnd(0.003, 0.005) }; const p = iso(passing.d, -3.1); if (passing.d > -3.4) { glow(c, p[0] - 34, p[1] + 12, 34, '#ffe2a8', 0.5, 0.5); put(c, 'street-car-black-x', p, 1.25); } }
+  if (spraying?.man && pics['crew-1']) { const { d, wall: o, head } = spraying, px = d.f.x + clamp(head[0], 0.1, 0.9) * d.f.w, py = o.y + o.h + o.m * (px - o.x), s = spraying.man, right = o.m < 0, step = Math.floor(t / 130) % 8; c.drawImage(pics['crew-1'], step * 112, (right ? 2 : 0) * 112, 112, 112, px - 14 * s + (right ? 13 : -13) * s, py + 7 * s - 23 * s, 28 * s, 28 * s); }
+  for (const m of mist) { m.age += dt; m.x += m.vx * dt; m.y += m.vy * dt; c.globalAlpha = Math.max(0, 0.2 * (1 - m.age / 650)); c.fillStyle = m.c; c.beginPath(); c.arc(m.x, m.y, m.r * (1 + m.age * 0.004), 0, TAU); c.fill(); }
+  c.globalAlpha = 1; mist = mist.filter((m) => m.age < 650);
+  const shade = c.createRadialGradient(x, y, up * 0.7, x, y, up * 1.9); shade.addColorStop(0, '#0000'); shade.addColorStop(1, '#000b'); c.fillStyle = shade; c.fillRect(x - hw, y - up, hw * 2, street.height / z);
+  seen(perf.street, start);
+}
+function streetLoop(t) { if (phone.dataset.view !== 'street') return; drawStreet(t); requestAnimationFrame(streetLoop); }
+
+// over somebody else's name a writer first blocks out the ground, so the new one can be read
+function blocked(cv) { const pad = 26 * DPR, big = sheet(cv.width + pad * 2, cv.height + pad * 2), g = big.getContext('2d'); g.drawImage(cv, pad, pad); g.globalCompositeOperation = 'destination-over'; for (const r of [20, 11]) g.drawImage(ringOf(big, '#14131a', r), 0, 0); return big; }
+let tag = null, over = null, walls = 0, trip = 0, skip = false;
+function count(n) { walls = n; $('count').innerHTML = `Your name is on <b>${n}</b> wall${n === 1 ? '' : 's'}`; $('count').classList.remove('pop'); void $('count').offsetWidth; $('count').classList.add('pop'); }
+function view(name) { phone.dataset.view = name; $('head').textContent = { wall: 'Your Tag', street: 'Street', city: 'City', job: 'Sign it' }[name]; $('undo').hidden = $('wipe').hidden = name !== 'wall'; $('exit').hidden = !GAME || name !== 'wall'; $('count').hidden = name === 'wall' || name === 'job'; $('watch').hidden = name !== 'job'; hiss.off(); const e = $(name + 'View'); e.inert = true; setTimeout(() => { e.inert = false; }, 400); } // a double tap must not press what comes up under the finger
+const nap = (ms, hold) => (skip || (still && !hold) ? Promise.resolve() : new Promise((done) => { const until = performance.now() + ms; (function go() { skip || performance.now() > until ? done() : requestAnimationFrame(go); })(); }));
+async function putItUp() {
+  const mine = trip = trip + 1; await loaded; if (mine !== trip) return; tag = trim(wall); if (!tag) { mark(false); say('Spray something first'); return; }
+  over = blocked(tag);
+  if (GAME && !GAME.save(picture(tag))) { say('This picture does not fit. Try a smaller one'); return; }
+  if (!town) buildTown(); ups = []; robbed.clear(); tried.clear(); respect = 0; rival = null; comeBack.done = false; openStreet(); cam = { ...WIDE(), to: WIDE }; $('line').textContent = 'Three in the morning. Nobody is looking.'; await nap(900);
+  if (GAME) { await paintWalls(faces.length, mine); if (mine === trip) { rival = GAME.over ? asRival(GAME.over) : null; count(faces.length - (rival ? 1 : 0)); cam.to = WIDE; atHome(); $('city').classList.add('go'); $('anew').hidden = false; } return; }
+  await paintWalls(2, mine); if (mine !== trip) return;
+  cam.to = WIDE; $('line').textContent = 'Two of yours. Now a wall of the Bus Stop Bandits, simulated.'; await nap(1500, true); if (mine === trip) startJob(GANGS[0]);
+}
+async function restOfTown() {   // the reward after the first gang wall
+  const mine = trip; openStreet(); cam.to = WIDE; await paintWalls(faces.length, mine); if (mine !== trip) return;
+  cam.to = WIDE; atHome(); $('city').classList.add('go'); $('anew').hidden = false; for (const [i, n] of [196, 247, 294].entries()) tone(n, 0.5, { loud: 0.07, at: i * 0.07 });
+}
+let showFrom = 0;
+function openStreet() { skip = false; showFrom = performance.now(); view('street'); fit(street); count(ups.length + robbed.size); $('city').textContent = 'Skip'; $('city').classList.remove('go'); $('anew').hidden = true; requestAnimationFrame(streetLoop); }
+function skipShow() { if (performance.now() - showFrom > 500) skip = true; }   // the second tap of a double tap is not a wish to skip
+async function paintWalls(until, mine) {
+  const shades = [CANS[colour][1], '#ffffff'];
+  while (ups.length < until) {
+    const { f, line, man } = faces[ups.length], pace = ups.length ? 0.5 : 1;   // the first wall takes its time
+    const d = decal(f, tag), run = sweep(d.cv); $('line').textContent = line;
+    if (!skip && !still) { cam.to = () => closeUp(f); await nap(620 * pace); const first = run(0); spraying = { d, wall: f, now: first.cv, head: [0, 0.5], man: man === 1 ? (f.h < 15 ? 0.62 : 1.25) : man };
+      await new Promise((done) => { const from = performance.now(); (function go() { const q = skip ? 1 : Math.min(1, (performance.now() - from) / (950 * pace)), s = run(q); spraying.now = s.cv; spraying.head = s.head; hiss.on(0.9, 1 + Math.abs(Math.sin(q * 24)));
+        const p = d.f, mx = p.x + s.head[0] * p.w, my = p.y + s.head[1] * p.h + p.m * s.head[0] * p.w, u = p.h / 24; if (!skip) for (let i = 0; i < 5; i++) mist.push({ x: mx + rnd(-3, 3) * u, y: my + rnd(-3, 3) * u, vx: rnd(-0.008, 0.008) * u, vy: rnd(-0.012, 0.002) * u, r: rnd(0.15, 0.8) * u, age: 0, c: pick(shades) });
+        q < 1 ? requestAnimationFrame(go) : done(); })(); }); spraying = null; hiss.off(); }
+    if (mine !== trip) return;
+    ups.push(d); count(ups.length + robbed.size); tone(150, 0.09, { to: 70, wave: 'sine', loud: 0.2 }); await nap(430 * pace);
+  }
+}
+street.onclick = (e) => {   // closer to the wall you tap, and back
+  if (ups.length < faces.length) { skipShow(); return; }
+  if (cam.near) { cam.near = false; cam.to = WIDE; atHome(); return; }
+  const free = street.height - ($('strip').offsetHeight + 12) * DPR, x = (e.offsetX * DPR - street.width / 2) / cam.z + cam.x, y = (e.offsetY * DPR - free / 2) / cam.z + cam.y, far = ({ f }) => Math.hypot(clamp(x, f.x, f.x + f.w) - x, f.y + f.h / 2 + f.m * (clamp(x, f.x, f.x + f.w) - f.x) - y), near = [...faces].sort((a, b) => far(a) - far(b))[0];
+  cam.near = true; cam.to = () => closeUp(near.f); $('line').textContent = rival?.on && near.f === billboard ? `${rival.gang}, simulated. Nice letters. Wrong wall.` : near.line;
+};
+$('putUp').onclick = () => { if (busy || hand) return; stencil ? peel() : putItUp(); };
+$('city').onclick = () => { if (ups.length < faces.length) { skipShow(); return; } rival?.on ? startJob(rival) : GAME ? GAME.close() : openCity(); };
+const newTag = () => { trip++; skip = true; spraying = null; view('wall'); };
+$('anew').onclick = newTag; $('again').onclick = () => (rival?.on ? startJob(rival) : newTag());
+$('home').onclick = () => { view('street'); cam.near = false; cam.to = WIDE; atHome(); requestAnimationFrame(streetLoop); };
+function atHome() { $('line').textContent = rival?.on ? `${rival.gang}, simulated, has your billboard.` : 'Your street knows your name. Tap a wall to look closer.'; $('city').textContent = rival?.on ? 'Take it back' : GAME ? 'Back to the block' : 'Take the city'; }
+
+// ---------------------------------------------------------------- the city: three simulated gangs, each with their own tag on their own wall
+const GANGS = [
+  { id: 'bus', gang: 'Bus Stop Bandits', boss: 'Transfer', house: 'garage-3', level: 0, says: 'Doors are closing.', after: 'That was our good wall.', tag: ['LAST BUS', 'sharp', '#2fb8c9', '#14131a', '#e9e2cc'] },
+  { id: 'stoop', gang: 'The Stoop', boss: 'Lil Banister', house: 'barber-3', level: 1, says: 'The dog hears you.', after: 'Mine was spelled better.', tag: ['STOOP', 'bubble', '#9a5cff', '#14131a', '#ffc21a'] },
+  { id: 'low', gang: 'Low Tide', boss: 'Barnacle', house: 'stash-3', level: 2, says: 'Two lights. Good luck.', after: 'Salt takes that off. I hope.', tag: ['LOW TIDE', 'hand', '#a9e6d6', '#14131a', '#f6f3ea'] }];
+const robbed = new Set();
+function next() { const g = GANGS.find((g) => !robbed.has(g.id)); $('respect').textContent = respect; $('again').textContent = rival?.on ? 'Take it back' : 'New tag'; $('cityLine').textContent = rival?.on ? 'The Velvet Ledger, simulated, has your billboard.' : g ? 'Three simulated gangs. Rob one, then sign the wall.' : 'Three simulated gangs. Your name on every wall.'; for (const o of GANGS) o.b.querySelector('.rob').classList.toggle('now', o === g); $('again').classList.toggle('go', !g || !!rival?.on); }   // mustard is for the next thing to press
+for (const g of GANGS) {
+  const b = document.createElement('button'); b.type = 'button'; b.className = 'spot'; b.dataset.gang = g.id; b.setAttribute('aria-label', `Rob ${g.gang}, a simulated gang`);
+  b.innerHTML = `<canvas></canvas><span class="who"><img src="${ART}boss-${g.id}.webp" alt=""><span>${g.gang}<small>simulated</small><small class="says"></small></span></span><span class="rob">Rob</span><span class="stamp" hidden></span>`;
+  $('cityView').insertBefore(b, $('cityView').lastElementChild); g.b = b; g.cv = b.firstChild; b.onclick = () => rob(g);
+}
+function gangLand(g) {   // their corner, drawn once to fit the photo
+  fit(g.cv); const cv = sheet(g.cv.width, g.cv.height), c = cv.getContext('2d'), z = Math.max(cv.width / 205, cv.height / 124); g.set = (k) => k.setTransform(z, 0, 0, z, cv.width / 2 - (cv.width > cv.height * 2.2 ? 62 : 92) * z, cv.height * 0.5 + 76 * z);
+  c.fillStyle = '#131722'; c.fillRect(0, 0, cv.width, cv.height); g.set(c); c.imageSmoothingQuality = 'high'; street4(c, 2); soil(c, [iso(0, 0), iso(12, 0), iso(12, 12), iso(0, 12)]);
+  for (const [n, neon, x, y] of [['E1', '#b5487d', 6.4, 5.2], ['D3', '#3f7fb5', 7.4, 1.1], ['C2', '#c78a4a', 2.4, 6.4]]) { const a = veiled('city-' + n, neon), k = 5 / 6, [px, py] = iso(x, y); if (a) c.drawImage(a, px - a.width * k / 2, py + 16 * k * 3 - a.height * k, a.width * k, a.height * k); }
+  put(c, g.house, iso(0.1, 0.1)); g.f = longWall(c, 'x', [2.35, 0.1], 1); const l = iso(1.4, -0.5); put(c, 'street-lamp-x', l, 1.6); g.lamp = [l[0] + 13, l[1] - 56];
+  const d = decal(g.f, g.old ??= piece(...g.tag)); onFace(c, d.f, d.cv); g.back = cv;
+}
+function drawGang(g) { const c = g.cv.getContext('2d'); c.setTransform(1, 0, 0, 1, 0, 0); c.drawImage(g.back, 0, 0); g.set(c); if (g.mine) onFace(c, g.mine.f, g.mine.cv); glow(c, ...g.lamp, 9, '#fff0c9'); glow(c, g.lamp[0], g.lamp[1] + 14, 66, '#ffb55a', 0.36); }
+async function openCity() {
+  await document.fonts.load('40px "Permanent Marker"').catch(() => {}); view('city');
+  for (const g of GANGS) {
+    const done = robbed.has(g.id), ran = !done && tried.get(g.id), st = g.b.querySelector('.stamp'); gangLand(g); g.mine = done || ran ? decal({ ...g.f, box: [0, 0, 1, 1] }, done ? over : ran) : null; drawGang(g); g.b.disabled = done;
+    st.hidden = !done && !ran; st.textContent = done ? (g.clean ? 'Clean work' : 'Signed') : 'You ran'; st.classList.toggle('bad', !done); const b = g.b.querySelector('.rob'); b.hidden = done; b.textContent = ran ? 'Again' : 'Rob'; g.b.querySelector('.says').textContent = done ? g.after : g.says;
+  }
+  next();
+}
+async function rob(g) {
+  if (robbed.has(g.id) || busy) return;
+  busy = true; g.b.classList.add('blast'); noise(0.25, { bright: 1800, loud: 0.3 }); tone(90, 0.3, { to: 40, wave: 'sine', loud: 0.3 }); await wait(480); g.b.classList.remove('blast'); busy = false; startJob(g);
+}
+
+// ---------------------------------------------------------------- signing their wall: the rules. Nothing here draws. The wall is 1 wide; y counts from the middle of the tag.
+const CELL = 0.02, LIGHT = [0.15, 0.27], ENOUGH = 0.85, GRACE = 0.16;   // GRACE: seconds of spraying in the light before he is sure
+const LEVELS = [
+  { cross: 2.6, gap: [1.35, 2.4], warn: 1, beams: 1, clock: 22 },
+  { cross: 2.1, gap: [1.5, 2.6], warn: 0.9, beams: 1, clock: 22, dog: 2.4 },   // dog: after so many seconds of hissing without a break he barks, and the light comes early
+  { cross: 2.1, gap: [3.6, 5.4], warn: 0.8, beams: 2, clock: 22 },
+];
+function makeJob(level, cells) {   // cells: [x, y] of every bit of wall the tag covers
+  const L = LEVELS[level], job = { L, cells: cells.map(([x, y]) => [x, y, 0]), r: Math.sqrt(cells.length) * CELL * 0.135, t: 0, seen: 0, fast: 1, blind: 0, lit: 0, loud: 0, done: 0, end: null, news: [], beams: [] };
+  for (let i = 0; i < L.beams; i++) job.beams.push({ phase: 'gone', t: rnd(...L.gap) * 0.7 + i * 1.5, dir: 1, x: 0, k: 0 });
+  return job;
+}
+const STOPS = 6;   // with reduced motion the light stands still at six places, one after the other
+function spotOf(b, calm = still) { if (b.phase !== 'light') return null; const k = calm ? (Math.floor(b.k * STOPS) + 0.5) / STOPS : b.k, a = -LIGHT[0], x = a + k * (1 - 2 * a); return [b.dir > 0 ? x : 1 - x, Math.sin(k * 7 + b.sway) * 0.05]; }
+const inLight = (job, x, y, calm) => job.beams.some((b) => { const s = spotOf(b, calm); return s && ((x - s[0]) / LIGHT[0]) ** 2 + ((y - s[1]) / LIGHT[1]) ** 2 < 1; });
+function stepJob(job, dt, hand, calm = still) {   // hand: null, or [x0, y0, x1, y1], the way it went in this step while spraying
+  const { L } = job; job.t += dt; job.blind = Math.max(0, job.blind - dt);
+  for (const b of job.beams) {
+    b.t -= dt * job.fast;
+    if (b.phase === 'gone' && b.t <= 0) { b.phase = 'steps'; b.t = b.early ? L.warn * 0.75 : L.warn; b.early = false; b.dir = Math.random() < 0.5 ? 1 : -1; const o = job.beams.find((q) => q !== b && q.phase !== 'gone'); if (o) b.dir = -o.dir; b.sway = rnd(0, 6); job.news.push(['steps', b.dir]); }
+    else if (b.phase === 'steps' && b.t <= 0) { b.phase = 'light'; b.k = 0; }
+    else if (b.phase === 'light') { b.k += dt * job.fast / L.cross; if (b.k >= 1) { b.phase = 'gone'; b.t = rnd(...L.gap); } }
+  }
+  if (hand) {
+    const [x0, y0, x1, y1] = hand, n = Math.max(1, Math.ceil(Math.hypot(x1 - x0, y1 - y0) / (job.r * 0.5))), R = job.r ** 2, add = dt / n / 0.3;
+    for (let i = 1; i <= n; i++) { const x = x0 + (x1 - x0) * i / n, y = y0 + (y1 - y0) * i / n; for (const c of job.cells) { const d = (c[0] - x) ** 2 + (c[1] - y) ** 2; if (d < R) c[2] += add * (1.25 - 0.6 * d / R); } }
+    job.done = job.cells.reduce((a, c) => a + (c[2] >= 1), 0) / job.cells.length;
+    if (!job.blind && inLight(job, x1, y1, calm)) { job.lit += dt; if (job.lit > GRACE) { job.seen++; job.lit = 0; job.blind = 1.1; job.fast = 1.3; job.news.push(['seen']); if (job.seen > 1) job.end = 'run'; } } else job.lit = Math.max(0, job.lit - dt);
+    job.loud += dt; if (L.dog && job.loud > L.dog) { job.loud = 0; job.news.push(['bark']); const b = job.beams[0]; if (b.phase === 'gone') { b.t = Math.min(b.t, 0.15); b.early = true; } }
+  } else { job.loud = Math.max(0, job.loud - dt * 4); job.lit = Math.max(0, job.lit - dt); }
+  if (!job.end && job.done >= ENOUGH) job.end = 'done';
+  if (!job.end && job.t >= L.clock) job.end = 'late';
+}
+
+// ---------------------------------------------------------------- the same wall, drawn and heard
+const jobCv = $('jobCv'), jc = jobCv.getContext('2d'); let job = null, respect = 0, rival = null, jobLast = 0, jobRaf = 0; const tried = new Map();
+const DOG = new Path2D('M2 40c-4-9 1-16 6-20 3-7 9-9 14-10l-1-8 6 5 5-3 2 5 10 4-2 5-8 1c0 8-2 13-3 21h3v3h-9l-1-10-7 5-1 2h3v3z');
+function startJob(g) {
+  const board = g === rival; view('job');
+  $('whose').textContent = `${g.gang}, simulated`;
+  $('jobLine').textContent = ['Rub over their name. Yours comes out. Light on your hand? Finger up.', 'The dog hears the can. Spray in short bursts, or he barks.', 'Two lights, from both sides. Work where they are not.'][g.level]; if (board) $('jobLine').textContent = 'Their paint. Rub your name back. The torch is out here too.';
+  $('leave').textContent = 'Walk away'; $('retry').hidden = true; $('leave').classList.remove('go');   // the words first: they decide how much room the wall has
+  fit(jobCv); const W = jobCv.width, H = jobCv.height, top = Math.round(H * 0.2), back = sheet(W, H), c = back.getContext('2d');
+  const sky = c.createLinearGradient(0, 0, 0, top); sky.addColorStop(0, '#1b2743'); sky.addColorStop(0.5, '#4b3d5c'); sky.addColorStop(1, '#a8705a'); c.fillStyle = sky; c.fillRect(0, 0, W, H);
+  for (let x = 0, i = 0; x < W; i++) { const w = W * (0.07 + (i * 37 % 11) / 110), h = top * (0.2 + (i * 53 % 17) / 60); c.fillStyle = '#2b2b40'; c.fillRect(x, top - h, w - 2, h); c.fillStyle = '#c9975277'; for (let k = 0; k < 9; k++) if ((i * 7 + k * 5) % 4 === 0) c.fillRect(x + w * (0.2 + (k % 3) * 0.25), top - h + h * (0.15 + Math.floor(k / 3) * 0.22), w * 0.1, h * 0.07); x += w; }
+  const scale = Math.max(W / 920, (H - top) / 1200), pic = (name, k, dx, dy) => pics[name] && k.drawImage(pics[name], (W - 920 * scale) / 2 - dx, top - dy, pics[name].width * 920 / pics[name].width * scale, 1230 * scale);
+  const bw = W * 0.9, bh = Math.min((H - top) * 0.72, W * 0.62), cy = top + (H - top) * 0.52, place = (cv, w = bw, h = bh) => { const k = Math.min(w / cv.width, h / cv.height); return [(W - cv.width * k) / 2, cy - cv.height * k / 2, cv.width * k, cv.height * k]; };
+  if (board) { const p = bh / 2 + W * 0.05; c.fillStyle = '#0d1018'; c.fillRect(0, top, W, H); c.fillStyle = '#262b38'; c.fillRect(W * 0.2, cy, W * 0.05, H); c.fillRect(W * 0.75, cy, W * 0.05, H); c.fillStyle = '#3b435a'; c.fillRect(0, cy - p - W * 0.03, W, p * 2 + W * 0.06); const l = c.createLinearGradient(0, cy - p, 0, cy + p); l.addColorStop(0, '#f4ead2'); l.addColorStop(1, '#b9ad92'); c.fillStyle = l; c.fillRect(W * 0.02, cy - p, W * 0.96, p * 2); c.drawImage(over, ...place(over)); }
+  else { c.fillStyle = '#5b3a31'; c.fillRect(0, top, W, H); pic('bricks', c, 0, 0); }
+  const theirs = g.old ??= piece(...g.tag), t = blocked(theirs); c.drawImage(board ? t : theirs, ...place(board ? t : theirs)); if (!board) pic('light', c, 0, 0);
+  c.fillStyle = '#8f949c'; c.fillRect(0, top - 9 * DPR, W, 9 * DPR); c.fillStyle = '#0008'; c.fillRect(0, top, W, 5 * DPR);
+  const box = place(over), mine = sheet(box[2], box[3]), m = mine.getContext('2d'); m.drawImage(over, 0, 0, mine.width, mine.height); if (!board) { const keepMask = copy(mine); pic('light', m, box[0], box[1]); m.globalCompositeOperation = 'destination-in'; m.drawImage(keepMask, 0, 0); }
+  const n = Math.ceil(box[2] / W / CELL), rows = Math.ceil(box[3] / W / CELL), small = sheet(n, rows), q = small.getContext('2d', { willReadFrequently: true }); q.drawImage(over, 0, 0, n, rows); const d = q.getImageData(0, 0, n, rows).data, cells = [];
+  for (let y = 0; y < rows; y++) for (let x = 0; x < n; x++) if (d[(y * n + x) * 4 + 3] > 110) cells.push([box[0] / W + (x + 0.5) * CELL, (box[1] - cy) / W + (y + 0.5) * CELL]);
+  job = Object.assign(makeJob(g.level, cells), { g, back, mine, box, cy, top, mask: sheet(mine.width, mine.height), out: sheet(mine.width, mine.height), dark: sheet(W / 4, H / 4), hand: null, on: false, shouts: [], fill: 0 });
+  tell(); jobLast = performance.now(); cancelAnimationFrame(jobRaf); jobRaf = requestAnimationFrame(jobLoop);
+}
+function tell() { const left = Math.max(0, Math.ceil(job.L.clock - job.t)); $('watch').textContent = left + 's' + (job.seen ? ' · Seen ' + job.seen : ' · Not seen'); $('watch').classList.toggle('bad', job.seen > 0); $('bar').firstChild.style.width = Math.min(1, job.done / ENOUGH) * 100 + '%'; }
+const shout = (text, x, y, size, life = 900) => job.shouts.push({ text, x, y, size, life, age: 0 });
+function heard([what, dir]) {
+  if (what === 'steps') { for (let i = 0; i < 4; i++) { noise(0.07, { bright: 420, loud: 0.5, at: i * 0.24 }); tone(95, 0.06, { to: 60, wave: 'sine', loud: 0.25, at: i * 0.24 }); } shout('tap tap', dir > 0 ? 0.15 : 0.85, 0.235, 17); }
+  if (what === 'bark') { for (const at of [0, 0.2]) { tone(420, 0.13, { to: 170, wave: 'sawtooth', loud: 0.16, at }); noise(0.1, { bright: 1500, loud: 0.2, at }); } shout('WOOF!', 0.62, 0.05, 27); }
+  if (what === 'seen') { tone(330, 0.32, { to: 210, wave: 'sawtooth', loud: 0.2 }); tone(338, 0.32, { to: 215, wave: 'square', loud: 0.06 }); navigator.vibrate?.(120); shout(job.seen > 1 ? 'GET THEM!' : 'HEY!', 0.5, 0.3, 44, 1200); $('jobLine').textContent = job.seen > 1 ? 'Seen twice. You run.' : 'Seen once. The light moves faster now. Once more and you run.'; }
+}
+const where = (e) => { const b = jobCv.getBoundingClientRect(), w = jobCv.width, h = jobCv.height, k = Math.min(b.width / w, b.height / h); return [(e.clientX - b.left - b.width / 2) / k / w + 0.5, ((e.clientY - b.top - b.height / 2) / k + h / 2 - job.cy) / w]; };   // object-fit: contain
+jobCv.onpointerdown = (e) => { if (!job || job.end || job.hand || e.button) return; e.preventDefault(); ready(); jobCv.setPointerCapture(e.pointerId); const p = where(e); job.on = true; job.hand = { id: e.pointerId, p, was: p }; };
+jobCv.onpointermove = (e) => { if (job?.hand?.id === e.pointerId) job.hand.p = where(e); };
+jobCv.onpointerup = jobCv.onpointercancel = jobCv.onlostpointercapture = (e) => { if (job?.hand?.id === e.pointerId) { job.hand = null; hiss.off(); } };
+function jobLoop(t) {
+  if (phone.dataset.view !== 'job') { hiss.off(); return; }
+  const j = job, dt = clamp((t - jobLast) / 1000, 0, 0.05); jobLast = t;
+  if (j.on && !j.end && !sideways.matches) {
+    const h = j.hand, path = h && [...h.was, ...h.p]; stepJob(j, dt, path); if (h) { rub(j, path, dt); hiss.on(1, Math.hypot(path[2] - path[0], path[3] - path[1]) * 390 / (dt * 1000 + 1)); h.was = h.p; }
+    for (const n of j.news.splice(0)) heard(n); tell(); if (j.end) endJob(j);
+  }
+  drawJob(j, t, dt); jobRaf = requestAnimationFrame(jobLoop);
+}
+function rub(j, [x0, y0, x1, y1], dt) {   // the paint you see follows the same numbers as the rules
+  const g = j.mask.getContext('2d'), W = jobCv.width, r = j.r * W * 1.25, n = Math.max(1, Math.ceil(Math.hypot(x1 - x0, y1 - y0) / (j.r * 0.35))), a = 1 - Math.exp(-dt / n * 7.5);
+  for (let i = 1; i <= n; i++) { const x = (x0 + (x1 - x0) * i / n) * W - j.box[0], y = (y0 + (y1 - y0) * i / n) * W + j.cy - j.box[1], f = g.createRadialGradient(x, y, 0, x, y, r); f.addColorStop(0, '#000'); f.addColorStop(0.55, '#000b'); f.addColorStop(1, '#0000'); g.globalAlpha = a; g.fillStyle = f; g.fillRect(x - r, y - r, r * 2, r * 2); }
+}
+const shadowMan = []; function guard(c, x, y, size, frame, dir) { if (!pics['crew-1']) return; const s = shadowMan[frame] ??= (() => { const k = sheet(112, 112); k.getContext('2d').drawImage(pics['crew-1'], frame * 112, 0, 112, 112, 0, 0, 112, 112); return tinted(k, '#05060a'); })(); c.save(); c.translate(x, y); c.scale(dir, 1); c.drawImage(s, -size / 2, -size * 0.83, size, size); c.restore(); }
+function drawJob(j, t, dt) {
+  const c = jc, W = jobCv.width, H = jobCv.height; c.setTransform(1, 0, 0, 1, 0, 0); c.globalAlpha = 1; c.globalCompositeOperation = 'source-over'; c.drawImage(j.back, 0, 0);
+  const o = j.out.getContext('2d'); o.globalCompositeOperation = 'copy'; o.drawImage(j.mine, 0, 0); if (j.fill < 1) { o.globalCompositeOperation = 'destination-in'; o.drawImage(j.mask, 0, 0); } c.drawImage(j.out, j.box[0], j.box[1]);
+  if (j.fill && j.fill < 1) { c.globalAlpha = j.fill; c.drawImage(j.mine, j.box[0], j.box[1]); c.globalAlpha = 1; }
+  // night over everything, with holes where the light is
+  const d = j.dark.getContext('2d'), k = 0.25, lights = j.end === 'done' ? [] : j.beams.map((b) => [b, spotOf(b)]), glare = j.end && j.end !== 'done'; d.globalCompositeOperation = 'copy'; d.fillStyle = j.end === 'done' ? '#04060d30' : '#04060d99'; d.fillRect(0, j.top * 0.25, W, H); d.globalCompositeOperation = 'destination-out';
+  const hole = (x, y, rx, ry, a) => { d.save(); d.translate(x * k, y * k); d.scale(rx * k, ry * k); const f = d.createRadialGradient(0, 0, 0, 0, 0, 1); f.addColorStop(0, `rgba(0,0,0,${a})`); f.addColorStop(0.8, `rgba(0,0,0,${a * 0.9})`); f.addColorStop(1, '#0000'); d.fillStyle = f; d.fillRect(-1, -1, 2, 2); d.restore(); };
+  if (j.hand) hole(j.hand.p[0] * W, j.hand.p[1] * W + j.cy, W * 0.17, W * 0.17, 0.5);
+  for (const [, s] of lights) if (s) hole(s[0] * W, s[1] * W + j.cy, LIGHT[0] * W * 1.06, LIGHT[1] * W * 1.06, 1);
+  c.imageSmoothingQuality = 'high'; c.drawImage(j.dark, 0, 0, W, H);
+  if (j.L.dog) { c.save(); c.translate(W * 0.68, j.top - 9 * DPR - 40 * DPR); c.scale(DPR, DPR); c.fillStyle = '#05060a'; c.fill(DOG); c.restore(); if (j.loud > j.L.dog * 0.6 && !j.end) { c.font = `${20 * DPR}px "Permanent Marker", cursive`; c.fillStyle = '#ffd24a'; c.textAlign = 'center'; c.fillText('?', W * 0.68 + 44 * DPR, Math.max(22 * DPR, j.top - 52 * DPR)); } }
+  const size = Math.min(j.top * 1.15, 108 * DPR), feet = j.top - 7 * DPR;
+  for (const [b, s] of lights) {
+    if (b.phase === 'gone') continue;
+    const come = b.phase === 'steps' ? 1 - b.t / j.L.warn : 1, x = s ? s[0] : b.dir > 0 ? -0.3 + 0.2 * clamp(come, 0, 1) : 1.3 - 0.2 * clamp(come, 0, 1), gx = clamp(x, -0.1, 1.1) * W, step = still ? 0 : Math.floor(t / 95) % 8; guard(c, gx, feet, size, step, b.dir); const tx = gx + b.dir * size * 0.16, ty = feet - size * 0.4;
+    c.save(); c.globalCompositeOperation = 'lighter'; glow(c, tx, ty, 16 * DPR, '#fff0c9');
+    if (s) { const sx = s[0] * W, sy = s[1] * W + j.cy, rx = LIGHT[0] * W, ry = LIGHT[1] * W, f = c.createLinearGradient(0, ty, 0, sy); f.addColorStop(0, '#ffe9b066'); f.addColorStop(1, '#ffe9b000'); c.fillStyle = f; c.beginPath(); c.moveTo(tx, ty); c.lineTo(sx - rx, sy); c.lineTo(sx + rx, sy); c.fill(); c.globalCompositeOperation = 'overlay'; c.translate(sx, sy); c.scale(rx, ry); const hot = c.createRadialGradient(0, 0, 0, 0, 0, 1); hot.addColorStop(0, '#fff3d0'); hot.addColorStop(0.75, '#ffe2a0cc'); hot.addColorStop(1, '#ffd98000'); c.fillStyle = hot; c.fillRect(-1, -1, 2, 2); }
+    else glow(c, b.dir > 0 ? 0 : W, j.cy, W * 0.3 * clamp(come, 0.05, 1), '#ffdf9a', 0.55 * clamp(come, 0, 1), 1.9);   // the light comes round the corner
+    c.restore();
+    if (s && still) { const nx = spotOf({ ...b, k: b.k + 1 / STOPS }); if (b.k + 1 / STOPS < 1) { c.setLineDash([8 * DPR, 7 * DPR]); c.lineWidth = 2 * DPR; c.strokeStyle = '#ffe9b0aa'; c.beginPath(); c.ellipse(nx[0] * W, nx[1] * W + j.cy, LIGHT[0] * W, LIGHT[1] * W, 0, 0, TAU); c.stroke(); c.setLineDash([]); } }
+  }
+  if (glare) { c.globalCompositeOperation = 'overlay'; c.fillStyle = '#ffe2a099'; c.fillRect(0, j.top, W, H); c.globalCompositeOperation = 'source-over'; }
+  if (j.hand && !j.end) { const x = j.hand.p[0] * W, y = j.hand.p[1] * W + j.cy, hot = j.lit > 0; c.lineWidth = 3 * DPR; c.strokeStyle = hot ? '#ff4b38' : '#fffdf2aa'; c.beginPath(); c.arc(x, y, j.r * W, 0, TAU); c.stroke(); }
+  c.textAlign = 'center'; for (const s of j.shouts) { s.age += dt * 1000; c.globalAlpha = clamp((s.life - s.age) / 300, 0, 1); c.font = `${s.size * DPR}px "Permanent Marker", cursive`; c.lineWidth = 6 * DPR; c.lineJoin = 'round'; c.strokeStyle = '#000c'; c.fillStyle = s.text[0] === 't' ? '#ffe9b0' : '#ffd24a'; const w = c.measureText(s.text).width / 2 + 8 * DPR, x = clamp(s.x * W, w, W - w); c.strokeText(s.text, x, s.y * H); c.fillText(s.text, x, s.y * H); }
+  c.globalAlpha = 1; j.shouts = j.shouts.filter((s) => s.age < s.life);
+}
+async function endJob(j) {
+  const g = j.g, board = g === rival; j.hand = null; hiss.off(); const line = $('jobLine');
+  if (j.end === 'done') {
+    const clean = !j.seen, won = GAME?.sign(g.id, clean, board) ?? (clean ? 5 + g.level * 3 : 2 + g.level); respect += won; noise(0.3, { bright: 5000, loud: 0.12 }); if (board) { rival = null; if (GAME) GAME.over = null; } else { robbed.add(g.id); g.clean = clean; }
+    line.textContent = `${clean ? 'Clean work. Nobody saw a thing.' : 'Signed. They know your face now.'} Respect +${won}.`; $('leave').textContent = board ? 'Look at it' : GAME ? 'Back to the block' : ups.length < faces.length ? 'Now the rest of town' : 'To the city'; $('leave').classList.add('go'); for (const [i, n] of (clean ? [196, 247, 294, 392] : [196, 247]).entries()) tone(n, 0.45, { loud: 0.08, at: i * 0.08 });
+    await frames(450, (q) => (j.fill = q)); j.fill = 1; if (job === j) shout(clean ? 'CLEAN WORK' : 'SIGNED', 0.5, 0.32, 42, 1900);
+  } else {
+    noise(0.5, { bright: 500, loud: 0.3 }); if (!board) { const h = copy(over), k = h.getContext('2d'); k.globalCompositeOperation = 'destination-in'; k.drawImage(j.mask, 0, 0, h.width, h.height); tried.set(g.id, h); }
+    if (j.end === 'late') { line.textContent = 'Too slow. The whole gang is back, so you run.'; shout('TOO SLOW', 0.5, 0.3, 40, 1600); }
+    $('leave').textContent = GAME ? (board ? 'To my street' : 'Back to the block') : ups.length < faces.length ? 'To my street' : 'To the city'; $('retry').hidden = false;
+  }
+}
+$('retry').onclick = () => startJob(job.g);
+$('leave').onclick = async () => {
+  const g = job.g, won = job.end === 'done', board = g.board; if (!job.end) job.end = 'left'; if (GAME) { if (!board) { GAME.close(); return; } openStreet(); $('anew').hidden = false; cam.to = WIDE; count(faces.length - (rival?.on ? 1 : 0)); atHome(); $('city').classList.add('go'); return; } if (ups.length < faces.length) { restOfTown(); return; } await openCity(); count(faces.length + robbed.size - (rival?.on ? 1 : 0));
+  if (GANGS.every((o) => robbed.has(o.id) || tried.has(o.id)) && rival === null && !board && !comeBack.done) { await wait(700); if (phone.dataset.view === 'city') comeBack(); return; }
+  if (board && won) { const all = robbed.size === GANGS.length, more = await card({ title: all ? 'All city' : 'Yours again', art: `${ART}boss-velvet.webp`, text: `Your name is on ${walls} walls. Silk Okafor, a simulated boss, says it was ugly anyway. They will be back.`, yes: 'See my street', no: 'Stay here' }); if (more) $('home').click(); }
+};
+// ---------------------------------------------------------------- they come back: one rival paints over your billboard
+async function comeBack() {
+  comeBack.done = true; const f = billboard, old = piece('VELVET', 'sharp', '#8a4fd6', '#14131a', '#e8c46a'); rival = { id: 'velvet', gang: 'The Velvet Ledger', level: 0, board: true, old, on: true, d: decal({ ...f, box: [0.01, 0.02, 0.98, 0.96] }, blocked(old)) }; count(walls - 1); next();
+  noise(0.6, { bright: 3500, loud: 0.1 }); tone(140, 0.4, { to: 90, wave: 'sawtooth', loud: 0.06 });
+  const d = dialog('<span class="stamp bad">Painted over</span><canvas class="scene" role="img" aria-label="Your billboard with their name on it"></canvas><p>The Velvet Ledger, a simulated gang, painted over your billboard while you were out.</p><div class="row"><button class="btn no" type="button">Not now</button><button class="btn go" type="button">Take it back</button></div>');
+  const cv = d.querySelector('canvas'), c = cv.getContext('2d'); fit(cv); const z = cv.width / 112, k = LAND.k, w = cv.width / z, h = cv.height / z, x = f.x + f.w / 2 - w / 2, y = f.y + f.h / 2 + f.m * f.w / 2 - h / 2; c.setTransform(z, 0, 0, z, -x * z, -y * z); c.drawImage(town, (x - LAND.x) * k, (y - LAND.y) * k, w * k, h * k, x, y, w, h); for (const u of [...ups, rival.d]) onFace(c, u.f, u.cv); glow(c, f.x + f.w / 2, f.y + f.h / 2 - f.w / 4, 66, '#ffe9b8', 0.2);
+  d.querySelector('.no').onclick = () => d.close(); d.querySelector('.go').onclick = () => { d.close(); startJob(rival); };
+}
+// ---------------------------------------------------------------- inside the game: the tag comes from the save, and the page opens on the street, or right at a gang's wall
+function picture(cv) {   // small enough for the save: about 8,000 characters as webp
+  for (let most = 420; ; most *= 0.75) { const k = Math.min(1, most / Math.max(cv.width, cv.height)), s = sheet(cv.width * k, cv.height * k), g = s.getContext('2d'); g.imageSmoothingQuality = 'high'; g.drawImage(cv, 0, 0, s.width, s.height); const text = s.toDataURL('image/webp', 0.82); if (text.length < 120000 || most < 100) return text; }
+}
+const asRival = (o) => { const old = piece(...o.tag); return { ...o, board: true, old, on: true, d: billboard && decal({ ...billboard, box: [0.01, 0.02, 0.98, 0.96] }, blocked(old)) }; };
+async function fromGame() {
+  const i = new Image(); i.src = GAME.pic; await Promise.all([loaded, i.decode(), document.fonts.load('40px "Permanent Marker"').catch(() => {}), document.fonts.load('700 40px "Stardos Stencil"').catch(() => {})]);
+  const k = phone.clientWidth * DPR * 0.85 / i.width; tag = sheet(i.width * k, i.height * k); const g = tag.getContext('2d'); g.imageSmoothingQuality = 'high'; g.drawImage(i, 0, 0, tag.width, tag.height); over = blocked(tag);   // back to the size it was sprayed in
+  if (GAME.wall) { startJob(GAME.wall); return; }
+  buildTown(); ups = faces.map(({ f }) => decal(f, tag)); rival = GAME.over ? asRival(GAME.over) : null; cam = { ...WIDE(), to: WIDE };
+  openStreet(); skip = true; cam = { ...WIDE(), to: WIDE }; count(faces.length - (rival ? 1 : 0)); atHome(); $('city').classList.add('go'); $('anew').hidden = false;
+}
+const leaveWall = async () => { const v = phone.dataset.view; if (v === 'job') { if (job?.end) $('leave').click(); return; } if (v === 'wall' && painted && !await card({ title: 'Leave it?', text: 'This picture is not up yet. It will be gone.', yes: 'Leave it', no: 'Keep painting' })) return; GAME.close(); };
+if (GAME) { window.leave = leaveWall; $('exit').onclick = leaveWall; $('exit').hidden = false; if (GAME.pic) fromGame().catch(() => view('wall')); }
+new ResizeObserver(() => { if (phone.dataset.view === 'city' && !busy) openCity(); }).observe($('cityView'));
+</script></body></html>

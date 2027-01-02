@@ -1,11 +1,11 @@
 // Puts the map (../map) behind the menus. It holds no game state of its own: everything it changes goes through rules.js.
-import * as R from './rules.js?v=1798874928';
-import { HANDS } from './characters.js?v=1798874928';
-import { shape } from './icons.js?v=1798874928';
-import { SIZE, PAIRS, fits, offers, touching, rivalLayout, turf, HOMES } from '../map/layout.js?v=1798874928';
-import { createStage } from '../map/stage.js?v=1798874928';
-import { createBlock } from '../map/block.js?v=1798874928';
-import { createCity } from '../map/city.js?v=1798874928';
+import * as R from './rules.js?v=1798904575';
+import { HANDS, TAGS } from './characters.js?v=1798904575';
+import { shape } from './icons.js?v=1798904575';
+import { SIZE, PAIRS, fits, offers, touching, rivalLayout, turf, HOMES } from '../map/layout.js?v=1798904575';
+import { createStage } from '../map/stage.js?v=1798904575';
+import { createBlock } from '../map/block.js?v=1798904575';
+import { createCity } from '../map/city.js?v=1798904575';
 
 // a piece of photo paper pinned over a building; what is drawn next goes on it, from the middle of its top edge, until restore()
 function card(c, x, y, w, h, turn) {
@@ -14,6 +14,29 @@ function card(c, x, y, w, h, turn) {
   c.shadowColor = '#000a'; c.shadowBlur = 5; c.shadowOffsetY = 2;
   c.fillStyle = '#e6dbbf'; c.fillRect(-w / 2, 0, w, h);
   c.shadowColor = 'transparent';
+}
+
+// The billboard: the player's tag on old paper, and over it the name of a gang that painted over it. Made once for each picture.
+const SIGN = { key: null };
+function billboard({ pic, over }) {
+  if (!pic) return null;
+  if (SIGN.key === pic + over) return SIGN.cv;
+  SIGN.key = pic + over;
+  const cv = SIGN.cv = Object.assign(document.createElement('canvas'), { width: 384, height: 192 }), c = cv.getContext('2d'), img = new Image();
+  const put = () => {
+    c.fillStyle = '#d8cdb4'; c.fillRect(0, 0, 384, 192);
+    const k = Math.min(360 / img.naturalWidth, 176 / img.naturalHeight), w = Math.min(360, img.naturalWidth * k * 1.25), h = img.naturalHeight * k;
+    c.drawImage(img, 192 - w / 2, 96 - h / 2, w, h);
+    if (!over) return;
+    const [word, , fill, line, back] = TAGS[over];
+    c.font = "150px 'Permanent Marker', cursive"; c.textAlign = 'center'; c.textBaseline = 'middle'; c.lineJoin = 'round';
+    c.save(); c.translate(192, 100); c.scale(Math.min(1, 320 / c.measureText(word).width), 1);
+    for (const [colour, width] of [[back, 44], [line, 24], [fill, 0]]) { c.strokeStyle = c.fillStyle = colour; c.lineWidth = width; if (width) c.strokeText(word, 0, 0); c.fillText(word, 0, 0); }
+    c.restore();
+  };
+  img.onload = () => document.fonts.load("20px 'Permanent Marker'").then(put, put);
+  img.src = pic;
+  return cv;
 }
 
 export function createWorld(el, ui) {
@@ -29,7 +52,7 @@ export function createWorld(el, ui) {
   const stage = createStage(canvas);
   const block = createBlock({
     lvl: () => game.lvl, layout: () => game.layout,
-    state: () => ({ street: game.ups, event: R.eventNow(game)?.id, pick: (id) => (id in game.picks ? CHOICES[R.PICKS[id][game.picks[id]].icon] : null), lot: saleText(), crew: game.crew, washing: full('clean') ? 0 : game.washing, productFull: full('product'), build: (id) => { const j = R.job(game, id); return j && ui.time(j.end - game.t); } }),
+    state: () => ({ tag: billboard(game.tag), cars: R.parked(game).map((gang) => R.RACES[gang].car), street: game.ups, event: R.eventNow(game)?.id, pick: (id) => (id in game.picks ? CHOICES[R.PICKS[id][game.picks[id]].icon] : null), lot: saleText(), crew: game.crew, washing: full('clean') ? 0 : game.washing, productFull: full('product'), build: (id) => { const j = R.job(game, id); return j && ui.time(j.end - game.t); } }),
     onPick(what) {
       if (what?.ghost) ui.draw();
       else if (what?.junk !== undefined) askJunk(what.junk);
@@ -104,11 +127,11 @@ export function createWorld(el, ui) {
     highlight: block.highlight,
     select(on, gang) { block.select(on); city.pick(gang); },   // what the open menu is about gets an outline
     reveal(on, height) { if (on in HOMES) stage.reveal(city.spot(on), height); else if (typeof on === 'number' || String(on).startsWith('lot-') || game.layout.at[on] || offers(game.layout, game.lvl.trap)[on]) stage.reveal(block.spot(on), height); },
-    settle: stage.settle,
+    settle: stage.settle, sleep: stage.sleep,
     show(view, gang) {
       if (view === 'guest') {
         const { lvl } = game.gangs[gang], at = rivalLayout(gang, lvl), n = Math.floor(lvl.trap / 2), street = { lights: n, walls: n, corners: n };   // a gang's street goes with its Trap House
-        stage.show(createBlock({ lvl: () => lvl, layout: () => at, state: () => ({ street }), onPick() {}, readOnly: true }).scene);
+        stage.show(createBlock({ lvl: () => lvl, layout: () => at, state: () => ({ street, tag: game.tag.walls.includes(gang) ? billboard({ pic: game.tag.pic, over: null }) : null }), onPick() {}, readOnly: true }).scene);
       } else stage.show(view === 'city' ? city.scene : home);
     },
     place(id, hand = R.bestHand(game, id)) {   // hand: the right hand who builds it, when it is new
