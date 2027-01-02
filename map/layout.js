@@ -1,9 +1,9 @@
 // Where things stand on the block and who holds the city. No page and no clock here, so test.mjs can run it.
 // The front corner of the block is 0,0. x runs along the right street, y along the left street. All footprints
 // are square: that is what lets the drawing order be a simple sort on the distance of each middle point.
-export const SIZE = { trap: 3, grow: 2, front: 2, stash: 2, workshop: 2, deli: 2, lookout: 2, barber: 2, clinic: 2, garage: 2, club: 2 };
+export const SIZE = { trap: 3, grow: 2, front: 2, stash: 2, workshop: 2, deli: 2, lookout: 2, barber: 2, clinic: 2, garage: 2, club: 2, motel: 2 };
 // the Trap House level from which a building can be had; the others are there from the start
-export const FROM = { workshop: 2, deli: 2, lookout: 3, barber: 3, clinic: 4, garage: 5, club: 6 };
+export const FROM = { workshop: 2, deli: 2, lookout: 3, barber: 3, motel: 3, clinic: 4, garage: 5, club: 6 };
 const LAND = [{ trap: 1, w: 10, h: 10 }, { trap: 3, w: 13, h: 10 }, { trap: 5, w: 13, h: 13 }, { trap: 7, w: 16, h: 13 }, { trap: 9, w: 16, h: 16 }];
 // Lots next door come on top of that: LOT tiles more along the right street (w) or the left one (h), at most LOTS on each side.
 export const LOT = 3, LOTS = 2, MOST = 16 + LOT * LOTS;   // MOST: the widest it ever gets

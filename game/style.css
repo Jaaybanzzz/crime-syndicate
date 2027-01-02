@@ -193,6 +193,10 @@ button:disabled, input:disabled { cursor: default; }
 .lead-by label { min-width: 0; }
 .hit { display: grid; gap: 12px; padding: 14px; background: var(--sheet); box-shadow: var(--stack); }
 .hit + .hit { margin-top: 10px; }
+.staff { display: flex; align-items: center; gap: 12px; }   /* who works at a building: a small photo and what they say */
+.staff img { flex: none; width: 64px; height: 72px; object-fit: cover; object-position: 50% 20%; border: 4px solid #efe7d2; border-bottom-width: 10px; rotate: 2deg; box-shadow: 0 2px 6px rgb(0 0 0 / .55); }
+.staff + .staff img { rotate: -3deg; }
+.staff b { display: block; }
 .about { display: flex; align-items: center; gap: 14px; }
 .about .pic { width: 112px; height: 92px; scale: 1; padding: 2px; border: 5px solid #efe7d2; border-bottom-width: 12px; rotate: -2deg; background: radial-gradient(#5c5140, #1b1813); box-shadow: 0 2px 6px rgb(0 0 0 / .55); }
 .about .pic.none { filter: none; opacity: .75; }
@@ -255,6 +259,15 @@ details ul { display: grid; gap: 4px; margin: 4px 0 10px; padding: 0; list-style
 @keyframes pop { from { transform: scale(.85) rotate(-3deg); opacity: 0; } }
 #popTitle { margin: 18px 18px 0; padding: 9px 12px 6px; width: fit-content; rotate: -2deg; outline: 0; border: 4px solid var(--blue); border-radius: 5px; color: var(--blue); font: 700 27px/1 var(--stencil); text-transform: uppercase; }   /* a rubber stamp; red only when you were robbed */
 #popTitle:focus-visible { outline: 0; }
+.hole { display: none; }
+.bang { animation: pop .2s ease-out, jolt .7s .02s; }
+.bang .hole { position: absolute; display: block; top: 12px; right: 16px; width: 34px; height: 34px; pointer-events: none; animation: hit .12s both;
+  background: radial-gradient(circle, #050505 0 4.5px, #2b2418 5px 6px, #7a6a48 6.5px 8px, #7a6a4800 11px), repeating-conic-gradient(from 12deg, #4b3f2899 0 3deg, transparent 3deg 41deg); mask: radial-gradient(circle, #000 50%, transparent 70%); }
+.bang .hole + .hole { top: 42%; right: auto; left: -4px; rotate: 70deg; animation-delay: .17s; }
+.bang .hole + .hole + .hole { top: auto; bottom: 74px; right: -3px; left: auto; rotate: 150deg; animation-delay: .52s; }
+@media (max-width: 370px) { .bang .hole:first-child { top: 0; right: 0; scale: .8; } }
+@keyframes hit { from { opacity: 0; transform: scale(2.2); filter: brightness(6); } }
+@keyframes jolt { 0%, 24%, 74%, 100% { translate: 0; } 3%, 27%, 77% { translate: 4px -3px; } 9%, 34%, 86% { translate: -3px 2px; } }
 #popup.bad #popTitle { border-color: var(--red); color: var(--red); }
 #popup > div { display: grid; gap: 14px; padding: 16px 18px 18px; }
 #popArt { justify-self: center; width: auto; max-width: 100%; height: 208px; rotate: 1.5deg; object-fit: contain; border: 8px solid #efe7d2; border-bottom-width: 24px; background: radial-gradient(#5c5140, #1b1813); box-shadow: 0 3px 8px rgb(0 0 0 / .55); }

@@ -1,11 +1,11 @@
-import * as R from './rules.js?v=1798842161';
-import { icon } from './icons.js?v=1798842161';
-import { GUIDE, GUIDE_END, moveGuide } from './guide.js?v=1798842161';
-import { createWorld } from './world.js?v=1798842161';
-import { sound, soundOn, setSound } from './sound.js?v=1798842161';
-import { createOnline } from './online.js?v=1798842161';
-import { CHARACTERS, EFFECTS, HANDS, SOLDIERS, TREES } from './characters.js?v=1798842161';
-import { FROM, LOTS, land, nextLand } from '../map/layout.js?v=1798842161';
+import * as R from './rules.js?v=1798871128';
+import { icon } from './icons.js?v=1798871128';
+import { GUIDE, GUIDE_END, moveGuide } from './guide.js?v=1798871128';
+import { createWorld } from './world.js?v=1798871128';
+import { sound, soundOn, setSound } from './sound.js?v=1798871128';
+import { createOnline } from './online.js?v=1798871128';
+import { CHARACTERS, EFFECTS, HANDS, SOLDIERS, TREES } from './characters.js?v=1798871128';
+import { FROM, LOTS, land, nextLand } from '../map/layout.js?v=1798871128';
 
 const KEY = 'crime-syndicate';
 const $ = (id) => document.getElementById(id);
@@ -69,10 +69,12 @@ function report(before, events) {
   if (game.t - before.t < AWAY) { happened(events); return; }
   const raids = events.filter((e) => e.type === 'raid').map(raidText), got = [];
   const product = game.res.product - before.res.product + events.reduce((n, e) => n + (e.product ?? 0), 0), clean = before.washing - game.washing, earned = game.res.clean - before.res.clean - clean;
+  const rooms = game.lvl.motel ? game.res.dirty - before.res.dirty + events.reduce((n, e) => n + (e.dirty ?? 0), 0) : 0;
   const weapons = Math.floor(game.res.weapons) - Math.floor(before.res.weapons), respect = Math.floor(game.res.respect) - Math.floor(before.res.respect);
   if (product >= 1) got.push(`${num(product)} product made`);
   if (clean >= 1) got.push(`${cash(clean)} washed`);
   if (earned >= 1) got.push(`${cash(earned)} earned by your fronts`);
+  if (rooms >= 1) got.push(`${cash(rooms)} dirty from the Motel`);
   if (weapons >= 1) got.push(`${many(weapons, 'weapon')} made`);
   if (respect >= 1) got.push(`${num(respect)} respect`);
   for (const e of events) if (e.hand) got.push(doneText(e));
@@ -80,7 +82,7 @@ function report(before, events) {
   log(`You were gone ${duration(game.t - before.t)}. ${got.length ? got.join(', ') + '. ' : raids.length ? '' : 'Nothing new.'}${raidsText}`);
   Object.assign(shown, before.res);   // the bars count up from what the player last saw
   const robbed = events.findLast((e) => e.type === 'raid' && e.won), text = `You were gone ${duration(game.t - before.t)}. ${raidsText || (got.length ? 'This is what your crew did.' : 'Nothing new.')}`;
-  const lines = [product >= 1 && ['product', `${num(product)} product made`], clean >= 1 && ['clean', `${cash(clean)} washed`], earned >= 1 && ['clean', `${cash(earned)} from your fronts`], weapons >= 1 && ['weapons', `${many(weapons, 'weapon')} made`], respect >= 1 && ['respect', `+${num(respect)} respect`], ...events.filter((e) => e.hand).map((e) => [e.type === 'built' ? e.id : e.id in R.UPS ? upIcon(e.id) : 'crew', doneText(e)])];
+  const lines = [product >= 1 && ['product', `${num(product)} product made`], clean >= 1 && ['clean', `${cash(clean)} washed`], earned >= 1 && ['clean', `${cash(earned)} from your fronts`], rooms >= 1 && ['dirty', `${cash(rooms)} from the Motel`], weapons >= 1 && ['weapons', `${many(weapons, 'weapon')} made`], respect >= 1 && ['respect', `+${num(respect)} respect`], ...events.filter((e) => e.hand).map((e) => [e.type === 'built' ? e.id : e.id in R.UPS ? upIcon(e.id) : 'crew', doneText(e)])];
   popup(robbed ? raidPopup(text, lines, robbed.gang) : { title: 'Welcome back', text, lines, sound: 'done' });
   if (game.lvl.trap > before.lvl.trap) popup(trapPopup());
   for (const id in R.BUILDINGS) if (before.lvl[id] < R.PICK_AT && R.canPick(game, id)) popup(pickPopup(id));
@@ -117,6 +119,7 @@ function openPopup(q) {
   put($('popYes'), q.yes ?? 'OK'); put($('popNo'), q.no ?? '');
   $('popNo').hidden = !q.no;
   $('popup').classList.toggle('bad', !!q.bad);
+  $('popup').classList.toggle('bang', !q.bad && ['done', 'win'].includes(q.sound));   // three shots go through the paper, in time with the sound
   $('popYes').disabled = $('popNo').disabled = true;   // it may open under a finger that was going somewhere else
   setTimeout(() => { $('popYes').disabled = $('popNo').disabled = false; }, 500);
   $('popup').showModal();
@@ -247,6 +250,7 @@ const INFO = {
     return `Makes ${perHour(R.gunsNow(game))} weapons an hour. You have ${num(has)} of ${num(most)}${has >= most ? ', so it stopped: no room for more' : ''}. Each one makes one of your crew ${percentOf(R.gun(game))} stronger on a robbery, and is used up.`;
   },
   lookout: (l) => (l ? `A raid on you takes ${percentOf(1 - R.lossCut(l))} less, and your block is ${percentOf(R.defence(l) - 1)} harder to raid.` : 'Not built. Cameras, dogs and guards. Raids on you fail more often and take less.'),
+  motel: (l) => (l ? `Brings in ${cash(R.motelNow(game) * 60)} dirty cash an hour, also while you are away.${game.res.dirty >= R.room(game).dirty ? ' It stopped: no room for more dirty cash.' : ''}` : 'Not built. Rooms by the hour. Slick and the girls work the front, and every customer leaves dirty cash, also while you are away.'),
   clinic: (l) => (l ? `Your crew rests ${percentOf(R.clinicSpeed(l) - 1)} faster. A full crew is ready again in ${num(R.crewMinutes(game))} minutes.` : 'Not built. Gets your crew back on their feet sooner after a robbery.'),
   garage: (l) => (l ? `Your crew carries ${percentOf(R.garageLoad(l) - 1)} more loot home from every robbery.` : 'Not built. Cars and vans, so your crew carries more loot home from a robbery.'),
   ...Object.fromEntries(Object.keys(R.FRONTS).map((id) => [id, (l) => {
@@ -254,6 +258,8 @@ const INFO = {
     return `Earns ${cash(R.frontCash(id, l) * R.edge(game, 'earn') * 60)} clean cash an hour and ${num(R.frontRespect(id, l))} respect a day, also while you are away.${game.res.clean >= R.room(game).clean ? ' The cash stopped: no room for more.' : ''}`;
   }])),
 };
+// who works at a building: a face, a name and a line in its menu
+const STAFF = { motel: [['slick', 'Slick Fontaine', 'I do not sell anything. I introduce people.'], ['cherry', 'Miss Cherry', 'They talk, I listen, you get rich.']] };
 const ACTIONS = {
   grow: { title: 'Sell all your product?', yes: 'Sell it', info: () => `You sell ${num(R.sellable(game))} product for ${cash(R.sellWorth(game))} dirty cash.`, text: () => { const n = R.sellable(game); return n > 0 ? `Sell ${num(n)} product for ${cash(R.sellWorth(game))} dirty` : game.res.product < 1 ? 'No product to sell' : 'No room for more dirty cash'; }, ready: () => R.sellable(game) > 0, run: () => R.sell(game) },
   front: { title: 'Wash your dirty cash?', yes: 'Wash it', info: () => `${cash(R.loadable(game))} dirty cash goes into the Car Wash. You cannot take it back out dirty.`, text: () => { const n = R.loadable(game); return n > 0 ? `Put ${cash(n)} dirty cash in` : game.res.dirty < 1 ? 'No dirty cash to wash' : 'The Car Wash is full'; }, ready: () => R.loadable(game) > 0, run: () => R.loadWash(game) },
@@ -456,7 +462,7 @@ for (const id of Object.keys(R.BUILDINGS)) {
   const el = document.createElement('div');
   el.id = 'b-' + id;
   el.hidden = true;
-  el.innerHTML = `<div class="about"><img class="pic" alt=""><p></p></div><progress max="1" aria-label="Building progress" hidden></progress>${ACTIONS[id] ? '<button class="act" type="button"></button>' : ''}<button class="up" type="button"></button><p class="chosen"></p><button class="choice" type="button" data-open="pick-${id}">Choose what it becomes</button><button class="rush" type="button" data-sku="Rush build" hidden>Rush build: finish it now</button><button class="move" type="button">Move</button>`;
+  el.innerHTML = `<div class="about"><img class="pic" alt=""><p></p></div>${(STAFF[id] ?? []).map(([who, name, says]) => `<div class="staff"><img src="../map/art/face-${who}.webp" alt=""><p><b>${name}</b>“${says}”</p></div>`).join('')}<progress max="1" aria-label="Building progress" hidden></progress>${ACTIONS[id] ? '<button class="act" type="button"></button>' : ''}<button class="up" type="button"></button><p class="chosen"></p><button class="choice" type="button" data-open="pick-${id}">Choose what it becomes</button><button class="rush" type="button" data-sku="Rush build" hidden>Rush build: finish it now</button><button class="move" type="button">Move</button>`;
   const card = cards[id] = { pic: el.querySelector('.pic'), info: el.querySelector('p'), bar: el.querySelector('progress'), act: el.querySelector('.act'), up: el.querySelector('.up'), rush: el.querySelector('.rush'), chosen: el.querySelector('.chosen'), choice: el.querySelector('.choice'), move: el.querySelector('.move') };
   card.up.onclick = () => {
     if (game.lvl[id]) askJob(id); else startPlacing(id);   // picking the spot is its question

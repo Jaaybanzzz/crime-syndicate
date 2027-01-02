@@ -1,8 +1,9 @@
 // One block: yours, or a rival's when you visit. Stand-in shapes until the real pictures exist.
-import { iso, tile, quad, fill, path, box, outline, inside, plate } from './stage.js?v=1798842161';
-import { SIZE, JUNK, MOST, LOT, LOTS, land, junkLeft, fits, offers, PAIRS, touching, seeded } from './layout.js?v=1798842161';
-import { BUILDINGS } from '../game/rules.js?v=1798842161';
-import { icon } from '../game/icons.js?v=1798842161';
+import { iso, tile, quad, fill, path, box, outline, inside, plate } from './stage.js?v=1798871128';
+import { SIZE, JUNK, MOST, LOT, LOTS, land, junkLeft, fits, offers, PAIRS, touching, seeded } from './layout.js?v=1798871128';
+import { BUILDINGS } from '../game/rules.js?v=1798871128';
+import { icon } from '../game/icons.js?v=1798871128';
+import { shadow, footing, weeds, wet, createAir } from './air.js?v=1798871128';
 
 const SIDES = {   // left side, right side, roof, sign
   trap: ['#5b3a35', '#7a4d42', '#3d2d2e', '#ff5b4d'],
@@ -16,6 +17,7 @@ const SIDES = {   // left side, right side, roof, sign
   clinic: ['#5b6a6a', '#788b8b', '#3d4848', '#4dffb0'],
   garage: ['#3f4652', '#56606f', '#2b3039', '#ff7a4a'],
   club: ['#33264f', '#473569', '#231a37', '#c46bff'],
+  motel: ['#5a2c3a', '#7a3d50', '#3a1c26', '#ff4f86'],
 };
 const shape = Object.fromEntries(Object.keys(SIDES).map((id) => [id, new Path2D(icon(id).match(/ d="([^"]+)"/)[1])]));
 // Real pictures, made by art/*.py at 4 times map size: how high each one stands at the back of its plot, level 1 first.
@@ -32,6 +34,7 @@ const PICTURES = {
   clinic: [14, 16, 17, 20, 20, 36, 38, 38, 54, 54],
   garage: [14, 16, 17, 20, 20, 36, 38, 38, 38, 38],
   club: [14, 16, 17, 20, 20, 36, 38, 38, 54, 54],
+  motel: [14, 15, 15, 28, 28, 28, 28, 28, 42, 42],
 }, loaded = {};
 function picture({ id, l }) {
   if (!PICTURES[id]?.[l - 1]) return null;
@@ -44,9 +47,10 @@ export function load(name) {
 // Lamps, cars, junk, fence, street and crew have pictures too (art/street.py, road.py, crew.py). They stand in the middle of the picture, 16 above its bottom edge.
 // With PHOTOS off, or until a picture is there, the plain drawing is used.
 const PHOTOS = true;
-const CARS = { grey: '#8b8f99', red: '#6d2f2a', blue: '#2e4a6b', sand: '#c7b98e', cop: '#d6d9e0', black: '#15161a', gold: '#c9952f' };
-function photo(c, name, [x, y]) {
+const CARS = { grey: '#8b8f99', red: '#6d2f2a', blue: '#2e4a6b', sand: '#c7b98e', cop: '#d6d9e0', black: '#15161a', gold: '#c9952f', purple: '#7a2aa0' };
+function photo(c, name, [x, y], flip = false) {
   const p = PHOTOS && load(name);
+  if (p && flip) { c.save(); c.translate(x, 0); c.scale(-1, 1); photo(c, name, [0, y]); c.restore(); return true; }
   if (p) c.drawImage(p, x - p.naturalWidth / 8, y + 16 - p.naturalHeight / 4, p.naturalWidth / 4, p.naturalHeight / 4);
   return !!p;
 }
@@ -77,10 +81,10 @@ export function paint(name, colour, veil) {
   const [a, b] = [0, 1].map(() => Object.assign(document.createElement('canvas'), { width: p.naturalWidth, height: p.naturalHeight })), g = a.getContext('2d'), s = b.getContext('2d');
   s.drawImage(signs, 0, 0); s.globalCompositeOperation = 'source-in'; s.fillStyle = bright(colour); s.fillRect(0, 0, b.width, b.height);
   g.drawImage(p, 0, 0); g.globalCompositeOperation = 'source-atop'; g.fillStyle = veil; g.fillRect(0, 0, a.width, a.height);
-  g.globalAlpha = veil === NIGHT ? 0.5 : 1; g.drawImage(b, 0, 0);
+  g.globalAlpha = veil === NIGHT ? 0.5 : veil === DEEP ? 0.35 : 1; g.drawImage(b, 0, 0);
   return painted[key] = a;
 }
-const NIGHT = '#0e1014a0';   // the blocks around the lot
+const NIGHT = '#0e1014a0', DEEP = '#090a0ecc';   // the blocks around the lot, and those on the near side of the street
 const AROUND = ['N1', 'O3', 'N2', 'E2', 'O1', 'N3', 'C2', 'E1', 'D3'], NEON = ['#b5487d', '#3f7fb5', '#c78a4a', '#3d8f8a'];
 export const CHOSEN = '#fffdf2', GOOD = '#6fe08a', BAD = '#ff5b4d';
 const still = matchMedia('(prefers-reduced-motion: reduce)');
@@ -92,8 +96,8 @@ const middle = (x, y, s) => x + y + s;   // twice the distance of the middle poi
 
 export function createBlock({ lvl, layout, state = () => ({}), onPick, readOnly = false }) {
   let ghost = null, hold = null, party = 0, marked = null, chosen = null, tags = [];
-  const walkers = [], puffs = [], confetti = [];
-  let car = null, nextCar = 2, soil = null;
+  const walkers = [], puffs = [], air = createAir(), fired = {};
+  let car = null, nextCar = 2, soil = null, john = null, nextJohn = 5;
   const sites = () => Object.entries(layout().at).map(([id, [x, y]]) => ({ id, x, y, s: SIZE[id], l: lvl()[id] })).filter((b) => b.id !== ghost?.id);
   const size = () => land(lvl().trap, layout().lots);
   const far = () => Math.max(22, size().w + 6, size().h + 6);   // where a street ends in the dark
@@ -127,22 +131,29 @@ export function createBlock({ lvl, layout, state = () => ({}), onPick, readOnly 
     }
   }
 
+  // where the tip of the gun is when it goes off, for each way the picture looks, and the way the bullet goes
+  const TIP = [[14.5, 3.8, 0.05], [13.7, 0, -0.2], [22.5, 2.5, 0.75], [5.5, 2, -0.7]];
+  // who: a number of a crew sheet; 5 and up are not crew: the man of the Motel, the girls and the customers. They stand about and talk.
   function person(c, p, t) {
-    const jump = party > 0 ? Math.abs(Math.sin(t * 9 + p.skin * 9)) * 7 : 0;
-    const [x, y] = iso(p.x + 0.5, p.y + 0.5), swing = Math.sin(p.step) * 2;
-    c.fillStyle = '#0006'; c.beginPath(); c.ellipse(x, y, 5, 2.5, 0, 0, 7); c.fill();
-    const sheet = PHOTOS && load(`crew-${Math.floor(p.skin * 4) + 1}`);
-    if (sheet) {   // four rows of eight steps and four dance moves, 112 wide and high each
-      const col = party > 0 ? 8 + Math.floor(t * 7 + p.skin * 9) % 4 : Math.floor(p.step / Math.PI * 4) % 8;
+    const [x, y] = iso(p.x + 0.5, p.y + 0.5), who = p.who ?? Math.floor(p.skin * 4) + 1, armed = party > 0 && who < 5, swing = Math.sin(p.step) * 2;
+    shadow(c, [x, y], 17); shadow(c, [x, y], 9, 0.7);
+    const sheet = PHOTOS && load(`crew-${who}`);
+    if (sheet) {   // four rows of eight steps and four more pictures: a gun in the air, or standing and talking. 112 wide and high each
+      let col = Math.floor(p.step / Math.PI * 4) % 8;
+      if (p.talk) col = 8 + Math.floor(t * 1.4 + p.skin * 9) % 4;
+      if (armed) {
+        const beat = t * (2.6 + p.skin) + p.skin * 7, n = Math.floor(beat), row = p.row ?? 1;
+        col = beat - n < 0.25 ? 9 : 8;
+        if (fired[p.skin] !== n) { fired[p.skin] = n; const [a, b, lean] = TIP[row], d = Math.hypot(lean, 1); air.fire(x - 14 + a, y - 23 + b, lean / d, -1 / d, y); }
+      }
       c.drawImage(sheet, col * 112, (p.row ?? 1) * 112, 112, 112, x - 14, y - 23, 28, 28);
       return;
     }
     c.strokeStyle = '#1a1c22'; c.lineWidth = 2.4; c.lineCap = 'round';
-    c.beginPath(); c.moveTo(x - 1, y - 6 - jump); c.lineTo(x - 1 + swing, y - jump); c.moveTo(x + 1, y - 6 - jump); c.lineTo(x + 1 - swing, y - jump); c.stroke();
+    c.beginPath(); c.moveTo(x - 1, y - 6); c.lineTo(x - 1 + swing, y); c.moveTo(x + 1, y - 6); c.lineTo(x + 1 - swing, y); c.stroke();
     c.strokeStyle = ['#a33c34', '#3f5f8a', '#c9c2b2', '#5a4a7d'][Math.floor(p.skin * 4)]; c.lineWidth = 5.5;
-    c.beginPath(); c.moveTo(x, y - 7 - jump); c.lineTo(x, y - 12 - jump); c.stroke();
-    if (jump) { c.lineWidth = 2; c.beginPath(); c.moveTo(x - 2, y - 12 - jump); c.lineTo(x - 5, y - 18 - jump); c.moveTo(x + 2, y - 12 - jump); c.lineTo(x + 5, y - 18 - jump); c.stroke(); }
-    c.fillStyle = ['#7a4f35', '#c98f68', '#4e3324', '#e0b48f'][Math.floor(p.skin * 4)]; c.beginPath(); c.arc(x, y - 17 - jump, 2.9, 0, 7); c.fill();
+    c.beginPath(); c.moveTo(x, y - 7); c.lineTo(x, y - 12); c.stroke();
+    c.fillStyle = ['#7a4f35', '#c98f68', '#4e3324', '#e0b48f'][Math.floor(p.skin * 4)]; c.beginPath(); c.arc(x, y - 17, 2.9, 0, 7); c.fill();
   }
 
   // rows of windows on both street sides; a level 1 building has boards instead
@@ -166,6 +177,7 @@ export function createBlock({ lvl, layout, state = () => ({}), onPick, readOnly 
       return;
     }
     const art = picture(b), h = tall(b.id, b.l);
+    if (alpha === 1) footing(c, b);
     if (art) {   // the plot's front corner is in the middle, 16 above the bottom edge
       const [px, py] = iso(b.x, b.y), w = art.naturalWidth / 4, ph = art.naturalHeight / 4;
       c.drawImage(art, px - w / 2, py + 16 - ph, w, ph);
@@ -223,6 +235,7 @@ export function createBlock({ lvl, layout, state = () => ({}), onPick, readOnly 
     c.fillStyle = '#ffdf9e'; c.beginPath(); c.arc(a, top, 3, 0, 7); c.fill();
   }
   function junk(c, { x, y, kind }) {
+    shadow(c, iso(x + 0.4, y + 0.4), kind === 'car' ? 76 : 50, 0.5);
     if (photo(c, `street-junk-${kind}`, iso(x, y))) return;
     const [px, py] = iso(x + 0.5, y + 0.5);
     if (kind === 'car') { box(c, x + 0.1, y + 0.3, 0.8, 0.42, 2, 9, ['#4d3a31', '#654a3c', '#3c2e28']); box(c, x + 0.3, y + 0.34, 0.4, 0.34, 9, 14, ['#20242b', '#2a2f38', '#4d3a31']); return; }
@@ -241,22 +254,50 @@ export function createBlock({ lvl, layout, state = () => ({}), onPick, readOnly 
   }
   // who stands on the corner, and what is parked at the kerb
   const BOYS = [[-0.95, -0.95, 1], [3.2, -1, 3], [-1, 3.2, 1], [7.6, -1, 3], [-1, 7.6, 1]];   // x, y, and which way the picture looks
-  const PARKED = [[6, true, 7, 'black'], [3, false, 11, 'gold'], [9.5, true, 15, 'gold'], [8, false, 19, 'black'], [2.2, true, 23, 'black']];   // how far along, right street, how rich the block has to be, colour
-  function drive(c, dt, t) {
-    const FAR = far(), hues = ['grey', 'red', 'blue', 'sand', ...(rich() > 8 ? ['black', 'black'] : []), ...(rich() > 15 ? ['gold', 'gold'] : [])];
-    if (!car) { nextCar -= dt; if (nextCar < 0) car = { road: Math.random() < 0.5, d: FAR, v: 3 + Math.random() * 2, hue: Math.random() < 0.15 ? 'cop' : hues[Math.floor(Math.random() * hues.length)] }; return; }
-    car.d -= car.v * dt;
-    if (car.d < -3.5) { car = null; nextCar = 2 + Math.random() * 6; return; }
-    const [x, y, w, h] = car.road ? [car.d, -2.9, 1.3, 0.6] : [-2.9, car.d, 0.6, 1.3], col = CARS[car.hue], cop = car.hue === 'cop';
-    c.save(); c.globalAlpha = Math.max(0, Math.min(1, (car.d + 3.5) / 2, (FAR - car.d) / 2));   // comes out of the dark and goes back into it
-    glow(c, ...(car.road ? iso(car.d - 0.5, -2.6) : iso(-2.6, car.d - 0.5)), 42, '#ffe2a8aa');
-    if (photo(c, `street-car-${car.hue}-${car.road ? 'x' : 'y'}`, iso(x + w / 2, y + h / 2))) { if (cop) glow(c, ...iso(x + w / 2, y + h / 2, 12), 16, Math.sin(t * 14) > 0 ? '#ff4d4dcc' : '#4d7dffcc'); return c.restore(); }
-    box(c, x, y, w, h, 3, 10, [col, col, '#14161a']);
-    box(c, x + w * 0.25, y + h * 0.15, w * 0.5, h * 0.7, 10, 16, ['#20242b', '#2c313a', col]);
-    if (cop) { const [px, py] = iso(x + w / 2, y + h / 2, 17); c.fillStyle = Math.sin(t * 14) > 0 ? '#ff4d4d' : '#4d7dff'; c.fillRect(px - 3, py - 2, 6, 3); }
-    c.restore();
+  const HOOD = [   // what stands about: the picture, how far along, right street, how far from the lot
+    ['fire', 2.35, true, -0.3], ['dice', 4.1, true, -0.45], ['hydrant', 7.1, true, -0.8], ['couch', 9, true, -0.3], ['box', 10.3, true, -0.3], ['hoop', 12.8, true, -0.25], ['cart', 14.6, true, -0.6],
+    ['phone', 2.4, false, -0.3], ['dumpster', 10, false, -0.35], ['fire', 12.4, false, -0.35], ['cart', 13.6, false, -0.7], ['couch', 17.5, false, -0.3],
+  ];
+  const IDLE = [[1.35, -1.05, 0, 0.05], [2.6, -1.25, 1, 0.55], [3.9, -1.3, 2, 0.3], [-1.05, 11.3, 3, 0.8]];   // who hangs out there: x, y, which way the picture looks, which man
+  const fires = () => HOOD.filter(([name, d]) => name === 'fire' && d < far() - 4).map(([, d, right, off]) => { const [x, y] = right ? iso(d, off) : iso(off, d); return [x, y - 14]; });
+  // the front of the Motel: its man, and one to four girls. They stand on the left sidewalk and look at the street.
+  const LADIES = [[6.1, 6], [4.1, 7], [6.9, 8], [8.7, 6]];
+  const night = () => lvl().motel || 0;
+  function pay(x, y) { const [px, py] = iso(x, y, 24); air.note(px, py, '+$'); }
+  function customer(dt) {   // on foot: comes up the sidewalk, talks, pays, goes back
+    if (!night() || still.matches) { john = null; return; }
+    if (!john) { nextJohn -= dt; if (nextJohn < 0) john = { x: -1.15, y: 13.5, who: 9, skin: 0.4, step: 0, row: 3, wait: 3.5 }; return; }
+    const there = john.y <= 7.55 && john.wait > 0;
+    john.talk = there;
+    if (there) { const was = john.wait; john.wait -= dt; john.row = 2; if (was > 1 && john.wait <= 1) pay(-0.7, 7.5); return; }
+    john.row = john.wait > 0 ? 3 : 2; john.y += (john.wait > 0 ? -1 : 1) * dt * 0.75; john.step += dt * 8;
+    if (john.y > 14) { john = null; nextJohn = 9 + Math.random() * 12; }
   }
-  // steam, suds and confetti are all just rising or falling dots
+  const PARKED = [[4.05, true, 0, 'purple'], [6, true, 7, 'black'], [3, false, 11, 'gold'], [9.5, true, 15, 'gold'], [8, false, 19, 'black'], [2.2, true, 23, 'black']];   // how far along, right street, how rich the block has to be, colour
+  function drive(c, dt, t, things) {
+    const FAR = far(), hues = ['grey', 'red', 'blue', 'sand', ...(rich() > 8 ? ['black', 'black'] : []), ...(rich() > 15 ? ['gold', 'gold'] : []), ...(night() > 4 ? ['purple'] : [])];
+    if (!car) {
+      if ((nextCar -= dt) > 0) return;
+      const visit = night() > 0 && Math.random() < 0.45;   // a customer of the Motel pulls up at the kerb
+      car = { road: !visit && Math.random() < 0.5, d: FAR, v: 3 + Math.random() * 2, wait: visit ? 3.5 : 0, visit, hue: !visit && Math.random() < 0.15 ? 'cop' : hues[Math.floor(Math.random() * hues.length)] };
+      return;
+    }
+    const near = car.visit ? Math.max(0, 1 - Math.abs(car.d - 5.1) / 3) : 0, slow = car.visit ? Math.max(0.16, Math.min(1, Math.abs(car.d - 5) / 3)) : 1;
+    if (car.wait > 0 && car.d < 5.1) { const was = car.wait; car.wait -= dt; if (was > 0.8 && car.wait <= 0.8) pay(-1.3, 5.6); } else car.d -= car.v * slow * dt;
+    if (car.d < -3.5) { car = null; nextCar = 2 + Math.random() * 6; return; }
+    const pull = near * near * (3 - 2 * near) * 0.95, [x, y, w, h] = car.road ? [car.d, -2.9, 1.3, 0.6] : [-2.9 + pull, car.d, 0.6, 1.3], col = CARS[car.hue], cop = car.hue === 'cop', { road, hue } = car;
+    const fade = Math.max(0, Math.min(1, (car.d + 3.5) / 2, (FAR - car.d) / 2));   // comes out of the dark and goes back into it
+    things.push({ d: 2 * (x + y) + w + h, draw() {
+      c.save(); c.globalAlpha = fade;
+      glow(c, ...(road ? iso(x - 0.5, -2.6) : iso(x + 0.3, y - 0.5)), 42, '#ffe2a8aa');
+      if (photo(c, `street-car-${hue}-${road ? 'x' : 'y'}`, iso(x + w / 2, y + h / 2))) { if (cop) glow(c, ...iso(x + w / 2, y + h / 2, 12), 16, Math.sin(t * 14) > 0 ? '#ff4d4dcc' : '#4d7dffcc'); return c.restore(); }
+      box(c, x, y, w, h, 3, 10, [col, col, '#14161a']);
+      box(c, x + w * 0.25, y + h * 0.15, w * 0.5, h * 0.7, 10, 16, ['#20242b', '#2c313a', col]);
+      if (cop) { const [px, py] = iso(x + w / 2, y + h / 2, 17); c.fillStyle = Math.sin(t * 14) > 0 ? '#ff4d4d' : '#4d7dff'; c.fillRect(px - 3, py - 2, 6, 3); }
+      c.restore();
+    } });
+  }
+  // steam and suds are just rising dots
   function smoke(c, dt) {
     for (const b of sites()) {
       const working = b.id === 'grow' ? b.l && !state().productFull : b.id === 'front' ? b.l && state().washing > 0 : false;
@@ -270,13 +311,27 @@ export function createBlock({ lvl, layout, state = () => ({}), onPick, readOnly 
       c.beginPath(); c.arc(p.x, p.y, p.suds ? 2.5 + (p.x * 7 % 2) : 3 + p.age * 5, 0, 7);
       if (p.suds) { c.strokeStyle = '#bfe9ff'; c.globalAlpha *= 2; c.lineWidth = 1.2; c.stroke(); } else { c.fillStyle = '#cfd6cf'; c.fill(); }
     }
-    for (const p of confetti) { p.age += dt; p.vy += 160 * dt; p.x += p.vx * dt; p.y += p.vy * dt; c.globalAlpha = Math.max(0, 1 - p.age / 2.5); c.fillStyle = p.colour; c.fillRect(p.x, p.y, 4, 3); }
     c.globalAlpha = 1;
-    for (const [list, life] of [[puffs, 2.4], [confetti, 2.5]]) for (let i = list.length; i--;) if (list[i].age > life) list.splice(i, 1);
+    for (let i = puffs.length; i--;) if (puffs[i].age > 2.4) puffs.splice(i, 1);
   }
 
-  function ground(c) {
+  // the building that faces a street at that point, for the puddles
+  const facing = (d, right) => {
+    const b = sites().filter((b) => b.l && (right ? d >= b.x && d < b.x + b.s : d >= b.y && d < b.y + b.s)).sort((a, b) => (right ? a.y - b.y : a.x - b.x))[0], art = b && picture(b);
+    if (!art) return null;
+    const [mid] = iso(b.x, b.y), w = art.naturalWidth / 4;
+    return { art, x: mid - w / 2, mid, w, h: art.naturalHeight / 4, dy: 0, colour: SIDES[b.id][3] };
+  };
+  function ground(c, t) {
     const l = size(), end = far(), paved = ready('road-x', 'road-y', 'road-corner');
+    if (!soil && ready('yard')) { soil = c.createPattern(load('yard'), 'repeat'); soil?.setTransform(new DOMMatrix([32 / 128, -16 / 128, 32 / 128, 16 / 128, 0, 0])); }   // 128 picture pixels to a tile, laid flat
+    if (paved && soil) {   // the near side of the street: more broken ground, and it goes dark
+      const E = end + 12, D = -32;
+      for (const [pts, [x, y], way] of [[[iso(-4, -4), iso(E, -4), iso(E, D), iso(D, D)], iso(0, -5), 1], [[iso(-4, -4), iso(-4, E), iso(D, E), iso(D, D)], iso(-5, 0), -1]]) {
+        const g = c.createLinearGradient(x, y, x + way * 190, y + 380); g.addColorStop(0, '#0a0b0f90'); g.addColorStop(1, '#0e1014');
+        fill(c, pts, soil); fill(c, pts, g);
+      }
+    }
     if (paved) {   // pieces of five tiles, the far ones first; each lies over the start of the next
       for (let i = Math.ceil(end / 5) - 1; i >= 0; i--) { photo(c, 'road-x', iso(i * 5 + 0.6875, -4.3125)); photo(c, 'road-y', iso(-4.3125, i * 5 + 0.6875)); }
       photo(c, 'road-corner', iso(-4.0625, -4.0625));
@@ -288,7 +343,6 @@ export function createBlock({ lvl, layout, state = () => ({}), onPick, readOnly 
       c.setLineDash([]);
       fill(c, quad(-1, -1, end + 1, 1), '#3a3e48'); fill(c, quad(-1, -1, 1, end + 1), '#3a3e48');   // sidewalks
     }
-    if (!soil && ready('lot')) { soil = c.createPattern(load('lot'), 'repeat'); soil?.setTransform(new DOMMatrix([32 / 96, -16 / 96, 32 / 96, 16 / 96, 0, 0])); }   // 96 picture pixels to a tile, laid flat
     fill(c, quad(0, 0, l.w, l.h), soil ?? '#2b2f2c');
     boughtLots(c, l);
     if (ghost) {
@@ -298,6 +352,8 @@ export function createBlock({ lvl, layout, state = () => ({}), onPick, readOnly 
     }
     const r = 70 + street().lights * 9, warm = paved ? '#ffb55a' + (42 + street().lights * 12).toString(16) : '#ffb55a66';
     for (const d of lamps()) { glow(c, ...iso(d, -0.5), r, warm); glow(c, ...iso(-0.5, d), r, warm); }
+    if (paved) wet(c, end, lamps(), facing, t);
+    weeds(c, l, (x, y) => !ghost && !sites().some((b) => x >= b.x && y >= b.y && x < b.x + b.s && y < b.y + b.s), t);
   }
   // the lots next door keep their own ground: bays of a parking lot on the right, the lines of a ball court on the left
   function boughtLots(c, l) {
@@ -322,6 +378,9 @@ export function createBlock({ lvl, layout, state = () => ({}), onPick, readOnly 
     for (const k of [0, 1]) for (const m of [0, 1]) list.push([l.w + k * h, l.h + m * h, h]);
     const arts = AROUND.map((n, i) => paint('city-' + n, NEON[i % 4], NIGHT));
     if (!arts.every(Boolean)) return false;
+    const deep = AROUND.map((n, i) => paint('city-' + n, NEON[(i + 1) % 4], DEEP)), near = [];   // across the street: dark backs of houses, low enough to keep the road in sight
+    if (deep.every(Boolean)) { for (let i = -2; i * 5.4 < far(); i++) { near.push([i * 5.4, -14.2, 5]); if (i > -2) near.push([-14.2, i * 5.4, 5]); } }
+    for (const [x, y, s] of near.sort((a, b) => b[0] + b[1] - a[0] - a[1])) { const art = deep[Math.floor(Math.abs(x * 1.3 + y * 2.9)) % deep.length], k = s / 2 / 3, [px, py] = iso(x, y); c.drawImage(art, px - art.width * k / 2, py + 16 * k * 3 - art.height * k, art.width * k, art.height * k); }
     for (const [x, y, s] of list.sort((a, b) => b[0] + b[1] - a[0] - a[1])) {
       const art = arts[Math.floor(x * 1.7 + y * 2.3) % arts.length], k = s / 2 / 3, [px, py] = iso(x + 0.1, y + 0.1);   // a block is two tiles in the picture
       c.drawImage(art, px - art.width * k / 2, py + 16 * k * 3 - art.height * k, art.width * k, art.height * k);
@@ -335,6 +394,8 @@ export function createBlock({ lvl, layout, state = () => ({}), onPick, readOnly 
     if (ready(...['x', 'y'].flatMap((way) => [0, 1, 3].map((i) => 'street-' + kind(i, way))))) {
       for (let i = l.w - 1; i >= 0; i--) photo(c, 'street-' + kind(i, 'x'), iso(i, l.h));
       for (let i = l.h - 1; i >= 0; i--) photo(c, 'street-' + kind(i + 3, 'y'), iso(l.w, i));
+      // boards with the name of the block on them, until there is a wall
+      for (const [way, long] of [['x', l.w], ['y', l.h]]) if (kind(0, way).startsWith('fence')) for (let i = 1, k = 0; i + 2 <= long; i += 4, k++) photo(c, `street-tag-${way}-${k % 3 + 1}`, way === 'x' ? iso(i, l.h) : iso(l.w, i));
       if (level > 4) { for (let i = 2; i < l.w; i += 4) glow(c, ...iso(i, l.h, 22), 30, '#fff0c9cc'); for (let i = 2; i < l.h; i += 4) glow(c, ...iso(l.w, i, 22), 30, '#fff0c9cc'); }
       return;
     }
@@ -359,7 +420,7 @@ export function createBlock({ lvl, layout, state = () => ({}), onPick, readOnly 
     start: () => { const [tx, ty] = layout().at.trap, [x, y] = iso(tx + 1.5, ty + 1.5); return { x, y, w: 17 * 32 }; },   // close to the Trap House; pinch out for the whole lot
     draw(c, t, dt) {
       party = Math.max(0, party - dt);
-      walk(dt); ground(c);
+      walk(dt); customer(dt); ground(c, t);
       const l = size(), things = [];
       if (!neighbours(c, l)) for (let x = MOST + 3; x > 0; x -= 3) for (let y = MOST + 3; y > 0; y -= 3) if (x >= l.w || y >= l.h) box(c, x + 0.1, y + 0.1, 2.4, 2.4, 0, 14 + (x * 7 + y * 5) % 23, DARK);   // the neighbours, all of them behind the fence
       for (const j of junkLeft(layout(), lvl().trap)) things.push({ d: middle(j.x, j.y, 1), draw: () => { if (j.i === marked) ring(c, { ...j, s: 1 }, t); if (j.i === chosen) rim(c, { ...j, s: 1 }, PHOTOS && load(`street-junk-${j.kind}`), CHOSEN, t); junk(c, j); } });
@@ -367,14 +428,23 @@ export function createBlock({ lvl, layout, state = () => ({}), onPick, readOnly 
       const posts = lamps().flatMap((d) => [[d, -0.5], [-0.5, d], ...(street().lights > 1 ? [[d + 2.5, -0.5]] : []), ...(street().lights > 2 ? [[-0.5, d + 2.5]] : [])]);
       for (const [x, y] of posts) things.push({ d: x + y + x + y, draw: () => lamp(c, x, y) });
       for (const [i, [x, y, row]] of BOYS.slice(0, street().corners).entries()) things.push({ d: middle(x, y, 1), draw: () => person(c, { x, y, row, skin: (i * 0.25 + 0.1) % 1, step: still.matches ? 0 : Math.sin(t * 0.9 + i * 2) * 0.35 }, t) });
-      for (const [d, right, from, hue] of PARKED) if (rich() >= from) { const [x, y] = right ? [d, -1.5] : [-1.5, d]; things.push({ d: x + y + x + y, draw: () => photo(c, `street-car-${hue}-${right ? 'x' : 'y'}`, iso(x, y)) }); }
+      for (const [i, [x, y, row, skin]] of IDLE.entries()) things.push({ d: middle(x, y, 1), draw: () => person(c, { x, y, row, skin, step: still.matches ? 0 : Math.sin(t * 0.7 + i * 2) * 0.3 }, t) });
+      for (const [name, d, right, off] of HOOD) if (d < far() - 4) { const [x, y] = right ? [d, off] : [off, d]; things.push({ d: 2 * (x + y), draw: () => { shadow(c, iso(x, y), name === 'couch' || name === 'dumpster' ? 54 : 30, 0.5); photo(c, `street-hood-${name}`, iso(x, y), !right); } }); }
+      if (night()) {
+        const out = [{ x: -1.2, y: 5.05, who: 5, skin: 0.2 }, ...LADIES.slice(0, night() > 7 ? 4 : night() > 4 ? 3 : night() > 2 ? 2 : 1).map(([y, who], i) => ({ x: -1.15, y: y - 0.5, who, skin: 0.35 + i * 0.17 }))];
+        glow(c, ...iso(-0.9, 6), 90, '#ff3f7a55');
+        for (const p of out) things.push({ d: middle(p.x, p.y, 1), draw: () => person(c, { ...p, row: 1, talk: true, step: 0 }, t) });
+        if (john) things.push({ d: middle(john.x, john.y, 1), draw: () => john && person(c, john, t) });
+      }
+      for (const [d, right, from, hue] of PARKED) if (rich() >= from) { const [x, y] = right ? [d, -1.5] : [-1.5, d]; things.push({ d: x + y + x + y, draw: () => { const [px, py] = iso(x, y); photo(c, `street-car-${hue}-${right ? 'x' : 'y'}`, [px, hue === 'purple' && t % 9 > 6 ? py - Math.abs(Math.sin(t * 7)) * 3.5 : py]); } }); }   // the lowrider hops
       for (const side of offered()) { const [x, y] = side === 'w' ? [l.w + 1.3, -0.35] : [-0.35, l.h + 1.3]; things.push({ d: x + y + x + y, draw: () => { const p = PHOTOS && load(`street-sale-${side === 'w' ? 'x' : 'y'}`); if (p && lotOf(chosen) === side) outlined(c, p, CHOSEN, iso(x, y), t); if (p) photo(c, `street-sale-${side === 'w' ? 'x' : 'y'}`, iso(x, y)); } }); }
       for (const p of walkers) things.push({ d: middle(p.x, p.y, 1), draw: () => person(c, p, t) });
       for (const b of plots()) plot(c, b, t);
       fence(c);
-      drive(c, dt, t);
+      drive(c, dt, t, things);
       things.sort((a, b) => b.d - a.d).forEach((o) => o.draw());
       strings(c);
+      air.drift(c, far(), { fires: fires(), lamps: lamps().flatMap((d) => [[d, -0.5], [-0.5, d]]).map(([x, y]) => { const [px, py] = iso(x, y); return [px + (y < 0 ? 8 : -8), py - 35]; }), t, dt });
       if (ghost) {
         const ok = fits(layout(), ghost.id, ghost.x, ghost.y, lvl().trap), s = SIZE[ghost.id];
         fill(c, quad(ghost.x, ghost.y, s, s), ok ? '#6fe08a88' : '#ff5b4d99');
@@ -386,6 +456,9 @@ export function createBlock({ lvl, layout, state = () => ({}), onPick, readOnly 
         }
       }
       smoke(c, dt);
+      if (!ghost) air.fog(c, scene.bounds(), t);
+      air.search(c, scene.bounds(), t, dt);
+      air.bangs(c, dt);
     },
     labels(c, toScreen, zoom) {
       tags = [];
@@ -433,10 +506,6 @@ export function createBlock({ lvl, layout, state = () => ({}), onPick, readOnly 
     drop() { ghost = null; },
     highlight(id) { marked = id; },   // a building's name or a piece of junk's number; null turns it off
     select(id) { chosen = id; },   // the same, for what the open menu is about
-    celebrate(id) {
-      party = 3;
-      const [x, y] = layout().at[id] ?? layout().at.trap, [px, py] = iso(x + SIZE[id] / 2, y + SIZE[id] / 2, 60);
-      for (let i = 0; i < 60; i++) confetti.push({ x: px, y: py, vx: (Math.random() - 0.5) * 150, vy: -40 - Math.random() * 90, age: 0, colour: ['#ff5b4d', '#e8b64a', '#6fe08a', '#53c7ff', '#ece8df'][i % 5] });
-    },
+    celebrate() { if (!still.matches) party = 2.4; },   // the whole crew fires in the air
   };
 }

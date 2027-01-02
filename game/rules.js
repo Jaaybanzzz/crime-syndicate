@@ -1,6 +1,6 @@
 // Game rules only: no page, no clock of its own, so test.mjs can run them.
-import { SIZE, FROM, LOTS, PAIRS, BONUS, newLayout, parseLayout, fits, spots, touching, junkLeft, junkPay, buried } from '../map/layout.js?v=1798842161';
-import { CHARACTERS, HANDS, SOLDIERS, TREES } from './characters.js?v=1798842161';
+import { SIZE, FROM, LOTS, PAIRS, BONUS, newLayout, parseLayout, fits, spots, touching, junkLeft, junkPay, buried } from '../map/layout.js?v=1798871128';
+import { CHARACTERS, HANDS, SOLDIERS, TREES } from './characters.js?v=1798871128';
 export const MAX_LEVEL = 10;
 const HOUR = 3600000;
 export const PRICE = 6;   // low enough that selling alone does not keep the Car Wash full: robbing has to be worth it
@@ -14,6 +14,7 @@ export const BUILDINGS = {
   deli:     { name: 'Corner Store', cost: (l) => 200 * 1.9 ** l, secs: (l) => 12 * 1.8 ** l },
   lookout:  { name: 'Lookout',      cost: (l) => 250 * 1.9 ** l, secs: (l) => 12 * 1.8 ** l },
   barber:   { name: 'Barber Shop',  cost: (l) => 350 * 1.9 ** l, secs: (l) => 12 * 1.8 ** l },
+  motel:    { name: 'Motel',        cost: (l) => 300 * 1.9 ** l, secs: (l) => 12 * 1.8 ** l },
   clinic:   { name: 'Clinic',       cost: (l) => 300 * 1.9 ** l, secs: (l) => 12 * 1.8 ** l },
   garage:   { name: 'Garage',       cost: (l) => 350 * 1.9 ** l, secs: (l) => 12 * 1.8 ** l },
   club:     { name: 'Club',         cost: (l) => 600 * 1.9 ** l, secs: (l) => 12 * 1.8 ** l },
@@ -24,6 +25,7 @@ export const growRate = (l) => perMinute(12, l);
 export const washRate = (l) => perMinute(200, l);
 export const washRoom = (l) => Math.floor(washRate(l) * 30);
 export const gunRate = (l) => perMinute(0.1, l);
+export const motelRate = (l) => perMinute(24, l);   // dirty cash, about a third of what a Grow House of that level brings in
 // Fronts that earn: clean cash a minute at level 1, and respect a day for every level.
 export const FRONTS = { deli: { cash: 4, respect: 1 }, barber: { cash: 6, respect: 1 }, club: { cash: 12, respect: 2 } };
 export const frontCash = (id, l) => perMinute(FRONTS[id].cash, l);
@@ -70,6 +72,7 @@ export const PICKS = {
   deli:     [{ name: 'Open all night',  icon: 'clean',   gives: ['earn', 0.15] },    { name: 'Gossip counter', icon: 'news',    gives: ['guard', 0.08] }],
   lookout:  [{ name: 'Cameras',         icon: 'target',  gives: ['guard', 0.12] },   { name: 'Scouts',         icon: 'rob',     gives: ['loot', 0.08] }],
   barber:   [{ name: 'VIP chair',       icon: 'clean',   gives: ['earn', 0.15] },    { name: 'Fresh fades',    icon: 'respect', gives: ['respect', 0.12] }],
+  motel:    [{ name: 'Rooms by the hour', icon: 'dirty', gives: ['rooms', 0.2] },   { name: 'Pillow talk',    icon: 'news',    gives: ['loot', 0.08] }],
   clinic:   [{ name: 'Night doctor',    icon: 'crew',    gives: ['heal', 0.15] },    { name: 'House calls',    icon: 'vest',    gives: ['risk', -0.2] }],
   garage:   [{ name: 'Big vans',        icon: 'dirty',   gives: ['loot', 0.1] },     { name: 'Fast cars',      icon: 'car',     gives: ['back', 0.08] }],
   club:     [{ name: 'Bottle service',  icon: 'clean',   gives: ['earn', 0.2] },     { name: 'Guest list',     icon: 'respect', gives: ['respect', 0.2] }],
@@ -146,6 +149,7 @@ export const growNow = (s) => growRate(s.lvl.grow) * help(s, 'grow') * edge(s, '
 export const washNow = (s) => washRate(s.lvl.front) * help(s, 'front') * edge(s, 'wash');
 const fronts = (s, what) => Object.keys(FRONTS).reduce((n, id) => n + what(id, s.lvl[id]), 0);
 export const frontsNow = (s) => fronts(s, frontCash) * edge(s, 'earn');
+export const motelNow = (s) => motelRate(s.lvl.motel) * edge(s, 'rooms');
 export const gunsNow = (s) => gunRate(s.lvl.workshop) * edge(s, 'guns');
 export function place(s, id, spot) {
   if (!spot || !fits(s.layout, id, ...spot, s.lvl.trap)) return false;
@@ -461,6 +465,7 @@ function run(s, minutes) {
   const c = room(s);
   s.res.product = Math.min(c.product, s.res.product + growNow(s) * minutes);
   s.res.weapons = Math.min(c.weapons, s.res.weapons + gunsNow(s) * minutes);
+  s.res.dirty = Math.max(s.res.dirty, Math.min(c.dirty, s.res.dirty + motelNow(s) * minutes));
   s.res.respect += fronts(s, frontRespect) * minutes / 1440;
   // the Car Wash and the fronts fill the same room, side by side
   const wash = washNow(s), earn = frontsNow(s), space = Math.max(0, c.clean - s.res.clean);

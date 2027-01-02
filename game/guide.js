@@ -1,6 +1,6 @@
 // The guided start. Each step waits for done(), and only its target can be pressed meanwhile.
 // menu is where the target is; main.js leads the player there first.
-import * as R from './rules.js?v=1798842161';
+import * as R from './rules.js?v=1798871128';
 const wait = (s, text) => (R.freeHands(s).length ? text : 'Building. This takes a few seconds.');
 export const GUIDE = [
   { menu: 'b-grow', target: '#b-grow .up', text: (s) => wait(s, 'An empty trap house, $500, and Toolbox Manny, your right hand. Have him build a Grow House to make product.'), done: (s) => s.lvl.grow > 0 },

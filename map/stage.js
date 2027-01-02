@@ -29,16 +29,18 @@ export function inside(pts, px, py) {
 export function createStage(canvas) {
   const c = canvas.getContext('2d'), still = matchMedia('(prefers-reduced-motion: reduce)');
   const cam = { x: 0, y: 0, z: 1 }, fingers = new Map();
-  let scene = null, w = 1, h = 1, dpr = 1, glide = null, grabbed = false, moved = 0, pinch = null, last = 0, before = null;   // before: how high the map was until reveal moved it
+  let scene = null, w = 1, h = 1, dpr = 1, glide = null, grabbed = false, moved = 0, pinch = null, last = 0, before = null, aim = null;   // before: how the map lay until reveal moved it; aim: where it is going on its own
 
   const toWorld = (sx, sy) => [(sx - w / 2) / cam.z + cam.x, (sy - h / 2) / cam.z + cam.y];
   const toScreen = ([x, y]) => [(x - cam.x) * cam.z + w / 2, (y - cam.y) * cam.z + h / 2];
-  const limit = () => {
+  const limit = (to = cam) => {
     const [x0, y0, x1, y1] = scene.bounds();
-    cam.z = Math.min(2.5, Math.max(Math.min(w / (x1 - x0), h / (y1 - y0), 1), cam.z));
-    cam.x = Math.min(x1, Math.max(x0, cam.x));
-    cam.y = Math.min(y1, Math.max(y0, cam.y));
+    to.z = Math.min(2.5, Math.max(Math.min(w / (x1 - x0), h / (y1 - y0), 1), to.z));
+    to.x = Math.min(x1, Math.max(x0, to.x));
+    to.y = Math.min(y1, Math.max(y0, to.y));
+    return to;
   };
+  const go = (to) => { glide = null; if (still.matches) Object.assign(cam, limit(to)); else aim = limit(to); };
   function zoomAt(sx, sy, factor) {
     const before = toWorld(sx, sy);
     cam.z *= factor; limit();
@@ -61,14 +63,14 @@ export function createStage(canvas) {
     f.x = e.offsetX; f.y = e.offsetY;
     moved += Math.hypot(dx, dy);
     if (fingers.size >= 2) {
-      before = null;
+      before = aim = null;
       const now = fingerState();
       cam.x -= (now.x - pinch.x) / cam.z; cam.y -= (now.y - pinch.y) / cam.z;
       zoomAt(now.x, now.y, now.d / Math.max(1, pinch.d));
       pinch = now;
     } else if (grabbed) scene.drag(toWorld(f.x, f.y));
     else if (moved > 6) {
-      before = null;
+      before = aim = null;
       cam.x -= dx / cam.z; cam.y -= dy / cam.z; limit();
       glide = { x: dx, y: dy, at: performance.now() };
     }
@@ -80,7 +82,7 @@ export function createStage(canvas) {
     if (glide && performance.now() - glide.at > 60) glide = null;
   };
   canvas.onpointerup = up; canvas.onpointercancel = up;
-  canvas.addEventListener('wheel', (e) => { e.preventDefault(); before = null; zoomAt(e.offsetX, e.offsetY, Math.exp(-e.deltaY * 0.0015)); }, { passive: false });
+  canvas.addEventListener('wheel', (e) => { e.preventDefault(); before = aim = null; zoomAt(e.offsetX, e.offsetY, Math.exp(-e.deltaY * 0.0015)); }, { passive: false });
 
   function size() {
     dpr = Math.min(2, devicePixelRatio || 1); w = canvas.clientWidth || 1; h = canvas.clientHeight || 1;
@@ -99,6 +101,11 @@ export function createStage(canvas) {
       glide.x *= 0.88; glide.y *= 0.88;
       if (Math.hypot(glide.x, glide.y) < 0.4) glide = null;
     }
+    if (aim) {
+      const k = 1 - Math.exp(-dt * 7);
+      for (const a in aim) cam[a] += (aim[a] - cam[a]) * k;
+      if (Math.hypot(aim.x - cam.x, aim.y - cam.y) * cam.z < 0.5 && Math.abs(aim.z / cam.z - 1) < 0.002) { Object.assign(cam, aim); aim = null; }
+    }
     c.setTransform(1, 0, 0, 1, 0, 0);
     c.imageSmoothingQuality = 'high';   // the pictures are four times bigger than the map
     c.fillStyle = scene.back; c.fillRect(0, 0, canvas.width, canvas.height);
@@ -112,18 +119,19 @@ export function createStage(canvas) {
   return {
     show(next) {
       size();
-      scene = next; glide = before = null; fingers.clear();
+      scene = next; glide = before = aim = null; fingers.clear();
       const f = scene.start();
       Object.assign(cam, { x: f.x, y: f.y, z: Math.min(w / f.w, Math.max(200, h - 220) / (f.w / 2)) });   // 220: the bars at the top and bottom
       limit();
     },
-    // moves the map up just enough that a point is not behind a panel of that height
-    reveal(point, panel) {
-      const under = toScreen(point)[1] - (h - panel - 50);
-      if (under > 0) { before ??= cam.y; cam.y += under / cam.z; limit(); }
+    // leans in on a point, and puts it in the middle of what a panel of that height leaves free under the top bars
+    reveal([x, y], panel) {
+      before ??= aim ?? { ...cam };
+      const z = Math.min(2.5, before.z * 1.25), free = Math.max(h - panel, 200);
+      go({ x, y: y - 40 - ((110 + free) / 2 - h / 2) / z, z });
     },
     // and back again when the panel is gone, unless the player has moved the map since
-    settle() { if (before !== null) { cam.y = before; before = null; limit(); } },
+    settle() { if (before) { go(before); before = null; } },
   };
 }
 
