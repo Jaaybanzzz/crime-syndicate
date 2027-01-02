@@ -1,11 +1,12 @@
-import * as R from './rules.js?v=1798871858';
-import { icon } from './icons.js?v=1798871858';
-import { GUIDE, GUIDE_END, moveGuide } from './guide.js?v=1798871858';
-import { createWorld } from './world.js?v=1798871858';
-import { sound, soundOn, setSound } from './sound.js?v=1798871858';
-import { createOnline } from './online.js?v=1798871858';
-import { CHARACTERS, EFFECTS, HANDS, SOLDIERS, TREES } from './characters.js?v=1798871858';
-import { FROM, LOTS, land, nextLand } from '../map/layout.js?v=1798871858';
+import * as R from './rules.js?v=1798874928';
+import { icon } from './icons.js?v=1798874928';
+import { GUIDE, GUIDE_END, moveGuide } from './guide.js?v=1798874928';
+import { createWorld } from './world.js?v=1798874928';
+import { sound, soundOn, setSound } from './sound.js?v=1798874928';
+import { createOnline } from './online.js?v=1798874928';
+import { CHARACTERS, EFFECTS, HANDS, SOLDIERS, TREES } from './characters.js?v=1798874928';
+import { STORIES } from './stories.js?v=1798874928';
+import { FROM, LOTS, land, nextLand } from '../map/layout.js?v=1798874928';
 
 const KEY = 'crime-syndicate';
 const $ = (id) => document.getElementById(id);
@@ -38,7 +39,8 @@ const duration = (ms) => {
 };
 
 const doneText = (e) => (R.UPS[e.id]?.capo ? `${nameOf(e.id)} is ready` : R.UPS[e.id]?.street ? `${nameOf(e.id)}: Lv. ${game.ups[e.id]} is done` : e.id in R.UPS ? `The crew is done at the ${nameOf(e.id)}` : `${nameOf(e.id)} ${e.type === 'built' ? 'is finished' : 'finished training'}`);
-const eventText = (e) => (e.type === 'raid' ? raidText(e) : e.hand ? `${doneText(e)}. ${HANDS[e.hand].name} is free.` : 'The Car Wash is done. Everything inside is clean.');
+const sweepText = (e) => (e.respect ? `The police turned the block over and found nothing. +${e.respect} respect.` : `The police took ${cash(e.dirty)} dirty cash.`);
+const eventText = (e) => (e.type === 'raid' ? raidText(e) : e.type === 'sweep' ? sweepText(e) : e.hand ? `${doneText(e)}. ${HANDS[e.hand].name} is free.` : 'The Car Wash is done. Everything inside is clean.');
 
 let game;
 let away = null;   // while the page is hidden: the game as it was, and what happened since
@@ -55,11 +57,12 @@ function save() {
 }
 // Things that happened by themselves while the player was looking. The big ones get a popup, the others a short message.
 function happened(events) {
-  const big = (e) => (e.type === 'raid' && e.won) || e.id === 'trap' || (e.type === 'built' && game.lvl[e.id] === R.PICK_AT), small = events.filter((e) => !big(e));
+  const big = (e) => (e.type === 'raid' && e.won) || (e.type === 'sweep' && e.dirty) || e.id === 'trap' || (e.type === 'built' && game.lvl[e.id] === R.PICK_AT), small = events.filter((e) => !big(e));
   if (small.length) { say(small.map(eventText).join(' ')); sound('done'); }
   for (const e of events.filter(big)) {
     log(eventText(e));
     if (e.type === 'raid') popup(raidPopup(`${gangName(e.gang)} took this from you. Clean cash is always safe.`, [e.dirty && ['dirty', `−${cash(e.dirty)} dirty cash`], e.product && ['product', `−${num(e.product)} product`]], e.gang));
+    else if (e.type === 'sweep') popup({ title: 'They found it', text: 'The police took a share of your dirty cash. Next time, wash it or spend it before they come.', lines: [['dirty', `−${cash(e.dirty)} dirty cash`]], art: '../map/art/face-cop.webp', bad: true, sound: 'robbed' });
     else if (e.id === 'trap') popup(trapPopup());
     if (e.type === 'built' && R.canPick(game, e.id)) popup(pickPopup(e.id));
   }
@@ -67,7 +70,7 @@ function happened(events) {
 const AWAY = 5 * 60000;   // gone longer than this: one popup with everything
 function report(before, events) {
   if (game.t - before.t < AWAY) { happened(events); return; }
-  const raids = events.filter((e) => e.type === 'raid').map(raidText), got = [];
+  const raids = events.filter((e) => e.type === 'raid' || e.type === 'sweep').map(eventText), got = [];
   const product = game.res.product - before.res.product + events.reduce((n, e) => n + (e.product ?? 0), 0), clean = before.washing - game.washing, earned = game.res.clean - before.res.clean - clean;
   const rooms = game.lvl.motel ? game.res.dirty - before.res.dirty + events.reduce((n, e) => n + (e.dirty ?? 0), 0) : 0;
   const weapons = Math.floor(game.res.weapons) - Math.floor(before.res.weapons), respect = Math.floor(game.res.respect) - Math.floor(before.res.respect);
@@ -105,10 +108,12 @@ const pickPopup = (id) => ({ title: 'Your call', art: pic(id), sound: 'done', ye
 function nextPopup() {
   const busy = () => current || placing || menus.at(-1) === 'ask';
   while (line.length && !busy()) { const q = line.shift(); if (typeof q === 'function') q(); else openPopup(q); }
+  const e = R.eventNow(game);
+  if (e && !e.seen && !busy() && !menus.length && free()) { R.seeEvent(game); save(); openPopup(eventPopup(e)); }   // only then can the police find something
   // once a day, as soon as nothing else is going on
   if (busy() || menus.length || offered === today() || !R.bonusReady(game, today()) || !bonusRoom()) return;
   offered = today();
-  openPopup({ title: 'Daily bonus', text: 'Free clean cash, once a day. A bigger Safehouse gives a bigger bonus.', lines: [['clean', `${cash(R.bonus(game))} clean cash`]], yes: 'Take it', no: 'Later', run: () => play(takeBonus), sound: 'done' });
+  openPopup({ title: 'Daily bonus', text: 'Free clean cash, once a day. Three new jobs are waiting too: Menu, then Today.', lines: [['clean', `${cash(R.bonus(game))} clean cash`]], yes: 'Take it', no: 'Later', run: () => play(takeBonus), sound: 'done' });
 }
 function openPopup(q) {
   current = q;
@@ -266,7 +271,9 @@ const ACTIONS = {
 };
 
 function tick() {
-  const events = R.advance(game, Date.now());
+  const events = R.advance(game, Date.now()), turned = R.newDay(game, today());
+  if (turned?.week) popup(weekPopup(turned.week));
+  if (turned) save();
   guideOn();
   if (!events.length) return;
   if (!away) { happened(events); return; }
@@ -277,7 +284,9 @@ function tick() {
 function play(move) {
   tick();
   let was = { ...game.res };
+  const done = jobsDone();
   move();
+  if (jobsDone() > done) jobNews();
   change(was);
   was = { ...game.res };
   guideOn();
@@ -306,12 +315,13 @@ const strongest = (gang) => Object.keys(R.CAPOS).filter((id) => game.capos[id]).
 // Menus. One sheet, one page at a time; menus holds the way back. 'gang-bus' is the page gang, about bus.
 const TITLES = {
   menu: 'Menu', buildings: 'Buildings', lots: 'Lots next door', street: 'The street', hands: 'Right hands', rob: 'Rob', revenge: 'Revenge', ranks: 'Rankings', crew: 'Crew', capos: 'Capos', soldiers: 'Soldiers', gear: 'Gear', training: 'Training', loyalty: 'Loyalty', faction: 'Faction', chat: 'Chat', war: 'Turf war',
-  shop: 'Shop', bonus: 'Bonus', news: 'News', settings: 'Settings', alerts: 'Notifications', sound: 'Sound', size: 'Screen size', credits: 'Credits', privacy: 'Privacy', reset: 'New game',
+  today: 'Today', daily: 'Daily jobs', event: 'On the street', stories: 'Stories', week: 'This week',
+  shop: 'Shop', bonus: 'Daily bonus', news: 'News', settings: 'Settings', alerts: 'Notifications', sound: 'Sound', size: 'Screen size', credits: 'Credits', privacy: 'Privacy', reset: 'New game',
 };
 const LINKS = { factionLinks: ['chat', 'war'], settings: ['alerts', 'sound', 'size', 'credits', 'privacy', 'reset'] };
 const menus = [];
 let opener = null;
-const split = (menu) => (/^(gang|skills|jobs|pick)-/.test(menu) ? menu.split('-') : [menu]);
+const split = (menu) => (/^(gang|skills|jobs|pick|tale)-/.test(menu) ? menu.split('-') : [menu]);
 function showMenu() {
   const [page, arg] = split(menus.at(-1)), was = $('sheet').hidden;
   $('sheet').hidden = $('scrim').hidden = !page;
@@ -325,9 +335,10 @@ function showMenu() {
   // a building, and a question about something on the map, leave the map in sight
   $('scrim').className = seen === null ? '' : 'clear';
   $('back').hidden = menus.length < 2;
-  put($('title'), page === 'ask' ? question.title : TITLES[page] ?? R.GANGS[arg]?.name ?? R.CAPOS[arg]?.name ?? HANDS[arg]?.name ?? R.BUILDINGS[arg ?? page.slice(2)].name);
+  put($('title'), page === 'ask' ? question.title : page === 'tale' ? CHARACTERS[arg].name : TITLES[page] ?? R.GANGS[arg]?.name ?? R.CAPOS[arg]?.name ?? HANDS[arg]?.name ?? R.BUILDINGS[arg ?? page.slice(2)].name);
   put($('sub'), '');
   if (page === 'rob') buildRob();
+  if (page === 'stories') buildTales();
   $('pages').scrollTop = 0;
   draw();
   if (seen !== null) world.reveal(seen, $('sheet').offsetHeight);
@@ -414,6 +425,9 @@ function drawView() {
   if ($('cityBtn').textContent !== name) $('cityBtn').innerHTML = `${view === 'city' ? `<img class="pic" src="${pic('trap')}" alt="">` : icon('buildings')}<b>${name}</b>`;
   $('where').hidden = view === 'block';
   put($('where'), guest ? `${R.GANGS[guest].name}, a simulated gang` : 'Rival gangs are simulated.');
+  const e = view === 'block' && !menus.length && free() && R.eventNow(game);
+  $('now').hidden = !e;
+  if (e) put($('now'), `${EVENT[e.id].title}: ${duration(e.end - game.t)} left`);
   $('robBtn').dataset.open = guest ? 'gang-' + guest : 'rob';
 }
 $('cityBtn').onclick = () => { setView(view === 'city' ? 'block' : 'city'); draw(); };
@@ -453,7 +467,7 @@ const world = createWorld($('world'), {
 });
 for (const el of document.querySelectorAll('[data-icon]')) el.innerHTML = icon(el.dataset.icon);
 // Both stores refuse an app with parts that do not work yet, so the store app has no Shop and no Faction until they do.
-$('menu').innerHTML = ['buildings', 'hands', 'crew', 'ranks', 'faction', 'shop', 'bonus', 'news', 'settings'].filter((id) => !(native && ['shop', 'faction'].includes(id))).map((id) => `<button type="button" data-open="${id}">${id === 'hands' ? `<img class="icon face" src="${handFace('toolbox')}" alt="">` : icon({ ranks: 'respect' }[id] ?? id)}${TITLES[id]}</button>`).join('');
+$('menu').innerHTML = ['buildings', 'hands', 'crew', 'ranks', 'faction', 'shop', 'today', 'news', 'settings'].filter((id) => !(native && ['shop', 'faction'].includes(id))).map((id) => `<button type="button" data-open="${id}">${id === 'hands' ? `<img class="icon face" src="${handFace('toolbox')}" alt="">` : icon({ ranks: 'respect', today: 'bonus' }[id] ?? id)}${TITLES[id]}</button>`).join('');
 $('buildings').innerHTML = ['lots', 'street'].map((id) => row(id, `<img class="pic" src="icons/${id === 'lots' ? 'lots' : 'lights'}.webp" alt="">`, TITLES[id])).join('') + Object.entries(R.BUILDINGS).map(([id, b]) => row('b-' + id, '<img class="pic" alt="">', b.name)).join('');
 for (const [place, links] of Object.entries(LINKS)) $(place).innerHTML = links.map((id) => row(id, '', TITLES[id])).join('');
 
@@ -795,7 +809,7 @@ function drawRob() {
   const crew = Math.floor(game.crew);
   for (const el of $('robList').children) {
     const gang = split(el.dataset.open)[1];
-    put(el.querySelector('small'), `Simulated. ${lootText(gang, 'brass')}`);
+    put(el.querySelector('small'), `Simulated. ${R.eventNow(game)?.gang === gang ? 'In a turf fight. ' : ''}${lootText(gang, 'brass')}`);
     put(el.querySelector('em'), crew < 1 ? '' : percent(gang, strongest(gang), crew));
     el.classList.toggle('grudge', gang in game.grudges);
   }
@@ -805,7 +819,7 @@ function drawGang(gang) {
   put($('sub'), 'Simulated');
   if (!$('bossFace').src.endsWith(boss(gang).slice(2))) { $('bossFace').src = boss(gang); $('bossStory').open = false; }
   if ($('bossStory').dataset.id !== gang) { $('bossStory').dataset.id = gang; $('bossStory').innerHTML = story(gang); }
-  put($('gangInfo'), `Run by ${R.GANGS[gang].boss}. Trap House Lv. ${g.lvl.trap}, ${num(power)} power. Winning gets you ${lootText(gang, capo)}.`);
+  put($('gangInfo'), `Run by ${R.GANGS[gang].boss}. Trap House Lv. ${g.lvl.trap}, ${num(power)} power. Winning gets you ${lootText(gang, capo)}.${R.eventNow(game)?.gang === gang ? ` They are in a turf fight for ${duration(R.eventNow(game).end - game.t)} more: easier to rob.` : ''}`);
   for (const [id, c] of Object.entries(R.CAPOS)) {
     const option = $('capo').querySelector(`[value=${id}]`), l = game.capos[id];
     option.disabled = !l;
@@ -848,6 +862,7 @@ $('revenge').onclick = (e) => { const gang = e.target.closest('button')?.dataset
 let shownRanking = '';
 function drawRanks() {
   const rows = R.ranking(game);
+  put($('rankLinks').querySelector('small'), weekRow());
   if (shownRanking === (shownRanking = JSON.stringify(rows))) return;
   const focused = document.activeElement?.closest('#ranking') && document.activeElement.dataset.open;
   $('ranking').innerHTML = rows.map((r, i) => {
@@ -869,6 +884,125 @@ function drawBonus() {
 }
 $('bonus').querySelector('button').onclick = () => ask({ title: 'Take your bonus?', yes: 'Take it', text: () => `You get ${cash(R.bonus(game))} clean cash. The next one is tomorrow.`,
   ready: () => R.bonusReady(game, today()) && bonusRoom(), run: takeBonus });
+
+// Today: what is new every day. The three jobs and the streak, what happens on the street, the stories and the week.
+const GOT = { clean: (n) => `${cash(n)} clean cash`, dirty: (n) => `${cash(n)} dirty cash`, product: (n) => `${num(n)} product`, weapons: (n) => many(n, 'weapon'), respect: (n) => `${num(n)} respect` };
+const payLines = (got) => Object.entries(got).map(([k, n]) => [k, `+${GOT[k](n)}`]), payText = (got) => andList(Object.entries(got).map(([k, n]) => GOT[k](n)));
+const midnight = () => new Date().setHours(24, 0, 0, 0) - Date.now();
+const weekLeft = () => { const d = (8 - (new Date(Date.now() + midnight()).getDay() || 7)) % 7; return d ? many(d + 1, 'day') : duration(midnight()); };
+const TASKS = {   // what it says, its picture, and where to do it
+  sell: [(n) => `Sell ${num(n)} product`, 'product', 'b-grow'], wash: [(n) => `Put ${cash(n)} in the Car Wash`, 'dirty', 'b-front'], rob: [(n) => `Win ${n} robberies`, 'rob', 'rob'],
+  crew: [(n) => `Send ${num(n)} of your crew out`, 'crew', 'rob'], respect: [(n) => `Earn ${n} respect`, 'respect', 'rob'], strong: [() => 'Rob a gang with a Trap House as high as yours', 'target', 'rob'],
+  build: [(n) => `Give your right hands ${n} jobs`, 'buildings', 'hands'], guns: [(n) => `Take ${num(n)} weapons along`, 'weapons', 'rob'], along: [(n) => `Win ${n} robberies with a soldier along`, 'vest', 'rob'], cut: [() => 'Give a capo a cut', 'clean', 'loyalty'],
+};
+const jobsDone = () => game.daily.jobs.filter(R.jobDone).length;
+function jobNews() {
+  if (!R.canCollectAll(game)) { say('A daily job is done. Collect it under Menu, then Today.'); return; }
+  popup({ title: 'All three done', text: `Your streak: ${many(R.streakNow(game), 'day')}. Do all three again tomorrow and it keeps growing.`, lines: payLines(R.streakPay(game)), sound: 'win', yes: 'Collect', no: 'Later', run: () => { closeMenus(); openMenu('today'); openMenu('daily'); } });
+}
+const take = (run, got) => play(() => { if (run()) say(`You got ${payText(got)}.`); });
+$('streak').innerHTML = R.STREAK.map((pay, i) => `<li><img src="icons/${Object.keys(pay)[0]}.webp" alt=""><b><span>Day </span>${i + 1}</b></li>`).join('');
+$('streakGo').onclick = () => take(() => R.collectAll(game), R.streakPay(game));
+let shownDaily = '';
+function drawDaily() {
+  const { jobs, day } = game.daily, all = R.allDone(game), n = R.streakNow(game), now = all ? n : n + 1, pay = R.streakPay(game, now), job = R.amount(game, R.JOB_PAY), spot = (now - 1) % R.STREAK.length;
+  put($('sub'), `${jobsDone()} of 3`);
+  put($('dailyText'), !jobs.length ? 'The first three jobs come when the guide is over.' : `Three jobs a day. New ones in ${duration(midnight())}.`);
+  for (const [i, el] of [...$('streak').children].entries()) { el.className = i < spot || (i === spot && all && game.daily.paid) ? 'got' : i === spot ? 'now' : ''; el.ariaCurrent = i === spot ? 'step' : null; }
+  put($('streakText'), `${n ? `Streak: ${many(n, 'day')}. ` : ''}${all && game.daily.paid ? 'Today’s is yours. Come back tomorrow for the next one.' : `All three ${all ? 'are done' : 'done'}: ${payText(pay)}.`}`);
+  $('streakGo').hidden = !R.canCollectAll(game);
+  put($('streakGo'), R.hasRoom(game, pay) ? `Collect ${payText(pay)}` : `Make room for ${payText(pay)}`);
+  $('streakGo').disabled = !R.hasRoom(game, pay);
+  if (shownDaily !== (shownDaily = day + jobs.map((j) => j.id))) $('dailyList').innerHTML = jobs.map((j, i) => `<div class="task"><span class="n"><img class="pic" src="icons/${TASKS[j.id][1]}.webp" alt=""></span><div><b>${TASKS[j.id][0](j.need)}</b><progress max="${j.need}" aria-label="Progress"></progress><small></small></div><button type="button" data-i="${i}"></button></div>`).join('');
+  for (const [i, el] of [...$('dailyList').children].entries()) {
+    const j = jobs[i], done = R.jobDone(j), b = el.querySelector('button');
+    el.classList.toggle('done', j.paid);
+    el.querySelector('progress').value = j.had;
+    put(el.querySelector('small'), j.paid ? 'Collected' : `${num(j.had)} of ${num(j.need)}. Pays ${payText(job)}`);
+    put(b, !done ? 'Go there' : R.hasRoom(game, job) ? 'Collect' : 'No room');
+    b.hidden = j.paid; b.disabled = done && !R.hasRoom(game, job); b.classList.toggle('act', done && !b.disabled);
+  }
+}
+$('dailyList').onclick = (e) => {
+  const i = Number(e.target.closest('button')?.dataset.i ?? -1), j = game.daily.jobs[i];
+  if (!j) return;
+  if (R.jobDone(j)) take(() => R.collect(game, i), R.amount(game, R.JOB_PAY)); else openMenu(TASKS[j.id][2]);
+};
+
+// What can happen on the street. Every one of them leads to a menu that is already there.
+const EVENT = {
+  buyer: { title: 'Rare buyer', face: () => '../map/art/face-buyer.webp', says: 'Mr. Sable: “I do not haggle. I overpay, once.”', text: () => `Somebody with money is in town and pays ${percentOf(R.EVENTS.buyer.more - 1)} more for your product.`, icon: 'product', line: () => `+${percentOf(R.EVENTS.buyer.more - 1)} for everything you sell`, go: () => 'b-grow', yes: 'Go and sell' },
+  sweep: { title: 'Police raid', face: () => '../map/art/face-cop.webp', says: 'Lieutenant Crowe: “I am not in a hurry. You should be.”', text: () => `When the time is up, they take ${percentOf(R.EVENTS.sweep.share * R.lossCut(game.lvl.lookout))} of the dirty cash they find. Wash it or spend it: with less than ${cash(R.room(game).dirty * R.EVENTS.sweep.under)} they find nothing, and you get respect.`, icon: 'dirty', line: () => (R.hidden(game) ? 'You have almost none: you are safe' : `${cash(game.res.dirty)} dirty cash lies around`), go: () => 'b-front', yes: 'Go and wash' },
+  turf: { title: 'Turf fight', face: (e) => boss(e.gang), says: '', text: (e) => `${gangName(e.by)} went after ${gangName(e.gang)}. While they fight, ${R.GANGS[e.gang].name} is easier to rob, and there is ${percentOf(R.EVENTS.turf.loot - 1)} more to carry.`, icon: 'rob', line: (e) => `${R.GANGS[e.gang].name}: easier to rob`, go: (e) => 'gang-' + e.gang, yes: 'Look at them' },
+};
+const eventPopup = (e) => { const t = EVENT[e.id]; return { title: t.title, text: t.text(e), lines: [[t.icon, t.line(e)], ['news', `${duration(e.end - game.t)} left`]], art: t.face(e), sound: 'lose', yes: t.yes, no: 'Later', run: () => openMenu(t.go(e)) }; };
+function drawEvent() {
+  const e = R.eventNow(game), t = e && EVENT[e.id];
+  if (e && !e.seen) R.seeEvent(game);
+  put($('sub'), e ? `${duration(e.end - game.t)}` : 'Quiet');
+  $('event').querySelector('.led').hidden = $('eventGo').hidden = !e;
+  $('eventSays').hidden = !t?.says;
+  put($('eventInfo'), `${e ? '' : 'Nothing going on right now. '}${game.lvl.trap < 2 ? 'It starts when your Trap House is Lv. 2.' : 'A few times a day something happens: a rare buyer, a police raid, or a fight between two simulated gangs.'}`);
+  if (!e) return;
+  if (!$('eventFace').src.endsWith(t.face(e).slice(2))) $('eventFace').src = t.face(e);
+  put($('eventText'), t.text(e)); put($('eventSays'), t.says); put($('eventGo'), t.yes);
+}
+$('eventGo').onclick = () => { const e = R.eventNow(game); if (e) openMenu(EVENT[e.id].go(e)); };
+
+// Stories: everybody with a face has chapters, and one new one can be read a day.
+const look = (id) => (id in R.CAPOS ? face(id) : boss(id));
+const taleText = (id, sim = '') => {
+  const t = R.tale(game, id), capo = id in R.CAPOS;
+  return sim + (!t ? 'You know the whole story.' : t.open ? `Chapter ${t.n + 1} is ready${R.canRead(game) ? '' : ' for tomorrow'}.` : capo ? (t.have ? `Chapter ${t.n + 1} at Lv. ${t.need}.` : 'Has to join first.') : `Rob them ${t.need - t.have > 1 ? `${t.need - t.have} more times` : t.have ? 'once more' : 'once'} for chapter ${t.n + 1}.`);
+};
+function buildTales() {
+  const open = R.openTales(game), first = (id) => (open.includes(id) ? 0 : game.read[id] ? 1 : 2);
+  $('storyList').innerHTML = Object.keys(STORIES).sort((a, b) => first(a) - first(b)).map((id) => row('tale-' + id, `<img src="${look(id)}" alt="">`, CHARACTERS[id].name)).join('');
+}
+function drawStories() {
+  put($('storiesText'), R.canRead(game) ? 'One new chapter a day. Capos open up with their level, bosses when you rob them.' : `You read today’s chapter. The next one in ${duration(midnight())}.`);
+  for (const el of $('storyList').children) { const id = el.dataset.open.slice(5); put(el.querySelector('small'), taleText(id, id in R.CAPOS ? '' : 'Simulated gang. ')); put(el.querySelector('em'), `${game.read[id] ?? 0}/${STORIES[id].length}`); el.classList.toggle('dot', R.canRead(game) && !!R.tale(game, id)?.open); }
+}
+let shownTale = '';
+function drawTale(id) {
+  const t = R.tale(game, id), n = game.read[id] ?? 0, ready = t?.open && R.canRead(game);
+  put($('sub'), `${n} of ${STORIES[id].length}`);
+  if (!$('taleFace').src.endsWith(look(id).slice(2))) $('taleFace').src = look(id);
+  put($('taleInfo'), `${CHARACTERS[id].role}${id in R.CAPOS ? '' : ` of ${gangName(id)}`}. ${taleText(id)}`);
+  $('taleGo').hidden = !t?.open;
+  put($('taleGo'), ready ? `Read chapter ${t.n + 1}` : `Chapter ${n + 1}: in ${duration(midnight())}`);
+  $('taleGo').disabled = !ready;
+  if (shownTale !== (shownTale = id + n)) $('taleList').innerHTML = STORIES[id].slice(0, n).map(([title, text], i) => `<article class="hit"><h3>${i + 1}. ${title}</h3><p>${text}</p></article>`).join('');
+}
+$('taleGo').onclick = () => {
+  const id = split(menus.at(-1))[1], chapter = STORIES[id]?.[game.read[id] ?? 0], capo = id in R.CAPOS;
+  play(() => { if (R.readTale(game, id)) popup({ title: chapter[0], text: chapter[1], art: look(id), sound: 'build', yes: 'Close', lines: [...payLines(R.TALE_PAY[capo ? 'capo' : 'gang']), capo && ['crew', `${CHARACTERS[id].name}: +10 loyalty`]] }); });
+};
+
+// The weekly ranking: points are the respect earned since Monday.
+const weekPopup = ({ place: n, points, got }) => ({ title: `Week over: #${n}`, text: `You made ${many(points, 'point')} against 15 simulated gangs. A new week starts, and everybody is at zero.`, lines: payLines(got), sound: n < 4 ? 'win' : 'done' });
+$('rankLinks').innerHTML = row('week', '<img class="pic" src="icons/respect.webp" alt="">', TITLES.week);
+let shownWeek = '';
+function drawWeek() {
+  const rows = R.weekRanking(game), me = rows.findIndex((r) => r.id === 'you') + 1;
+  put($('sub'), `#${me}`);
+  put($('weekText'), `A point for every respect you earn: robberies, daily jobs and stories. Ends in ${weekLeft()}, then everybody starts at zero.`);
+  put($('prizes'), `Prizes: ${R.PRIZES.map((p, i) => `#${i ? `${R.PRIZES[i - 1].to + 1} to ${p.to}` : 1}: ${payText(R.weekPrize(game, p.to))}`).join('. ')}.`);
+  if (shownWeek === (shownWeek = JSON.stringify(rows))) return;
+  $('weekList').innerHTML = rows.map((r, i) => `<li>${r.id === 'you' ? `<div class="row you"><span class="n">${i + 1}</span><span><b>Your crew</b></span><em>${num(r.points)}</em></div>` : `<div class="row"><span class="n">${i + 1}</span><span><b>${R.GANGS[r.id].name}</b><small>Simulated</small></span><em>${num(r.points)}</em></div>`}</li>`).join('');
+}
+const weekRow = () => `You are #${R.weekRanking(game).findIndex((r) => r.id === 'you') + 1} with ${many(game.week.you, 'point')}`;
+
+// The list of it all. news(): is there something to collect or to read?
+$('today').innerHTML = [['daily', 'target'], ['event', 'lights'], ['stories', 'news'], ['week', 'respect'], ['bonus', 'clean']].map(([id, pic]) => row(id, `<img class="pic" src="icons/${pic}.webp" alt="">`, TITLES[id])).join('');
+const fresh = () => ({ daily: R.canCollectAll(game) || game.daily.jobs.some((j, i) => R.canCollect(game, i)), stories: R.canRead(game) && R.openTales(game).length > 0, bonus: R.bonusReady(game, today()) });
+function drawToday() {
+  const e = R.eventNow(game), n = R.openTales(game).length, dot = fresh(), text = {
+    daily: `${jobsDone()} of 3 done${R.streakNow(game) ? `, streak ${many(R.streakNow(game), 'day')}` : ''}`, event: e ? `${EVENT[e.id].title}: ${duration(e.end - game.t)} left` : 'Quiet right now',
+    stories: n ? `${many(n, 'chapter')} ready${R.canRead(game) ? '' : ', the next one tomorrow'}` : 'Rob gangs and train capos for more', week: weekRow(), bonus: dot.bonus ? `${cash(R.bonus(game))} clean cash is waiting` : 'Taken. Back tomorrow',
+  };
+  for (const el of $('today').children) { put(el.querySelector('small'), text[el.dataset.open]); el.classList.toggle('dot', !!dot[el.dataset.open]); }
+}
 
 let shownNews = -1;
 function drawNews() {
@@ -910,7 +1044,7 @@ const online = createOnline({ power: () => R.power(game), page: () => menus.at(-
 const DRAW = {
   ...online,
   ask: drawAsk,
-  rob: drawRob, gang: drawGang, revenge: drawRevenge, ranks: drawRanks, crew: drawCrew, capos: drawCapos, soldiers: drawSoldiers, gear: () => drawUps('gear'), training: () => drawUps('training'), street: () => drawUps('street'), lots: drawLots, pick: drawPick, loyalty: drawLoyalty, hands: drawHands, jobs: drawJobs, skills: drawSkills, bonus: drawBonus, news: drawNews, alerts: drawAlerts, sound: drawSound,
+  rob: drawRob, gang: drawGang, revenge: drawRevenge, ranks: drawRanks, crew: drawCrew, capos: drawCapos, soldiers: drawSoldiers, gear: () => drawUps('gear'), training: () => drawUps('training'), street: () => drawUps('street'), lots: drawLots, today: drawToday, daily: drawDaily, event: drawEvent, stories: drawStories, tale: drawTale, week: drawWeek, pick: drawPick, loyalty: drawLoyalty, hands: drawHands, jobs: drawJobs, skills: drawSkills, bonus: drawBonus, news: drawNews, alerts: drawAlerts, sound: drawSound,
   buildings: () => {
     const [lots, street, ...rest] = $('buildings').children, next = R.nextLot(game);
     put(lots.querySelector('small'), `${R.lotsHad(game)} of ${LOTS * 2} bought${!next ? '' : next.needs > game.lvl.trap ? `, next from Trap House Lv. ${next.needs}` : `, next ${cash(next.cost)}`}`);
@@ -925,8 +1059,8 @@ function draw() {
   put($('respect'), `${num(game.res.respect)} respect`);
   put($('crewCount'), `${num(game.crew)}/${R.crewMax(game.lvl.trap)} crew`);
   $('revengeBtn').hidden = !Object.keys(game.grudges).length;
-  const gift = R.bonusReady(game, today());
-  $('menu').querySelector('[data-open=bonus]').classList.toggle('dot', gift);
+  const gift = Object.values(fresh()).some(Boolean);
+  $('menu').querySelector('[data-open=today]').classList.toggle('dot', gift);
   const points = Object.keys(R.CAPOS).some((id) => R.skillPoints(game, id) > 0 || sour(id));
   $('menu').querySelector('[data-open=crew]').classList.toggle('dot', points);
   const choice = Object.keys(R.PICKS).some((id) => R.canPick(game, id));

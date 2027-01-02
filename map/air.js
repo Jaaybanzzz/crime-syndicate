@@ -1,7 +1,7 @@
 // What makes the block feel real: soft shadows, weeds in the wind, wet road, fog, steam, things in the air, gun shots, rain and the time of day.
 // Every look has its own switch here. Soft shapes are painted once on a small canvas and then drawn as a picture, which a phone can do fast.
-import { iso, quad, path } from './stage.js?v=1798871858';
-import { seeded } from './layout.js?v=1798871858';
+import { iso, quad, path } from './stage.js?v=1798874928';
+import { seeded } from './layout.js?v=1798874928';
 
 export const LOOKS = { shadows: true, weeds: true, puddles: true, fog: true, steam: true, sparks: true, rain: true, sky: true };
 export const force = { hour: null, rain: null };   // for tests and pictures: the hour (0 to 24) and how hard it rains (0 to 1)
@@ -191,9 +191,10 @@ export function createAir() {
       c.globalAlpha = 1; age(notes, dt);
     },
     // now and then the police look down: a light that sweeps over the block
-    search(c, [x0, y0, x1, y1], t, dt) {
+    search(c, [x0, y0, x1, y1], t, dt, hunt = false) {   // hunt: they do not go away
       if (still.matches || !LOOKS.sparks) return;
-      copter += dt; if (copter > 8) copter = -35 - Math.random() * 40;
+      copter += dt; if (copter > 8) copter = hunt ? -2 : -35 - Math.random() * 40;
+      if (hunt && copter < -2) copter = -2;
       if (copter < 0) return;
       const k = copter / 8, x = x0 + (x1 - x0) * (0.1 + 0.8 * k), y = (y0 + y1) / 2 + Math.sin(k * 9) * 70, hx = x + 120 - k * 190, hy = y - 290, fade = Math.min(1, k * 8, (1 - k) * 8);
       c.save(); c.globalCompositeOperation = 'lighter'; c.globalAlpha = 0.14 * fade;

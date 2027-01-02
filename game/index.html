@@ -14,7 +14,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Courier+Prime:wght@400;700&family=Permanent+Marker&family=Special+Elite&family=Stardos+Stencil:wght@700&display=swap">
-<link rel="stylesheet" href="style.css?v=1798871858">
+<link rel="stylesheet" href="style.css?v=1798874928">
 </head>
 <body>
 <h1 class="unseen">Crime Syndicate</h1>
@@ -31,6 +31,7 @@
     <div class="bar product"><dt><span data-icon="product"></span>Product</dt><dd><b id="product"></b><span id="productCap"></span></dd></div>
   </dl>
   <p id="where" hidden></p>
+  <p id="now" hidden></p>
   <div id="coach" hidden><p role="status"></p><button id="skip" type="button">Skip guide</button></div>
 </div>
 <p id="note" role="status"></p>
@@ -77,6 +78,7 @@
     </div>
     <div id="revenge" hidden></div>
     <div id="ranks" hidden>
+      <div id="rankLinks" class="list"></div>
       <p><b>Rival gangs are simulated.</b> They are not real players.</p>
       <ol id="ranking"></ol>
     </div>
@@ -109,6 +111,12 @@
       <button type="button" data-sku="The extra capo slot">Extra capo slot: room for a fourth capo</button>
       <button type="button" data-sku="The starter bundle">Starter bundle: cash, product and a rush build</button>
     </div>
+    <div id="today" class="list" hidden></div>
+    <div id="daily" hidden><p id="dailyText"></p><ol id="streak"></ol><p id="streakText"></p><button id="streakGo" class="act" type="button"></button><div id="dailyList"></div></div>
+    <div id="event" hidden><div class="led"><img id="eventFace" src="../map/art/face-buyer.webp" alt=""><p id="eventText"></p></div><p id="eventSays"></p><button id="eventGo" class="act" type="button"></button><p id="eventInfo"></p></div>
+    <div id="stories" hidden><p id="storiesText"></p><div id="storyList" class="list"></div></div>
+    <div id="tale" hidden><div class="led"><img id="taleFace" src="../map/art/capo-brass.webp" alt=""><p id="taleInfo"></p></div><button id="taleGo" class="act" type="button"></button><div id="taleList"></div></div>
+    <div id="week" hidden><p id="weekText"></p><p><b>Rival gangs are simulated.</b> They are not real players.</p><ol id="weekList" class="list"></ol><p id="prizes"></p></div>
     <div id="bonus" hidden><p></p><button type="button" class="act"></button></div>
     <div id="news" hidden></div>
     <div id="settings" hidden></div>
@@ -132,6 +140,6 @@
   <div class="pair"><button id="popNo" type="button"></button><button id="popYes" class="act" type="button"></button></div></div>
 </dialog>
 <div id="flash" hidden></div>
-<script type="module" src="main.js?v=1798871858"></script>
+<script type="module" src="main.js?v=1798874928"></script>
 </body>
 </html>

@@ -1,8 +1,8 @@
 // The city: 64 blocks in six districts, each in the colour of whoever holds it.
-import { iso, tile, quad, fill, path, box, outline, inside, plate } from './stage.js?v=1798871858';
-import { CITY, DISTRICTS, HOMES, seeded } from './layout.js?v=1798871858';
-import { weather } from './air.js?v=1798871858';
-import { load, outlined, paint, CHOSEN } from './block.js?v=1798871858';
+import { iso, tile, quad, fill, path, box, outline, inside, plate } from './stage.js?v=1798874928';
+import { CITY, DISTRICTS, HOMES, seeded } from './layout.js?v=1798874928';
+import { weather } from './air.js?v=1798874928';
+import { load, outlined, paint, CHOSEN } from './block.js?v=1798874928';
 
 export const COLOURS = {
   you: '#e8b64a', quiet: '#8e7cc3', velvet: '#b5487d', dock: '#3f7fb5', ninth: '#4f9a6b', glass: '#58b8c4', mercer: '#8a8f9c', night: '#4a55a8',
@@ -29,7 +29,7 @@ function borders(c) {   // between districts
   c.setLineDash([]);
 }
 
-export function createCity({ owner, rank, grudges, onPick }) {
+export function createCity({ owner, rank, grudges, fight = () => null, onPick }) {
   let picked = null, tags = [];
   const scene = {
     back: '#0b1520',
@@ -67,8 +67,8 @@ export function createCity({ owner, rank, grudges, onPick }) {
       }
       for (const [id, [x, y]] of Object.entries(HOMES)) {
         const [px, py] = toScreen(iso((x + 0.5) * U, (y + 0.5) * U, TOPS[id] + 4)), { name, place } = rank(id), anger = id in grudges();
-        const text = zoom > 0.75 || id === 'you' || id === picked ? `#${place} ${name}` : `#${place}`;
-        const at = plate(c, px, py, anger ? `! ${text}` : text, anger ? { back: '#a3271b', colour: '#fff' } : id === 'you' ? { back: '#e8b32c', colour: '#1b1509' } : {});
+        const text = zoom > 0.75 || id === 'you' || id === picked || id === fight() ? `#${place} ${name}` : `#${place}`;
+        const at = plate(c, px, py, id === fight() ? `Turf fight: ${text}` : anger ? `! ${text}` : text, anger || id === fight() ? { back: '#a3271b', colour: '#fff' } : id === 'you' ? { back: '#e8b32c', colour: '#1b1509' } : {});
         tags.unshift({ id, at });
       }
     },

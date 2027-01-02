@@ -1,11 +1,11 @@
 // Puts the map (../map) behind the menus. It holds no game state of its own: everything it changes goes through rules.js.
-import * as R from './rules.js?v=1798871858';
-import { HANDS } from './characters.js?v=1798871858';
-import { shape } from './icons.js?v=1798871858';
-import { SIZE, PAIRS, fits, offers, touching, rivalLayout, turf, HOMES } from '../map/layout.js?v=1798871858';
-import { createStage } from '../map/stage.js?v=1798871858';
-import { createBlock } from '../map/block.js?v=1798871858';
-import { createCity } from '../map/city.js?v=1798871858';
+import * as R from './rules.js?v=1798874928';
+import { HANDS } from './characters.js?v=1798874928';
+import { shape } from './icons.js?v=1798874928';
+import { SIZE, PAIRS, fits, offers, touching, rivalLayout, turf, HOMES } from '../map/layout.js?v=1798874928';
+import { createStage } from '../map/stage.js?v=1798874928';
+import { createBlock } from '../map/block.js?v=1798874928';
+import { createCity } from '../map/city.js?v=1798874928';
 
 // a piece of photo paper pinned over a building; what is drawn next goes on it, from the middle of its top edge, until restore()
 function card(c, x, y, w, h, turn) {
@@ -29,7 +29,7 @@ export function createWorld(el, ui) {
   const stage = createStage(canvas);
   const block = createBlock({
     lvl: () => game.lvl, layout: () => game.layout,
-    state: () => ({ street: game.ups, pick: (id) => (id in game.picks ? CHOICES[R.PICKS[id][game.picks[id]].icon] : null), lot: saleText(), crew: game.crew, washing: full('clean') ? 0 : game.washing, productFull: full('product'), build: (id) => { const j = R.job(game, id); return j && ui.time(j.end - game.t); } }),
+    state: () => ({ street: game.ups, event: R.eventNow(game)?.id, pick: (id) => (id in game.picks ? CHOICES[R.PICKS[id][game.picks[id]].icon] : null), lot: saleText(), crew: game.crew, washing: full('clean') ? 0 : game.washing, productFull: full('product'), build: (id) => { const j = R.job(game, id); return j && ui.time(j.end - game.t); } }),
     onPick(what) {
       if (what?.ghost) ui.draw();
       else if (what?.junk !== undefined) askJunk(what.junk);
@@ -79,7 +79,7 @@ export function createWorld(el, ui) {
     },
   };
   const rank = (id) => { const i = ranking.findIndex((r) => r.id === id); return { place: i + 1, name: id === 'you' ? 'You' : R.GANGS[id].name, ...ranking[i] }; };
-  const city = createCity({ owner: () => owner, rank, grudges: () => game.grudges, onPick: (id) => id && ui.gang(id) });
+  const city = createCity({ owner: () => owner, rank, grudges: () => game.grudges, fight: () => R.eventNow(game)?.gang, onPick: (id) => id && ui.gang(id) });
 
   function askJunk(i) {
     ui.ask({

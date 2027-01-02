@@ -1,9 +1,9 @@
 // One block: yours, or a rival's when you visit. Stand-in shapes until the real pictures exist.
-import { iso, tile, quad, fill, path, box, outline, inside, plate } from './stage.js?v=1798871858';
-import { SIZE, JUNK, MOST, LOT, LOTS, land, junkLeft, fits, offers, PAIRS, touching, seeded } from './layout.js?v=1798871858';
-import { BUILDINGS } from '../game/rules.js?v=1798871858';
-import { icon } from '../game/icons.js?v=1798871858';
-import { shadow, footing, weeds, wet, splashes, weather, createAir } from './air.js?v=1798871858';
+import { iso, tile, quad, fill, path, box, outline, inside, plate } from './stage.js?v=1798874928';
+import { SIZE, JUNK, MOST, LOT, LOTS, land, junkLeft, fits, offers, PAIRS, touching, seeded } from './layout.js?v=1798874928';
+import { BUILDINGS } from '../game/rules.js?v=1798874928';
+import { icon } from '../game/icons.js?v=1798874928';
+import { shadow, footing, weeds, wet, splashes, weather, createAir } from './air.js?v=1798874928';
 
 const SIDES = {   // left side, right side, roof, sign
   trap: ['#5b3a35', '#7a4d42', '#3d2d2e', '#ff5b4d'],
@@ -279,7 +279,7 @@ export function createBlock({ lvl, layout, state = () => ({}), onPick, readOnly 
     if (!car) {
       if ((nextCar -= dt) > 0) return;
       const visit = night() > 0 && Math.random() < 0.45;   // a customer of the Motel pulls up at the kerb
-      car = { road: !visit && Math.random() < 0.5, d: FAR, v: 3 + Math.random() * 2, wait: visit ? 3.5 : 0, visit, hue: !visit && Math.random() < 0.15 ? 'cop' : hues[Math.floor(Math.random() * hues.length)] };
+      car = { road: !visit && Math.random() < 0.5, d: FAR, v: 3 + Math.random() * 2, wait: visit ? 3.5 : 0, visit, hue: !visit && Math.random() < (state().event === 'sweep' ? 0.75 : 0.15) ? 'cop' : hues[Math.floor(Math.random() * hues.length)] };
       return;
     }
     const near = car.visit ? Math.max(0, 1 - Math.abs(car.d - 5.1) / 3) : 0, slow = car.visit ? Math.max(0.16, Math.min(1, Math.abs(car.d - 5) / 3)) : 1;
@@ -437,6 +437,16 @@ export function createBlock({ lvl, layout, state = () => ({}), onPick, readOnly 
         if (john) things.push({ d: middle(john.x, john.y, 1), draw: () => john && person(c, john, t) });
       }
       for (const [d, right, from, hue] of PARKED) if (rich() >= from) { const [x, y] = right ? [d, -1.5] : [-1.5, d]; things.push({ d: x + y + x + y, draw: () => { const [px, py] = iso(x, y); photo(c, `street-car-${hue}-${right ? 'x' : 'y'}`, [px, hue === 'purple' && t % 9 > 6 ? py - Math.abs(Math.sin(t * 7)) * 3.5 : py]); } }); }   // the lowrider hops
+      // a street event shows: police at the kerb with the lights on, or the buyer next to a golden car
+      if (state().event === 'sweep') for (const [i, [d, right]] of [[2, true], [0.9, false]].entries()) {
+        const [x, y] = right ? [d, -1.9] : [-1.9, d], on = still.matches || Math.sin(t * 9 + i * 2) > 0;
+        glow(c, ...iso(x, y), 120, i ^ on ? '#ff3b3b70' : '#3f6bff80');
+        things.push({ d: x + y + x + y, draw: () => { photo(c, `street-car-cop-${right ? 'x' : 'y'}`, iso(x, y)); glow(c, ...iso(x, y, 15), 20, i ^ on ? '#ff4d4dee' : '#4d7dffee'); } });
+      }
+      if (state().event === 'buyer') {
+        glow(c, ...iso(2, -1.9), 90, '#ffd36a55');
+        things.push({ d: 0.2, draw: () => photo(c, 'street-car-gold-x', iso(2, -1.9)) }, { d: middle(0.4, -1.3, 1), draw: () => person(c, { x: 0.4, y: -1.3, row: 1, skin: 0.62, talk: true, step: 0 }, t) });
+      }
       for (const side of offered()) { const [x, y] = side === 'w' ? [l.w + 1.3, -0.35] : [-0.35, l.h + 1.3]; things.push({ d: x + y + x + y, draw: () => { const p = PHOTOS && load(`street-sale-${side === 'w' ? 'x' : 'y'}`); if (p && lotOf(chosen) === side) outlined(c, p, CHOSEN, iso(x, y), t); if (p) photo(c, `street-sale-${side === 'w' ? 'x' : 'y'}`, iso(x, y)); } }); }
       for (const p of walkers) things.push({ d: middle(p.x, p.y, 1), draw: () => person(c, p, t) });
       for (const b of plots()) plot(c, b, t);
@@ -458,7 +468,7 @@ export function createBlock({ lvl, layout, state = () => ({}), onPick, readOnly 
       smoke(c, dt);
       if (!ghost) air.fog(c, scene.bounds(), t);
       splashes(c, far(), t); weather(c, t);
-      air.search(c, scene.bounds(), t, dt);
+      air.search(c, scene.bounds(), t, dt, state().event === 'sweep');
       air.bangs(c, dt);
     },
     labels(c, toScreen, zoom) {

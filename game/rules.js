@@ -1,6 +1,7 @@
 // Game rules only: no page, no clock of its own, so test.mjs can run them.
-import { SIZE, FROM, LOTS, PAIRS, BONUS, newLayout, parseLayout, fits, spots, touching, junkLeft, junkPay, buried } from '../map/layout.js?v=1798871858';
-import { CHARACTERS, HANDS, SOLDIERS, TREES } from './characters.js?v=1798871858';
+import { SIZE, FROM, LOTS, PAIRS, BONUS, newLayout, parseLayout, fits, spots, touching, junkLeft, junkPay, buried } from '../map/layout.js?v=1798874928';
+import { CHARACTERS, HANDS, SOLDIERS, TREES } from './characters.js?v=1798874928';
+import { STORIES } from './stories.js?v=1798874928';
 export const MAX_LEVEL = 10;
 const HOUR = 3600000;
 export const PRICE = 6;   // low enough that selling alone does not keep the Car Wash full: robbing has to be worth it
@@ -219,6 +220,7 @@ export function giveCut(s, id) {
   if (cutBlocked(s, id)) return false;
   s.res.dirty -= cutCost(s);
   please(s, id, CUT);
+  note(s, 'cut');
   return true;
 }
 
@@ -270,7 +272,7 @@ const levels = (s, id) => (id in BUILDINGS ? s.lvl : id in CAPOS ? s.capos : s.u
 export const jobMs = (s, id, hand) => Math.round((id in BUILDINGS ? buildMs(id, s.lvl[id]) : id in CAPOS ? trainMs(s.capos[id]) : Math.round(UPS[id].secs(s.ups[id])) * 1000) * (inTrade(hand, id) ? TRADE : 1));
 export const freeHands = (s) => Object.keys(s.hands).filter((hand) => !s.hands[hand]);
 export const bestHand = (s, id) => freeHands(s).sort((a, b) => jobMs(s, id, a) - jobMs(s, id, b))[0];
-const start = (s, id, hand) => { const ms = jobMs(s, id, hand); s.hands[hand] = { id, end: s.t + ms, ms }; };
+const start = (s, id, hand) => { const ms = jobMs(s, id, hand); s.hands[hand] = { id, end: s.t + ms, ms }; note(s, 'build'); };
 export function hireBlocked(s, hand) {
   const { respect, cost } = HANDS[hand];
   return hand in s.hands ? 'hired' : s.res.respect < respect ? 'respect' : cost > room(s).dirty ? 'storage' : cost > s.res.dirty ? 'cash' : null;
@@ -344,7 +346,7 @@ export const rainReady = (s, capo) => capo === 'brass' && s.skills.brass.signatu
 // Every weapon arms one of the crew, who then counts for 1.3, and more with training at the shooting range.
 export const gun = (s) => 0.3 + DRILLS.range.by * s.ups.range;
 export const gunsFor = (s, crew) => Math.min(crew, Math.floor(s.res.weapons + 1e-6));   // the most this crew can take along
-export const robOdds = (s, gang, capo, crew, guns = 0, along = []) => odds((crew + gun(s) * guns) * (1 + 0.1 * (s.capos[capo] - 1)) * edge(s, 'attack', capo, along) * (rainReady(s, capo) ? 2 : 1), guard(s.gangs[gang]) * bossEdge(gang, 'guard'));
+export const robOdds = (s, gang, capo, crew, guns = 0, along = []) => odds((crew + gun(s) * guns) * (1 + 0.1 * (s.capos[capo] - 1)) * edge(s, 'attack', capo, along) * (rainReady(s, capo) ? 2 : 1), guard(s.gangs[gang]) * bossEdge(gang, 'guard') * (fighting(s, gang) ? EVENTS.turf.guard : 1));
 
 // A share of product and dirty cash, as far as the player has room. Clean cash is always safe.
 function haul(from, s, share) {
@@ -355,7 +357,7 @@ function haul(from, s, share) {
 function move(from, to, got) {
   for (const k in got) { from.res[k] -= got[k]; to.res[k] += got[k]; }
 }
-export const robLoot = (s, gang, capo, along = []) => haul(s.gangs[gang], s, Math.min(1, 0.4 * edge(s, 'loot', capo, along) * garageLoad(s.lvl.garage)));
+export const robLoot = (s, gang, capo, along = []) => haul(s.gangs[gang], s, Math.min(1, 0.4 * edge(s, 'loot', capo, along) * garageLoad(s.lvl.garage) * (fighting(s, gang) ? EVENTS.turf.loot : 1)));
 
 // Returns what happened, or null when this job cannot be sent. The weapons that go along are used up, won or lost.
 export function rob(s, gang, capo, crew, rng = Math.random, guns = 0, along = []) {
@@ -366,6 +368,7 @@ export function rob(s, gang, capo, crew, rng = Math.random, guns = 0, along = []
   if (rainReady(s, capo)) s.rain = s.t + DAY;
   const signature = s.skills[capo].signature > 0, safe = !won && capo === 'echo' && signature;   // Gone Already
   s.res.weapons = Math.max(0, s.res.weapons - guns);
+  note(s, 'crew', crew); note(s, 'guns', guns);
   s.crew -= crew - (safe ? crew : Math.floor(crew * Math.min(0.9, edge(s, 'back', capo, along) - 1) + 1e-6));   // somebody always needs a rest
   const loot = won ? robLoot(s, gang, capo, along) : {}, gain = edge(s, 'respect', capo, along), soldiers = comeHome(s, capo, along, won, safe, rng);   // what they bring counts before they rise or fall
   if (!won) {
@@ -376,7 +379,11 @@ export function rob(s, gang, capo, crew, rng = Math.random, guns = 0, along = []
   please(s, capo, 3);
   move(g, s, loot);
   const respect = Math.max(1, Math.round((5 + 3 * (g.lvl.trap - s.lvl.trap)) * gain)) * (revenge ? 2 : 1);
-  s.res.respect += respect;
+  earn(s, respect);
+  note(s, 'rob');
+  if (along.length) note(s, 'along');
+  if (g.lvl.trap >= s.lvl.trap) note(s, 'strong');
+  s.wins[gang] = (s.wins[gang] ?? 0) + 1;
   delete s.grudges[gang];
   return { won, gang, revenge, respect, soldiers, ...loot };
 }
@@ -433,6 +440,126 @@ export function takeBonus(s, day) {
   return true;
 }
 
+// Reasons to come back: three jobs a day with a streak, things that happen on the street, a story chapter a day, and a ranking that starts over every Monday.
+// A day is the player's own, as 2027-01-31; the page says which one it is.
+const later = (day, n) => new Date(Date.parse(day) + n * DAY).toISOString().slice(0, 10);
+export const weekOf = (day) => later(day, -((new Date(day).getUTCDay() + 6) % 7));   // the Monday it began on
+const neat = (n) => { const p = 10 ** Math.max(0, Math.floor(Math.log10(n)) - 1); return Math.max(1, Math.round(n / p) * p); };   // 23,417 becomes 23,000
+const open = (s) => Object.keys(BUILDINGS).filter((id) => !['max', 'locked'].includes(blocked(s, id))).length;
+// need: how much of it; can: whether this player can do it at all today
+export const JOBS = {
+  sell:    { need: (s) => neat(Math.min(room(s).product * 0.6, growNow(s) * 90)), can: (s) => s.lvl.grow > 0 },
+  wash:    { need: (s) => neat(Math.min(room(s).dirty * 0.5, growNow(s) * 60 * PRICE)), can: (s) => s.lvl.grow > 0 && s.lvl.front > 0 },
+  rob:     { need: () => 2 },
+  crew:    { need: (s) => crewMax(s.lvl.trap) * 2 },
+  respect: { need: () => 10 },
+  strong:  { need: () => 1, can: (s) => Object.values(s.gangs).some((g) => g.lvl.trap >= s.lvl.trap) },
+  build:   { need: () => 2, can: (s) => open(s) > 1 },
+  guns:    { need: (s) => Math.ceil(crewMax(s.lvl.trap) / 2), can: (s) => s.lvl.workshop > 0 },
+  along:   { need: () => 2, can: (s) => Object.keys(s.soldiers).length > 0 },
+  cut:     { need: () => 1, can: (s) => Object.keys(CAPOS).some((id) => s.capos[id] && s.loyal[id] <= 75) },
+};
+export const JOB_PAY = { clean: 0.05, respect: 2 };   // respect as it is, the rest as a share of what the player can hold
+export const STREAK = [{ respect: 3 }, { dirty: 0.15 }, { weapons: 0.1 }, { respect: 6 }, { product: 0.25 }, { dirty: 0.3 }, { clean: 0.25, respect: 15 }];   // for all three jobs, by day of the streak; then it starts again
+export const amount = (s, pay) => Object.fromEntries(Object.entries(pay).map(([k, n]) => [k, k === 'respect' ? n : Math.round(room(s)[k] * n)]));
+export const hasRoom = (s, got) => Object.entries(got).every(([k, n]) => k === 'respect' || s.res[k] + n <= room(s)[k]);
+function earn(s, n) { s.res.respect += n; s.week.you += n; note(s, 'respect', n); }   // respect the player works for; only this counts for the week
+function give(s, got) { for (const [k, n] of Object.entries(got)) if (k === 'respect') earn(s, n); else s.res[k] = Math.max(s.res[k], Math.min(room(s)[k], s.res[k] + n)); }
+export const jobDone = (j) => j.had >= j.need;
+export const allDone = (s) => s.daily.full !== '' && s.daily.full === s.daily.day;
+function note(s, what, n = 1) {
+  const d = s.daily;
+  for (const j of d.jobs) if (j.id === what) j.had = Math.min(j.need, j.had + n);
+  if (!d.jobs.length || allDone(s) || !d.jobs.every(jobDone)) return;
+  d.streak = streakNow(s) + 1; d.full = d.day; d.paid = false;
+}
+export const streakNow = (s) => (s.daily.full && s.daily.full >= later(s.daily.day, -1) ? s.daily.streak : 0);   // one day missed and it is gone
+export const streakPay = (s, streak = s.daily.streak) => amount(s, STREAK[(streak - 1) % STREAK.length]);
+export const canCollect = (s, i) => jobDone(s.daily.jobs[i]) && !s.daily.jobs[i].paid;
+export const canCollectAll = (s) => allDone(s) && !s.daily.paid;
+export function collect(s, i) {
+  if (!canCollect(s, i) || !hasRoom(s, amount(s, JOB_PAY))) return false;
+  s.daily.jobs[i].paid = true;
+  give(s, amount(s, JOB_PAY));
+  return true;
+}
+export function collectAll(s) {
+  if (!canCollectAll(s) || !hasRoom(s, streakPay(s))) return false;
+  s.daily.paid = true;
+  give(s, streakPay(s));
+  return true;
+}
+// Call it with today's date as often as you like. Returns null, or when a new day began { week }: how the last week ended, if it did.
+export function newDay(s, day, rng = Math.random) {
+  const d = s.daily;
+  if (s.guide !== null || day <= d.day) return null;
+  for (const [i] of d.jobs.entries()) if (canCollect(s, i)) { d.jobs[i].paid = true; give(s, amount(s, JOB_PAY)); }   // what was left lying around, as far as it fits
+  if (canCollectAll(s)) { d.paid = true; give(s, streakPay(s)); }
+  const was = d.jobs.map((j) => j.id), can = Object.keys(JOBS).filter((id) => JOBS[id].can?.(s) ?? true), fresh = can.filter((id) => !was.includes(id)), ids = [];
+  while (fresh.length && ids.length < 3) ids.push(...fresh.splice(Math.floor(rng() * fresh.length), 1));
+  ids.push(...can.filter((id) => was.includes(id)).slice(0, 3 - ids.length));   // never the same three as yesterday
+  d.day = day; d.jobs = ids.map((id) => ({ id, need: JOBS[id].need(s), had: 0, paid: false }));
+  return { week: weekOf(day) === s.week.id ? null : newWeek(s, weekOf(day)) };
+}
+
+// The week. Gangs (simulated) score a little every hour, the strongest the most.
+const PACE = Object.fromEntries(Object.keys(GANGS).map((id, i, all) => [id, 1 + 0.5 * (all.length - 1 - i)]));
+function scoreHour(s, rng) { for (const id in s.week.gangs) if (rng() < 0.35) s.week.gangs[id] += Math.round(rng() * PACE[id]); }
+export const weekRanking = (s) => [{ id: 'you', points: Math.floor(s.week.you) }, ...Object.entries(s.week.gangs).map(([id, points]) => ({ id, points }))].sort((a, b) => b.points - a.points);
+export const PRIZES = [{ to: 1, pay: { clean: 0.5, respect: 50 } }, { to: 3, pay: { clean: 0.3, respect: 30 } }, { to: 8, pay: { clean: 0.15, respect: 15 } }, { to: 16, pay: { respect: 5 } }];
+export const weekPrize = (s, place) => amount(s, PRIZES.find((p) => place <= p.to).pay);
+function newWeek(s, id) {
+  const { you } = s.week, place = weekRanking(s).findIndex((r) => r.id === 'you') + 1, got = s.week.id && you ? weekPrize(s, place) : null;
+  if (got) give(s, got);
+  s.week = { id, you: 0, gangs: Object.fromEntries(Object.keys(s.gangs).map((g) => [g, 0])) };
+  return got && { place, points: Math.floor(you), got };
+}
+
+// On the street: one thing at a time, it starts on the hour and ends by itself. s.event is the last one, also when it is over.
+export const EVENTS = {
+  buyer: { hours: 2, more: 1.6 },                // pays more for product
+  sweep: { hours: 1, share: 0.15, under: 0.1 },  // at the end the police take a share of the dirty cash, unless hardly any is left
+  turf:  { hours: 3, guard: 0.75, loot: 1.3 },   // two gangs fight, and one of them is easier to rob
+};
+export const eventNow = (s) => (s.event && !s.event.over ? s.event : null);
+const fighting = (s, gang) => eventNow(s)?.gang === gang;
+export const hidden = (s) => s.res.dirty <= room(s).dirty * EVENTS.sweep.under;
+export const seeEvent = (s) => { s.event.seen = true; };
+function startEvent(s, rng) {
+  if (s.guide !== null || s.lvl.trap < 2 || eventNow(s) || rng() >= 0.4) return;
+  const near = Object.keys(s.gangs).filter((id) => Math.abs(s.gangs[id].lvl.trap - s.lvl.trap) <= 2), from = (all) => all[Math.floor(rng() * all.length)];
+  const id = from(Object.keys(EVENTS).filter((id) => id !== s.event?.id && (id !== 'turf' || near.length > 1) && (id !== 'buyer' || s.lvl.grow)));
+  s.event = { id, end: s.t + EVENTS[id].hours * HOUR, seen: false, over: false };
+  if (id === 'turf') { s.event.gang = from(near); s.event.by = from(near.filter((g) => g !== s.event.gang)); }
+}
+// Returns what to tell the player, if anything. The police only find something when the player had the warning.
+function endEvent(s) {
+  s.event.over = true;
+  if (s.event.id !== 'sweep' || !s.event.seen) return null;
+  if (hidden(s)) { earn(s, 5); return { type: 'sweep', respect: 5 }; }
+  const dirty = Math.floor(s.res.dirty * EVENTS.sweep.share * lossCut(s.lvl.lookout));
+  s.res.dirty -= dirty;
+  return { type: 'sweep', dirty };
+}
+
+// Stories: chapters open by capo level or by robberies won against a gang, and one new one can be read a day.
+const OPENS = { capo: [1, 4, 8], gang: [1, 5] };
+export function tale(s, id) {   // the next chapter of somebody, or null after the last one
+  const n = s.read[id] ?? 0, capo = id in CAPOS, need = OPENS[capo ? 'capo' : 'gang'][n], have = capo ? s.capos[id] : s.wins[id] ?? 0;
+  return need ? { n, need, have, open: have >= need } : null;
+}
+export const openTales = (s) => Object.keys(STORIES).filter((id) => tale(s, id)?.open);
+export const canRead = (s) => s.guide === null && s.daily.day > s.taleDay;
+export const TALE_PAY = { capo: { respect: 3 }, gang: { respect: 5 } };
+export function readTale(s, id) {
+  if (!canRead(s) || !tale(s, id)?.open) return false;
+  s.read[id] = (s.read[id] ?? 0) + 1;
+  s.taleDay = s.daily.day;
+  if (id in CAPOS) please(s, id, 10);
+  earn(s, TALE_PAY[id in CAPOS ? 'capo' : 'gang'].respect);
+  return true;
+}
+
 // Strongest first. The player wins ties.
 export const ranking = (s) => [{ id: 'you', power: power(s), trap: s.lvl.trap },
   ...Object.entries(s.gangs).map(([id, g]) => ({ id, power: power(g), trap: g.lvl.trap }))].sort((a, b) => b.power - a.power);
@@ -458,6 +585,10 @@ export const newGame = (now) => ({
   guide: 0,        // step of the guided start, null when it is over
   bonusDay: '',    // last day the daily bonus was taken, as 2027-01-31
   grudges: {},     // gang id -> what it took from you; newest last
+  daily: { day: '', jobs: [], streak: 0, full: '', paid: false },   // jobs: { id, need, had, paid }; full: the last day all three were done, paid: whether that was collected
+  week: { id: '', you: 0, gangs: {} },   // points since the Monday in id
+  event: null,     // on the street: { id, end, seen, over }, and for a turf fight gang and by
+  wins: {}, read: {}, taleDay: '',   // robberies won against each gang, chapters read, and the day of the last one
 });
 
 export const crewMinutes = (s) => 30 / edge(s, 'heal') / clinicSpeed(s.lvl.clinic);   // how long an empty crew rests
@@ -481,20 +612,21 @@ function run(s, minutes) {
   return emptied;
 }
 
-// Brings the game up to now. Returns what happened on the way: { type: 'built' | 'trained' | 'washed' | 'raid' }.
+// Brings the game up to now. Returns what happened on the way: { type: 'built' | 'trained' | 'washed' | 'raid' | 'sweep' }.
 export function advance(s, now, rng = Math.random) {
   if (now < s.t) {   // the device clock was set back: keep what is left of every job, lose nothing
     for (const j of Object.values(s.hands)) if (j) j.end -= s.t - now;
     s.nextRoll -= s.t - now;
     s.rain = Math.max(0, s.rain - (s.t - now));
     for (const one of Object.values(s.soldiers)) one.until = Math.max(0, one.until - (s.t - now));
+    if (s.event) s.event.end -= s.t - now;
     s.t = now;
     return [];
   }
   // stop at every finished job and every hourly roll, so each only counts from that moment on
   const events = [];
   do {
-    const next = Math.min(now, s.nextRoll, ...Object.values(s.hands).map((j) => j?.end ?? Infinity));
+    const next = Math.min(now, s.nextRoll, eventNow(s)?.end ?? Infinity, ...Object.values(s.hands).map((j) => j?.end ?? Infinity));
     if (run(s, (next - s.t) / 60000)) events.push({ type: 'washed' });
     s.t = next;
     for (const [hand, j] of Object.entries(s.hands)) if (j && j.end <= next) {
@@ -502,9 +634,14 @@ export function advance(s, now, rng = Math.random) {
       s.hands[hand] = null;
       events.push({ type: j.id in BUILDINGS ? 'built' : 'trained', id: j.id, hand });
     }
+    if (eventNow(s)?.end <= next) {
+      const told = endEvent(s);
+      if (told) events.push(told);
+    }
     if (s.nextRoll <= next) {
       const happened = rollHour(s, rng);
       if (happened) events.push({ type: 'raid', ...happened });
+      scoreHour(s, rng); startEvent(s, rng);
       s.nextRoll += HOUR;
     }
   } while (s.t < now);
@@ -541,13 +678,14 @@ export function upgrade(s, id, spot, hand = bestHand(s, id)) {
   return true;
 }
 
-const sellPrice = (s) => PRICE * edge(s, 'sell');
+const sellPrice = (s) => PRICE * edge(s, 'sell') * (eventNow(s)?.id === 'buyer' ? EVENTS.buyer.more : 1);
 export const sellable = (s) => Math.min(Math.floor(s.res.product), Math.floor((room(s).dirty - s.res.dirty) / sellPrice(s)));
 export const sellWorth = (s) => Math.floor(sellable(s) * sellPrice(s) + 1e-6);
 export function sell(s) {
   const n = sellable(s);
   s.res.dirty += sellWorth(s);
   s.res.product -= n;
+  note(s, 'sell', n);
   return n;
 }
 
@@ -556,9 +694,19 @@ export function loadWash(s) {
   const n = Math.max(0, loadable(s));
   s.res.dirty -= n;
   s.washing += n;
+  note(s, 'wash', n);
   return n;
 }
 
+// What belongs to a day or a week. A part that does not add up starts over; it never costs the save.
+function parseDays(s, blank) {
+  const d = s.daily, w = s.week, e = s.event, count = (all, known, most = Infinity) => Object.fromEntries(Object.entries(all ?? {}).filter(([id, n]) => id in known && Number.isInteger(n) && n > 0 && n <= most)), day = (x) => x === '' || (typeof x === 'string' && /^\d{4}-\d\d-\d\d$/.test(x) && Number.isFinite(Date.parse(x)));
+  if (!(day(d?.day) && day(d.full) && Number.isInteger(d.streak) && d.streak >= 0 && Array.isArray(d.jobs) && d.jobs.every((j) => j?.id in JOBS && j.need > 0 && j.had >= 0))) s.daily = blank.daily;
+  if (!(day(w?.id) && w.you >= 0 && Object.values(w.gangs ?? {}).every((n) => n >= 0))) s.week = blank.week;
+  else s.week.gangs = Object.fromEntries(Object.entries(w.gangs ?? {}).filter(([id]) => id in GANGS));
+  if (!(e?.id in EVENTS && Number.isFinite(e.end) && (e.id !== 'turf' || (e.gang in GANGS && e.by in GANGS)))) s.event = null;
+  s.wins = count(s.wins, GANGS); s.read = count(s.read, STORIES, 3); s.taleDay = day(s.taleDay) ? s.taleDay : '';
+}
 // Returns the saved game, or null when the text is not a usable save.
 export function parseSave(text) {
   try {
@@ -574,6 +722,7 @@ export function parseSave(text) {
       && 'toolbox' in s.hands && Object.entries(s.hands).every(([hand, j]) => hand in HANDS && (j === null || ((j.id in BUILDINGS || j.id in CAPOS || j.id in UPS) && Number.isFinite(j.end) && j.ms > 0)));
     if (!ok) return null;
     s.skills = parseSkills(s);
+    parseDays(s, blank);
     s.picks = Object.fromEntries(Object.entries(s.picks ?? {}).filter(([id, i]) => id in PICKS && (i === 0 || i === 1) && s.lvl[id] >= PICK_AT));   // one that does not add up can be made again
     s.gangs = Object.fromEntries(Object.entries(blank.gangs).map(([id, g]) => [id, s.gangs?.[id] ?? g]));   // gangs added since this save join now
     return Object.values(s.gangs).every((g) => whole(g.res, blank.res) && whole(g.lvl, blank.gangs.bus.lvl)) ? settle(s) : null;
